@@ -1,0 +1,71 @@
+"""Mistral stays off without a key. Peer review prefers the Airflow-scheduled flow."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from signals_hardware import mistral, workflow
+from signals_hardware.publish import publish_snapshot
+
+
+def test_mistral_is_not_called_without_a_key(monkeypatch) -> None:
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    called = []
+    monkeypatch.setattr(mistral, "_post", lambda *_args, **_kwargs: called.append(1) or "x")
+    assert mistral.paraphrase("A local summary.") == ""
+    assert called == []
+
+
+def test_peer_review_prefers_airflow(monkeypatch) -> None:
+    monkeypatch.setattr(workflow, "_publish", lambda *_args: True)
+    outcome = workflow.launch_profile_ready("abc", {"id": "abc", "flow": "ProfileReadyFlow"})
+    assert outcome["mode"] == "airflow"
+    assert outcome["dag_id"] == "hardware_profile_ready"
+    assert outcome["flow"] == "ProfileReadyFlow"
+
+
+def test_peer_review_runs_metaflow_when_airflow_does_not_admit(monkeypatch) -> None:
+    monkeypatch.setattr(workflow, "_publish", lambda *_args: False)
+    monkeypatch.setattr(workflow, "_run_metaflow_local", lambda *_args: {"ok": True, "detail": ""})
+    outcome = workflow.launch_profile_ready("abc", {"id": "abc"})
+    assert outcome["mode"] == "metaflow-local"
+
+
+def test_publish_writes_the_code_hash_and_not_the_code() -> None:
+    seen = {}
+
+    def request(method, url, token, data, content_type):
+        seen.setdefault("calls", []).append((method, url, data))
+        if url.endswith("/accounts"):
+            return {"result": [{"id": "acct"}]}
+        if url.endswith("/storage/kv/namespaces") and method == "GET":
+            return {"result": [{"id": "ns", "title": "ZCFG_PROFILES"}]}
+        if "/dns_records" in url and method == "GET":
+            return {"result": [{"name": "zcfg.zndx.org"}]}
+        if url.endswith("/zones?name=zndx.org"):
+            return {"result": [{"id": "zone"}]}
+        return {"success": True}
+
+    import os
+
+    os.environ["CLOUDFLARE_API_TOKEN"] = "test-token"
+    try:
+        publish_snapshot({"id": "abc", "summary": "public"}, "deadbeef", request)
+    finally:
+        os.environ.pop("CLOUDFLARE_API_TOKEN", None)
+    put = [call for call in seen["calls"] if call[0] == "PUT"]
+    assert put
+    body = put[0][2].decode()
+    assert "deadbeef" in body
+    assert "north-code" not in body
+
+
+def test_worker_requires_access_and_does_not_name_the_lab() -> None:
+    text = Path("workers/zcfg/src/index.js").read_text()
+    assert "Cf-Access-Jwt-Assertion" in text
+    assert "192.168.1.55" not in text
+    assert "50951" not in text
+    assert "9891" not in text
+    dag = Path("flows/hardware_profile_ready_dag.py").read_text()
+    assert 'dag_id="hardware_profile_ready"' in dag
+    assert "profile_ready_flow.py" in dag

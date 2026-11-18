@@ -9,6 +9,12 @@ devenv.local.yaml
 # pre-commit
 .pre-commit-config.yaml
 
+# Secrets
+.env
+
+# Metaflow local datastore
+.metaflow/
+
 # Python
 .venv/
 __pycache__/

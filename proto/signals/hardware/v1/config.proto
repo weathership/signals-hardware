@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package signals.hardware.v1;
+
+// Product API for the hardware configurator. The JSON bodies are the profile
+// documents in signals_hardware.profile. This file is not signals-protocol.
+
+service Config {
+  rpc ListCatalog(Empty) returns (Json);
+  rpc SaveProfile(Json) returns (Json);
+  rpc GetProfile(Id) returns (Json);
+  rpc CreateShare(ShareRequest) returns (Json);
+  rpc OpenShare(OpenRequest) returns (Json);
+  rpc AddComment(CommentRequest) returns (Json);
+  rpc MarkPeerReview(Id) returns (Json);
+  rpc CheckFit(Id) returns (Json);
+}
+
+message Empty {}
+
+message Json {
+  string body = 1;
+}
+
+message Id {
+  string profile_id = 1;
+}
+
+message ShareRequest {
+  string profile_id = 1;
+  string code = 2;
+}
+
+message OpenRequest {
+  string profile_id = 1;
+  string code = 2;
+}
+
+message CommentRequest {
+  string profile_id = 1;
+  string code = 2;
+  string author = 3;
+  string body = 4;
+}

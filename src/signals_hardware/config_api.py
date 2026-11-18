@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+
 from signals_hardware.catalog.fixtures import by_id
 from signals_hardware.catalog.sources import Offer
 from signals_hardware.fit import check_fit
+from signals_hardware.mistral import paraphrase
 from signals_hardware.profile import (
     local_summary,
     new_profile,
@@ -15,6 +19,18 @@ from signals_hardware.profile import (
 )
 from signals_hardware.share import code_matches, issue_code
 from signals_hardware.store import ProfileStore
+
+
+def _try_publish(snapshot: dict, code: str) -> str:
+    if not (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip():
+        return ""
+    try:
+        from signals_hardware.publish import publish_snapshot
+
+        publish_snapshot(snapshot, hashlib.sha256(code.encode()).hexdigest())
+    except Exception as exc:
+        return f"publish failed: {exc}"
+    return "published"
 
 
 class ConfigError(Exception):
@@ -65,11 +81,15 @@ class ConfigApi:
         profile = self._require(profile_id)
         profile["state"] = "shared"
         profile["summary"] = profile.get("summary") or local_summary(profile, self.catalog)
+        note = paraphrase(profile["summary"])
+        if note:
+            profile["summary_note"] = note
         salt, digest = issue_code(code)
         self.store.save(profile)
         self.store.set_code(profile_id, salt, digest)
         snapshot = redact(profile, self.catalog)
         snapshot["share_url"] = f"https://zcfg.zndx.org/s/{profile_id}"
+        snapshot["publish"] = _try_publish(snapshot, code)
         return snapshot
 
     def open_share(self, profile_id: str, code: str) -> dict:

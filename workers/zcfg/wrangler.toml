@@ -1,0 +1,11 @@
+name = "zcfg"
+main = "src/index.js"
+compatibility_date = "2026-11-18"
+
+[[routes]]
+pattern = "zcfg.zndx.org"
+custom_domain = true
+
+[[kv_namespaces]]
+binding = "ZCFG_PROFILES"
+id = "set-after-publish"

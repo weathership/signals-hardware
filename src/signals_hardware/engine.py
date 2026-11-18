@@ -126,6 +126,7 @@ def build_engine(
     directory: bool | None = None,
     contract_path: Path | None = None,
     directory_targets: tuple[str, ...] = (),
+    native: tuple = (),
 ):
     """Construct the shared engine. Does not bind a port."""
     if identity is None:
@@ -134,7 +135,7 @@ def build_engine(
         announce = _flag("SIGNALS_ENGINE_ANNOUNCE", True)
     if directory is None:
         directory = _flag("SIGNALS_ENGINE_DIRECTORY", False)
-    hooks = EngineHooks(surfaces=lambda: surface_probe(identity))
+    hooks = EngineHooks(surfaces=lambda: surface_probe(identity), native=tuple(native))
     return signals_engine.LatticeEngine(
         identity,
         hooks,
@@ -145,11 +146,36 @@ def build_engine(
     )
 
 
+def _open_api():
+    import time
+
+    from signals_hardware.config_api import ConfigApi
+    from signals_hardware.service import native_config
+    from signals_hardware.store import PostgresStore, open_store
+
+    url = (os.environ.get("HARDWARE_DATABASE_URL") or "").strip()
+    if url:
+        deadline = time.time() + 30
+        last = ""
+        while time.time() < deadline:
+            try:
+                PostgresStore(url)
+                break
+            except Exception as exc:
+                last = str(exc)
+                time.sleep(0.5)
+        else:
+            raise SystemExit(f"postgres not ready: {last}")
+    api = ConfigApi(open_store())
+    return api, (native_config(api),)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     identity = peer_identity()
     announce = _flag("SIGNALS_ENGINE_ANNOUNCE", True)
-    engine = build_engine(identity=identity, announce=announce)
+    _api, native = _open_api()
+    engine = build_engine(identity=identity, announce=announce, native=native)
     log.info(
         "signals-hardware protocol %s bind %s:%s advertise %s seeds %s",
         signals_engine.PROTOCOL_SHA,

@@ -12,12 +12,13 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import signals_engine
 
 from signals_hardware import __version__
 from signals_hardware.advertise import choose_advertise_host
+from signals_hardware.client import HardwareClient
 
 log = logging.getLogger("signals_hardware.app")
 
@@ -42,24 +43,93 @@ def engine_target() -> str:
     return f"{host}:{engine_port()}"
 
 
-def page() -> bytes:
+def _client() -> HardwareClient:
+    return HardwareClient()
+
+
+def _offers() -> tuple[list[dict], str]:
+    try:
+        return _client().list_catalog()["offers"], ""
+    except Exception as exc:
+        return [], f"Engine is not answering: {exc}"
+
+
+def _groups(offers: list[dict]) -> str:
+    blocks = []
+    for kind in ("form_factor", "reference", "accelerator", "software"):
+        rows = [offer for offer in offers if offer["kind"] == kind]
+        if not rows:
+            continue
+        checks = []
+        for offer in rows:
+            power = f" · {offer['power_kw']} kW" if offer.get("power_kw") else ""
+            checks.append(
+                "<label><input type='checkbox' name='selected' value='{id}'> {label}{power}</label>".format(
+                    id=escape(offer["id"]),
+                    label=escape(offer["label"]),
+                    power=escape(power),
+                )
+            )
+        blocks.append(f"<fieldset><legend>{escape(kind)}</legend>{''.join(checks)}</fieldset>")
+    return "".join(blocks)
+
+
+def page(extra: str = "") -> bytes:
     target = engine_target() or "unset"
+    offers, notice = _offers()
     body = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Signals hardware</title>
+  <style>
+    :root {{
+      --color-kumo-canvas: #090b0e;
+      --color-kumo-base: #101418;
+      --color-kumo-elevated: #191d22;
+      --color-kumo-contrast: #e5e8ec;
+      --color-kumo-brand: #96a2fc;
+    }}
+    body {{ margin: 0; background: var(--color-kumo-canvas); color: var(--color-kumo-contrast);
+            font: 16px/1.45 sans-serif; }}
+    main {{ max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }}
+    form, .card {{ background: var(--color-kumo-elevated); padding: 1rem 1.2rem; border-radius: 12px; }}
+    label {{ display: block; margin: 0.4rem 0; }}
+    input, button {{ font: inherit; }}
+    button {{ background: var(--color-kumo-brand); color: #090b0e; border: 0; border-radius: 8px; padding: 0.4rem 0.8rem; }}
+    code {{ color: var(--color-kumo-brand); }}
+  </style>
 </head>
 <body>
+<main>
   <h1>Signals hardware</h1>
-  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}.</p>
+  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. One enclosure, then what Rolling Stock should integrate.</p>
   <p>Lattice target <code>{escape(target)}</code>.</p>
   <p>Protocol <code>{escape(signals_engine.PROTOCOL_SHA)}</code>.</p>
-  <p>This page is served on <code>{escape(http_bind())}:{http_port()}</code>.</p>
+  <p>This page is served on <code>{escape(http_bind())}:{http_port()}</code>. It is for the local network and Warp. Shares are read at zcfg.zndx.org.</p>
+  <p>{escape(notice)}</p>
+  {extra}
+  <form method="post" action="/save" class="card">
+    {_groups(offers)}
+    <label>Power cap kW <input name="power_cap_kw" value="40"></label>
+    <label>Site <input name="site" placeholder="filled when the site is known"></label>
+    <label>Enclosure <input name="enclosure" value="outdoor"></label>
+    <label>Connectivity <input name="connectivity"></label>
+    <label>Opinions already decided <input name="opinions"></label>
+    <label><input type="checkbox" name="airgap" value="1" checked> Airgap the on-site yard</label>
+    <button type="submit">Save profile</button>
+  </form>
+</main>
 </body>
 </html>
 """
     return body.encode()
+
+
+def _result_page(title: str, payload: dict) -> bytes:
+    import json
+    text = escape(json.dumps(payload, indent=2))
+    return page(extra=f"<h2>{escape(title)}</h2><pre class='card'>{text}</pre>").decode().encode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -70,6 +140,43 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in {"/", "/index.html"}:
             self._send(200, "text/html; charset=utf-8", page())
+            return
+        self._send(404, "text/plain; charset=utf-8", b"not found\n")
+
+    def do_POST(self) -> None:  # noqa: N802 — stdlib name
+        path = urlparse(self.path).path
+        length = int(self.headers.get("Content-Length") or "0")
+        fields = parse_qs(self.rfile.read(length).decode())
+        selected = fields.get("selected") or ["rsos-outdoor", "signals-platform"]
+        profile = {
+            "id": (fields.get("id") or [""])[0],
+            "selected": selected,
+            "power_cap_kw": float((fields.get("power_cap_kw") or ["40"])[0] or 40),
+            "site": (fields.get("site") or [""])[0],
+            "enclosure": (fields.get("enclosure") or ["outdoor"])[0],
+            "connectivity": (fields.get("connectivity") or [""])[0],
+            "opinions": (fields.get("opinions") or [""])[0],
+            "airgap": "airgap" in fields,
+        }
+        client = _client()
+        try:
+            if path == "/save":
+                saved = client.save_profile(profile)
+                self._send(200, "text/html; charset=utf-8", _result_page("Saved", saved))
+                return
+            profile_id = profile["id"] or (fields.get("profile_id") or [""])[0]
+            if path == "/share":
+                code = (fields.get("code") or [""])[0]
+                self._send(200, "text/html; charset=utf-8", _result_page("Share", client.create_share(profile_id, code)))
+                return
+            if path == "/review":
+                self._send(200, "text/html; charset=utf-8", _result_page("Peer review", client.mark_peer_review(profile_id)))
+                return
+            if path == "/fit":
+                self._send(200, "text/html; charset=utf-8", _result_page("Fit", client.check_fit(profile_id)))
+                return
+        except Exception as exc:
+            self._send(200, "text/html; charset=utf-8", page(extra=f"<p>{escape(str(exc))}</p>"))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
 

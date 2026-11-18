@@ -5,6 +5,15 @@
   # them into .devenv/state/venv. `devenv up` serves the configuration page
   # and the lattice engine. The engine binds every interface and advertises
   # a LAN address, or the WARP CGNAT address when that is all the node has.
+  # :9891 and :50951 have no public name. Shares are read at zcfg.zndx.org.
+
+  services.postgres = {
+    enable = true;
+    package = pkgs.postgresql_16;
+    port = 5600;
+    listen_addresses = "127.0.0.1";
+    initialDatabases = [{ name = "signals_hardware"; }];
+  };
   packages = with pkgs; [
     curl
     gh
@@ -45,6 +54,7 @@
 
   processes.engine = {
     exec = "python -m signals_hardware.engine";
+    env.HARDWARE_DATABASE_URL = "postgresql://127.0.0.1:5600/signals_hardware";
     after = [ "devenv:processes:hardware" ];
     restart.on = "on_failure";
     ready = {
@@ -58,8 +68,9 @@
   };
 
   enterShell = ''
-    echo "signals-hardware: $(python --version) — engine :50951, config :9891, signals-engine @ 09e234a"
-    echo "  devenv up -d    lattice join (LAN address, or WARP CGNAT if that is the only one)"
+    echo "signals-hardware: $(python --version) — engine :50951, config :9891 (LAN and Warp), shares at zcfg.zndx.org"
+    echo "  devenv up -d"
+    echo "  secretspec run -- python -m signals_hardware.publish"
     echo "  just test"
   '';
 
