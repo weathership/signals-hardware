@@ -24,27 +24,49 @@ def systems() -> list[dict]:
 def _offers() -> tuple[Offer, ...]:
     rows = []
     for system in systems():
-        who = system["integrator"] or system["builder"]
+        if system.get("kind") == "liqid":
+            label = f"Liqid · {system['gpus']} × MI350P · {system['chassis']} chassis"
+            power = float(system["power_kw"] or 0)
+            attributes = {
+                "kind": "liqid",
+                "builder": "Liqid",
+                "model": system["model"],
+                "gpus": system["gpus"],
+                "chassis": system["chassis"],
+                "platform": PLATFORM,
+                "planning_figure": False,
+                "power_published": bool(system["power_published"]),
+                "source": system["source"],
+                "cdp_license_required": True,
+                "role": "evidence",
+            }
+        else:
+            who = system["integrator"] or system["builder"]
+            label = f"{who} · {system['nodes']} × {system['model']}"
+            power = float(system["power_kw"])
+            attributes = {
+                "kind": "servers",
+                "builder": system["builder"],
+                "integrator": system["integrator"],
+                "model": system["model"],
+                "nodes": system["nodes"],
+                "base_nodes": system["base_nodes"],
+                "awc_nodes": system["awc_nodes"],
+                "platform": PLATFORM,
+                "planning_figure": True,
+                "power_published": True,
+                "source": system["source"],
+                "cdp_license_required": True,
+                "role": "evidence",
+            }
         rows.append(
             Offer(
                 id=system["id"],
                 kind="system",
-                label=f"{who} · {system['nodes']} × {system['model']}",
-                power_kw=float(system["power_kw"]),
+                label=label,
+                power_kw=power,
                 informs="rsl_request",
-                attributes={
-                    "builder": system["builder"],
-                    "integrator": system["integrator"],
-                    "model": system["model"],
-                    "nodes": system["nodes"],
-                    "base_nodes": system["base_nodes"],
-                    "awc_nodes": system["awc_nodes"],
-                    "platform": PLATFORM,
-                    "planning_figure": True,
-                    "source": system["source"],
-                    "cdp_license_required": True,
-                    "role": "evidence",
-                },
+                attributes=attributes,
             )
         )
     rows.append(

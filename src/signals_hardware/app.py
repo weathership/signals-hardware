@@ -45,48 +45,91 @@ def _client() -> HardwareClient:
     return HardwareClient()
 
 
-def _card(system_id: str) -> str:
-    from signals_hardware.catalog.fixtures import by_id
+def _hbom_lines(system: dict) -> str:
+    from signals_hardware.catalog.hbom import hbom
 
-    offer = by_id().get(system_id) or by_id()["colfax-5"]
-    attrs = offer.attributes
-    who = attrs.get("integrator") or attrs.get("builder")
-    integrated = (
-        f"<p>Integrated by {escape(attrs['integrator'])}.</p>" if attrs.get("integrator") else ""
+    tree = hbom(system)
+    rows = [tree["assembly"], *tree["parts"]]
+    items = []
+    for row in rows:
+        qty = "qty unpublished" if row["quantity"] is None else f"× {row['quantity']}"
+        items.append(f"<li>{escape(row['role'])}: {escape(row['name'])} {escape(qty)}</li>")
+        for child in row.get("parts") or []:
+            child_qty = "qty unpublished" if child["quantity"] is None else f"× {child['quantity']}"
+            items.append(f"<li>{escape(child['role'])}: {escape(child['name'])} {escape(child_qty)}</li>")
+    return (
+        f"<p>Hardware bill, <a href=\"{escape(tree['concept'])}\">MFG_STRUCTURE</a> {escape(tree['notation'])}.</p>"
+        f"<ul>{''.join(items)}</ul>"
     )
+
+
+def _server_card(system: dict) -> str:
+    who = system["integrator"] or system["builder"]
+    integrated = f"<p>Integrated by {escape(system['integrator'])}.</p>" if system.get("integrator") else ""
     return f"""
     <article class="card">
-      <p>Configuration</p>
-      <h2>{escape(who)} · {escape(str(attrs.get("nodes")))} × {escape(attrs.get("model", ""))}</h2>
-      <p>{escape(str(attrs.get("base_nodes")))} servers for Cloudera Base · {escape(str(attrs.get("awc_nodes")))} servers for AWC</p>
-      <p><strong>{offer.power_kw} kW</strong> planning power. Not a quote.</p>
-      <p>Runs {escape(attrs.get("platform", ""))}.</p>
+      <h2>{escape(who)} · {system['nodes']} × {escape(system['model'])}</h2>
+      <p>{system['base_nodes']} servers for Cloudera Base · {system['awc_nodes']} servers for AWC</p>
+      <p><strong>{system['power_kw']} kW</strong> planning power. Not a quote.</p>
       {integrated}
-      <p><a href="{escape(attrs.get("source", ""))}">{escape(attrs.get("source", ""))}</a></p>
+      {_hbom_lines(system)}
+      <p><a href="{escape(system['source'])}">{escape(system['source'])}</a></p>
     </article>
     """
 
 
-def _choices(selected: str) -> str:
+def _liqid_card(system: dict) -> str:
+    if system.get("power_published"):
+        power = f"<p><strong>{system['power_kw']} kW</strong> estimated system power, from the public configurator.</p>"
+    else:
+        power = "<p>System power for this GPU count is not published. The 4 GPU system is 4.95 kW. The 30 GPU system is 24.15 kW.</p>"
+    return f"""
+    <article class="card">
+      <h2>Liqid · {system['gpus']} × MI350P · {system['chassis']} Gen5 chassis</h2>
+      <p>One Supermicro EPYC 9005 server. AMD Instinct MI350P. Runs with Cloudera Base + AWC.</p>
+      {power}
+      {_hbom_lines(system)}
+      <p><a href="{escape(system['source'])}">{escape(system['source'])}</a></p>
+    </article>
+    """
+
+
+def _choices(cluster: str, liqid: str) -> str:
     from signals_hardware.catalog.fixtures import systems
 
-    buttons = []
-    for system in systems():
+    rows = systems()
+    servers = []
+    for system in rows:
+        if system.get("kind") == "liqid":
+            continue
         who = system["integrator"] or system["builder"]
-        mark = " checked" if system["id"] == selected else ""
-        buttons.append(
-            "<label><input type='radio' name='selected' value='{id}'{mark}> {who} · {nodes} servers</label>".format(
-                id=escape(system["id"]),
-                mark=mark,
-                who=escape(who),
-                nodes=system["nodes"],
-            )
+        mark = " checked" if system["id"] == cluster else ""
+        servers.append(
+            f"<label><input type='radio' name='cluster' value='{escape(system['id'])}'{mark}> {escape(who)} · {system['nodes']} servers</label>"
         )
-    return "".join(buttons)
+    gpus = ["<label><input type='radio' name='liqid' value=''{}> No Liqid system</label>".format(" checked" if not liqid else "")]
+    for system in rows:
+        if system.get("kind") != "liqid":
+            continue
+        mark = " checked" if system["id"] == liqid else ""
+        gpus.append(
+            f"<label><input type='radio' name='liqid' value='{escape(system['id'])}'{mark}> {system['gpus']} GPUs · {system['chassis']} chassis</label>"
+        )
+    return f"<fieldset><legend>Colfax or ICC</legend>{''.join(servers)}</fieldset><fieldset><legend>Liqid</legend>{''.join(gpus)}</fieldset>"
 
 
-def page(extra: str = "", selected: str = "colfax-5") -> bytes:
+def _system(system_id: str) -> dict:
+    from signals_hardware.catalog.fixtures import systems
+
+    for row in systems():
+        if row["id"] == system_id:
+            return row
+    raise KeyError(system_id)
+
+
+def page(extra: str = "", cluster: str = "colfax-5", liqid: str = "") -> bytes:
     target = engine_target() or "unset"
+    liqid_card = _liqid_card(_system(liqid)) if liqid else ""
     body = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -119,12 +162,14 @@ def page(extra: str = "", selected: str = "colfax-5") -> bytes:
   {extra}
   <form method="get" action="/" class="card">
     <p>How should it be built?</p>
-    {_choices(selected)}
+    {_choices(cluster, liqid)}
     <button type="submit">Show this system</button>
   </form>
-  {_card(selected)}
+  {_server_card(_system(cluster))}
+  {liqid_card}
   <form method="post" action="/save">
-    <input type="hidden" name="selected" value="{escape(selected)}">
+    <input type="hidden" name="selected" value="{escape(cluster)}">
+    <input type="hidden" name="selected" value="{escape(liqid)}">
     <input type="hidden" name="power_cap_kw" value="40">
     <button type="submit">Save this system</button>
   </form>
@@ -148,8 +193,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/plain; charset=utf-8", b"ok\n")
             return
         if path in {"/", "/index.html"}:
-            selected = parse_qs(urlparse(self.path).query).get("selected", ["colfax-5"])[0]
-            self._send(200, "text/html; charset=utf-8", page(selected=selected))
+            query = parse_qs(urlparse(self.path).query)
+            cluster = query.get("cluster", ["colfax-5"])[0]
+            liqid = query.get("liqid", [""])[0]
+            self._send(200, "text/html; charset=utf-8", page(cluster=cluster, liqid=liqid))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
 
@@ -157,7 +204,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or "0")
         fields = parse_qs(self.rfile.read(length).decode())
-        selected = fields.get("selected") or ["colfax-5"]
+        selected = [item for item in (fields.get("selected") or ["colfax-5"]) if item]
         profile = {
             "id": (fields.get("id") or [""])[0],
             "selected": selected,

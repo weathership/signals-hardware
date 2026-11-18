@@ -117,7 +117,17 @@ class ConfigApi:
 
     def check_fit(self, profile_id: str) -> dict:
         profile = self._require(profile_id)
-        return check_fit(power_kw(profile, self.catalog), float(profile.get("power_cap_kw") or 0))
+        chosen = [self.catalog[item] for item in profile.get("selected") or [] if item in self.catalog]
+        cap = float(profile.get("power_cap_kw") or 0)
+        draw = power_kw(profile, self.catalog)
+        if any(not offer.attributes.get("power_published", True) for offer in chosen):
+            return {
+                "feasible": False,
+                "power_kw": draw,
+                "power_cap_kw": round(cap, 2),
+                "constraint": "power_unpublished",
+            }
+        return check_fit(draw, cap)
 
     def _require(self, profile_id: str) -> dict:
         profile = self.store.get(profile_id)

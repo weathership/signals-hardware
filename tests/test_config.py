@@ -22,6 +22,32 @@ def test_worker_lists_the_same_systems() -> None:
     assert package == worker
 
 
+def test_liqid_hbom_is_the_published_system() -> None:
+    from signals_hardware.catalog.fixtures import systems
+    from signals_hardware.catalog.hbom import MFG_STRUCTURE, hbom
+
+    system = next(row for row in systems() if row["id"] == "liqid-30")
+    tree = hbom(system)
+    assert tree["concept"] == MFG_STRUCTURE
+    assert tree["notation"] == "10.1"
+    names = {row["name"]: row["quantity"] for row in tree["parts"]}
+    assert names["Supermicro dual-socket AMD EPYC 9005 server"] == 1
+    assert names["LIQID HBA cards in the server"] is None
+    chassis = next(row for row in tree["parts"] if row["name"].startswith("LIQID EX-Series"))
+    assert chassis["quantity"] == 3
+    assert chassis["parts"][0]["quantity"] == 30
+    small = hbom(next(row for row in systems() if row["id"] == "liqid-4"))
+    assert small["parts"][-1]["quantity"] == 1
+    assert small["parts"][-1]["parts"][0]["quantity"] == 4
+
+
+def test_unpublished_liqid_power_is_not_treated_as_zero() -> None:
+    api = _api()
+    saved = api.save_profile({"selected": ["liqid-10"], "power_cap_kw": 40})
+    result = api.check_fit(saved["id"])
+    assert result["constraint"] == "power_unpublished"
+
+
 def test_five_colfax_servers_are_12_5_kw() -> None:
     profile = new_profile()
     profile["selected"] = ["colfax-5"]

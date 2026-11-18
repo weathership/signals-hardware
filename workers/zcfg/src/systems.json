@@ -46,5 +46,57 @@
     "power_kw": 20.0,
     "planning_figure": true,
     "source": "https://www.icc-usa.com/"
+  },
+  {
+    "id": "liqid-4",
+    "kind": "liqid",
+    "builder": "Liqid",
+    "integrator": "",
+    "model": "UltraStack AMD Instinct MI350P",
+    "gpus": 4,
+    "chassis": 1,
+    "power_kw": 4.95,
+    "power_published": true,
+    "planning_figure": false,
+    "source": "https://www.liqid.com/products/ultrastack-amd-mi350p"
+  },
+  {
+    "id": "liqid-10",
+    "kind": "liqid",
+    "builder": "Liqid",
+    "integrator": "",
+    "model": "UltraStack AMD Instinct MI350P",
+    "gpus": 10,
+    "chassis": 1,
+    "power_kw": null,
+    "power_published": false,
+    "planning_figure": false,
+    "source": "https://www.liqid.com/products/ultrastack-amd-mi350p"
+  },
+  {
+    "id": "liqid-20",
+    "kind": "liqid",
+    "builder": "Liqid",
+    "integrator": "",
+    "model": "UltraStack AMD Instinct MI350P",
+    "gpus": 20,
+    "chassis": 2,
+    "power_kw": null,
+    "power_published": false,
+    "planning_figure": false,
+    "source": "https://www.liqid.com/products/ultrastack-amd-mi350p"
+  },
+  {
+    "id": "liqid-30",
+    "kind": "liqid",
+    "builder": "Liqid",
+    "integrator": "",
+    "model": "UltraStack AMD Instinct MI350P",
+    "gpus": 30,
+    "chassis": 3,
+    "power_kw": 24.15,
+    "power_published": true,
+    "planning_figure": false,
+    "source": "https://www.liqid.com/products/ultrastack-amd-mi350p"
   }
 ]
