@@ -1,7 +1,7 @@
 [project]
 name = "signals-hardware"
 version = "0.1.0"
-description = "Signals hardware peer. The lattice gRPC face is signals-engine."
+description = "Signals hardware peer. Lattice gRPC face for the configuration app."
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Weathership" }]
@@ -21,6 +21,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+
+[project.scripts]
+signals-hardware = "signals_hardware.app:main"
+signals-hardware-engine = "signals_hardware.engine:main"
 
 [build-system]
 requires = ["setuptools>=77", "wheel"]
