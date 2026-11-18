@@ -20,6 +20,8 @@ def test_health_and_page_name_the_lattice_target(monkeypatch) -> None:
             body = response.read().decode()
         assert "192.0.2.20:50951" in body
         assert "signals-hardware" in body
+        assert "Cloudera Base + AWC" in body
+        assert "colfax-5" in body
     finally:
         httpd.shutdown()
 

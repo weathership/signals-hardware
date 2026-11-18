@@ -14,8 +14,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
 from urllib.parse import parse_qs, urlparse
 
-import signals_engine
-
 from signals_hardware import __version__
 from signals_hardware.advertise import choose_advertise_host
 from signals_hardware.client import HardwareClient
@@ -47,36 +45,48 @@ def _client() -> HardwareClient:
     return HardwareClient()
 
 
-def _offers() -> tuple[list[dict], str]:
-    try:
-        return _client().list_catalog()["offers"], ""
-    except Exception as exc:
-        return [], f"Engine is not answering: {exc}"
+def _card(system_id: str) -> str:
+    from signals_hardware.catalog.fixtures import by_id
+
+    offer = by_id().get(system_id) or by_id()["colfax-5"]
+    attrs = offer.attributes
+    who = attrs.get("integrator") or attrs.get("builder")
+    integrated = (
+        f"<p>Integrated by {escape(attrs['integrator'])}.</p>" if attrs.get("integrator") else ""
+    )
+    return f"""
+    <article class="card">
+      <p>Configuration</p>
+      <h2>{escape(who)} · {escape(str(attrs.get("nodes")))} × {escape(attrs.get("model", ""))}</h2>
+      <p>{escape(str(attrs.get("base_nodes")))} servers for Cloudera Base · {escape(str(attrs.get("awc_nodes")))} servers for AWC</p>
+      <p><strong>{offer.power_kw} kW</strong> planning power. Not a quote.</p>
+      <p>Runs {escape(attrs.get("platform", ""))}.</p>
+      {integrated}
+      <p><a href="{escape(attrs.get("source", ""))}">{escape(attrs.get("source", ""))}</a></p>
+    </article>
+    """
 
 
-def _groups(offers: list[dict]) -> str:
-    blocks = []
-    for kind in ("form_factor", "reference", "accelerator", "software"):
-        rows = [offer for offer in offers if offer["kind"] == kind]
-        if not rows:
-            continue
-        checks = []
-        for offer in rows:
-            power = f" · {offer['power_kw']} kW" if offer.get("power_kw") else ""
-            checks.append(
-                "<label><input type='checkbox' name='selected' value='{id}'> {label}{power}</label>".format(
-                    id=escape(offer["id"]),
-                    label=escape(offer["label"]),
-                    power=escape(power),
-                )
+def _choices(selected: str) -> str:
+    from signals_hardware.catalog.fixtures import systems
+
+    buttons = []
+    for system in systems():
+        who = system["integrator"] or system["builder"]
+        mark = " checked" if system["id"] == selected else ""
+        buttons.append(
+            "<label><input type='radio' name='selected' value='{id}'{mark}> {who} · {nodes} servers</label>".format(
+                id=escape(system["id"]),
+                mark=mark,
+                who=escape(who),
+                nodes=system["nodes"],
             )
-        blocks.append(f"<fieldset><legend>{escape(kind)}</legend>{''.join(checks)}</fieldset>")
-    return "".join(blocks)
+        )
+    return "".join(buttons)
 
 
-def page(extra: str = "") -> bytes:
+def page(extra: str = "", selected: str = "colfax-5") -> bytes:
     target = engine_target() or "unset"
-    offers, notice = _offers()
     body = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -102,22 +112,21 @@ def page(extra: str = "") -> bytes:
 </head>
 <body>
 <main>
-  <h1>Signals hardware</h1>
-  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. One enclosure, then what Rolling Stock should integrate.</p>
+  <h1>Build a system</h1>
+  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. Pick the hardware. It runs Cloudera Base + AWC.</p>
   <p>Lattice target <code>{escape(target)}</code>.</p>
-  <p>Protocol <code>{escape(signals_engine.PROTOCOL_SHA)}</code>.</p>
-  <p>This page is served on <code>{escape(http_bind())}:{http_port()}</code>. It is for the local network and Warp. Shares are read at zcfg.zndx.org.</p>
-  <p>{escape(notice)}</p>
+  <p>This page is on <code>{escape(http_bind())}:{http_port()}</code> for the local network and Warp.</p>
   {extra}
-  <form method="post" action="/save" class="card">
-    {_groups(offers)}
-    <label>Power cap kW <input name="power_cap_kw" value="40"></label>
-    <label>Site <input name="site" placeholder="filled when the site is known"></label>
-    <label>Enclosure <input name="enclosure" value="outdoor"></label>
-    <label>Connectivity <input name="connectivity"></label>
-    <label>Opinions already decided <input name="opinions"></label>
-    <label><input type="checkbox" name="airgap" value="1" checked> Airgap the on-site yard</label>
-    <button type="submit">Save profile</button>
+  <form method="get" action="/" class="card">
+    <p>How should it be built?</p>
+    {_choices(selected)}
+    <button type="submit">Show this system</button>
+  </form>
+  {_card(selected)}
+  <form method="post" action="/save">
+    <input type="hidden" name="selected" value="{escape(selected)}">
+    <input type="hidden" name="power_cap_kw" value="40">
+    <button type="submit">Save this system</button>
   </form>
 </main>
 </body>
@@ -139,7 +148,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/plain; charset=utf-8", b"ok\n")
             return
         if path in {"/", "/index.html"}:
-            self._send(200, "text/html; charset=utf-8", page())
+            selected = parse_qs(urlparse(self.path).query).get("selected", ["colfax-5"])[0]
+            self._send(200, "text/html; charset=utf-8", page(selected=selected))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
 
@@ -147,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or "0")
         fields = parse_qs(self.rfile.read(length).decode())
-        selected = fields.get("selected") or ["rsos-outdoor", "signals-platform"]
+        selected = fields.get("selected") or ["colfax-5"]
         profile = {
             "id": (fields.get("id") or [""])[0],
             "selected": selected,

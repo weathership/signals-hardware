@@ -18,7 +18,7 @@ def new_profile() -> dict:
     return {
         "id": uuid.uuid4().hex,
         "state": "draft",
-        "selected": ["rsos-outdoor", "signals-platform"],
+        "selected": ["colfax-5"],
         "power_cap_kw": 40.0,
         "site": "",
         "enclosure": "outdoor",
@@ -101,12 +101,15 @@ def software_bill(profile: dict, catalog: dict[str, Offer] | None = None) -> lis
 
 
 def local_summary(profile: dict, catalog: dict[str, Offer] | None = None) -> str:
+    chosen = _chosen(profile, catalog)
     draw = power_kw(profile, catalog)
-    cap = float(profile.get("power_cap_kw") or 0)
-    enclosure = profile.get("enclosure") or "unspecified"
+    if not chosen:
+        return "No system selected."
+    offer = chosen[0]
+    who = offer.attributes.get("integrator") or offer.attributes.get("builder")
     return (
-        f"RSOS enclosure {enclosure}. Planning power {draw} kW"
-        f" against a {cap} kW cap. Ask Rolling Stock to integrate the cited references."
+        f"{who} {offer.attributes.get('model')} × {offer.attributes.get('nodes')}. "
+        f"Planning power {draw} kW. Runs Cloudera Base + AWC."
     )
 
 
@@ -133,7 +136,9 @@ def redact(profile: dict, catalog: dict[str, Offer] | None = None) -> dict:
 
 
 def cdp_license_required(profile: dict, catalog: dict[str, Offer] | None = None) -> bool:
-    return any(row["cdp_license_required"] for row in software_bill(profile, catalog))
+    if any(row["cdp_license_required"] for row in software_bill(profile, catalog)):
+        return True
+    return any(offer.attributes.get("cdp_license_required") for offer in _chosen(profile, catalog))
 
 
 def peer_packet(profile: dict, catalog: dict[str, Offer] | None = None) -> dict:

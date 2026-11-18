@@ -1,0 +1,50 @@
+[
+  {
+    "id": "colfax-5",
+    "builder": "Colfax",
+    "integrator": "",
+    "model": "CX4860r-X6",
+    "nodes": 5,
+    "base_nodes": 3,
+    "awc_nodes": 2,
+    "power_kw": 12.5,
+    "planning_figure": true,
+    "source": "https://colfax-intl.com/Servers/CX4860r-X6.aspx"
+  },
+  {
+    "id": "colfax-8",
+    "builder": "Colfax",
+    "integrator": "",
+    "model": "CX4860r-X6",
+    "nodes": 8,
+    "base_nodes": 5,
+    "awc_nodes": 3,
+    "power_kw": 20.0,
+    "planning_figure": true,
+    "source": "https://colfax-intl.com/Servers/CX4860r-X6.aspx"
+  },
+  {
+    "id": "icc-5",
+    "builder": "Colfax",
+    "integrator": "ICC",
+    "model": "CX4860r-X6",
+    "nodes": 5,
+    "base_nodes": 3,
+    "awc_nodes": 2,
+    "power_kw": 12.5,
+    "planning_figure": true,
+    "source": "https://www.icc-usa.com/"
+  },
+  {
+    "id": "icc-8",
+    "builder": "Colfax",
+    "integrator": "ICC",
+    "model": "CX4860r-X6",
+    "nodes": 8,
+    "base_nodes": 5,
+    "awc_nodes": 3,
+    "power_kw": 20.0,
+    "planning_figure": true,
+    "source": "https://www.icc-usa.com/"
+  }
+]

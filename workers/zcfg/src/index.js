@@ -1,42 +1,50 @@
-// Share page for zcfg.zndx.org. Warp Access must run in front of this route.
-// This worker does not dial the lab.
+// Warp Access sits in front of this worker. A signed-in user picks one system.
+// The page does not dial the lab.
+
+import systems from "./systems.json";
+
+const PLATFORM = "Cloudera Base + AWC";
 
 export default {
-  async fetch(request, env) {
+  async fetch(request) {
     const header = request.headers.get("Cf-Access-Jwt-Assertion");
     if (!header) {
       return new Response("Warp Access is required.\n", { status: 401 });
     }
     const url = new URL(request.url);
-    const match = url.pathname.match(/^\/s\/([a-f0-9]+)$/);
-    if (!match) {
-      return new Response(home(), { headers: { "content-type": "text/html; charset=utf-8" } });
-    }
-    const code = url.searchParams.get("code") || "";
-    if (!code) {
-      return new Response("a share code is required\n", { status: 401 });
-    }
-    const stored = await env.ZCFG_PROFILES.get(match[1]);
-    if (!stored) {
-      return new Response("unknown share\n", { status: 404 });
-    }
-    const record = JSON.parse(stored);
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
-    const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-    if (hex !== record.code_sha256) {
-      return new Response("the share code does not match\n", { status: 401 });
-    }
-    return Response.json(record.snapshot);
+    const selected = url.searchParams.get("system") || "colfax-5";
+    const system = systems.find((row) => row.id === selected) || systems[0];
+    return new Response(page(system), {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
   },
 };
 
-function home() {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>zcfg</title>
+function page(system) {
+  const who = system.integrator || system.builder;
+  const choices = systems
+    .map((row) => {
+      const label = `${row.integrator || row.builder} · ${row.nodes} servers`;
+      return `<a href="/?system=${row.id}">${label}</a>`;
+    })
+    .join(" ");
+  const integrated = system.integrator ? `<p>Integrated by ${system.integrator}.</p>` : "";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Build a system</title>
 <style>
-  body { background:#090b0e; color:#e5e8ec; font:16px/1.45 sans-serif; margin:2rem; }
-  a { color:#96a2fc; }
+  body { background:#090b0e; color:#e5e8ec; font:16px/1.45 sans-serif; margin:2rem auto; max-width:40rem; }
+  a { color:#96a2fc; margin-right:0.8rem; }
+  article { background:#191d22; padding:1rem 1.2rem; border-radius:12px; }
 </style></head><body>
-<h1>zcfg</h1>
-<p>Open a share as <code>/s/&lt;id&gt;?code=...</code>. The code comes from the person who configured the site.</p>
+<h1>Build a system</h1>
+<p>Pick the hardware. It runs ${PLATFORM}.</p>
+<p>${choices}</p>
+<article>
+  <h2>${who} · ${system.nodes} × ${system.model}</h2>
+  <p>${system.base_nodes} servers for Cloudera Base · ${system.awc_nodes} servers for AWC</p>
+  <p><strong>${system.power_kw} kW</strong> planning power. Not a quote.</p>
+  <p>Runs ${PLATFORM}.</p>
+  ${integrated}
+  <p><a href="${system.source}">${system.source}</a></p>
+</article>
 </body></html>`;
 }
