@@ -1,0 +1,122 @@
+"""Configuration API. The gRPC servicer and the tests both call this."""
+
+from __future__ import annotations
+
+from signals_hardware.catalog.fixtures import by_id
+from signals_hardware.catalog.sources import Offer
+from signals_hardware.fit import check_fit
+from signals_hardware.profile import (
+    local_summary,
+    new_profile,
+    peer_packet,
+    power_kw,
+    public_catalog,
+    redact,
+)
+from signals_hardware.share import code_matches, issue_code
+from signals_hardware.store import ProfileStore
+
+
+class ConfigError(Exception):
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(detail)
+        self.code = code
+        self.detail = detail
+
+
+class ConfigApi:
+    def __init__(self, store: ProfileStore, offers: tuple[Offer, ...] | None = None) -> None:
+        self.store = store
+        self.offers = offers if offers is not None else tuple(by_id().values())
+        self.catalog = {offer.id: offer for offer in self.offers}
+
+    def list_catalog(self) -> dict:
+        return {"offers": public_catalog(self.offers)}
+
+    def save_profile(self, incoming: dict) -> dict:
+        current = self.store.get(incoming["id"]) if incoming.get("id") else None
+        profile = current or new_profile()
+        for key in (
+            "selected",
+            "power_cap_kw",
+            "site",
+            "enclosure",
+            "airgap",
+            "connectivity",
+            "opinions",
+        ):
+            if key in incoming:
+                profile[key] = incoming[key]
+        unknown = [item for item in profile["selected"] if item not in self.catalog]
+        if unknown:
+            raise ConfigError("unknown_offer", ", ".join(unknown))
+        if not profile.get("summary"):
+            profile["summary"] = local_summary(profile, self.catalog)
+        self.store.save(profile)
+        return self._operator_view(profile)
+
+    def get_profile(self, profile_id: str) -> dict:
+        profile = self._require(profile_id)
+        return self._operator_view(profile)
+
+    def create_share(self, profile_id: str, code: str) -> dict:
+        if not code or len(code) < 4:
+            raise ConfigError("code", "a share code of at least 4 characters is required")
+        profile = self._require(profile_id)
+        profile["state"] = "shared"
+        profile["summary"] = profile.get("summary") or local_summary(profile, self.catalog)
+        salt, digest = issue_code(code)
+        self.store.save(profile)
+        self.store.set_code(profile_id, salt, digest)
+        snapshot = redact(profile, self.catalog)
+        snapshot["share_url"] = f"https://zcfg.zndx.org/s/{profile_id}"
+        return snapshot
+
+    def open_share(self, profile_id: str, code: str) -> dict:
+        self._require_code(profile_id, code)
+        profile = self._require(profile_id)
+        snapshot = redact(profile, self.catalog)
+        snapshot["comments"] = self.store.comments(profile_id)
+        return snapshot
+
+    def add_comment(self, profile_id: str, code: str, author: str, body: str) -> dict:
+        self._require_code(profile_id, code)
+        if not body.strip():
+            raise ConfigError("comment", "a comment needs text")
+        return self.store.add_comment(profile_id, author.strip() or "collaborator", body.strip())
+
+    def mark_peer_review(self, profile_id: str, launch) -> dict:
+        profile = self._require(profile_id)
+        profile["state"] = "ready_for_peer_review"
+        packet = peer_packet(profile, self.catalog)
+        outcome = launch(profile_id, packet)
+        profile["workflow"] = outcome.get("mode", "")
+        self.store.save(profile)
+        packet["workflow"] = outcome
+        return packet
+
+    def check_fit(self, profile_id: str) -> dict:
+        profile = self._require(profile_id)
+        return check_fit(power_kw(profile, self.catalog), float(profile.get("power_cap_kw") or 0))
+
+    def _require(self, profile_id: str) -> dict:
+        profile = self.store.get(profile_id)
+        if profile is None:
+            raise ConfigError("missing", profile_id)
+        return profile
+
+    def _require_code(self, profile_id: str, code: str) -> None:
+        secret = self.store.code_secret(profile_id)
+        if secret is None or not code_matches(code, secret[0], secret[1]):
+            raise ConfigError("code", "the share code does not match")
+
+    def _operator_view(self, profile: dict) -> dict:
+        view = dict(profile)
+        view["power_kw"] = power_kw(profile, self.catalog)
+        view["operator"] = [
+            offer.public()
+            for offer in self.offers
+            if offer.visibility == "operator" and offer.id in (profile.get("selected") or [])
+        ]
+        view["rsl_request"] = redact(profile, self.catalog)["rsl_request"]
+        return view
