@@ -48,7 +48,7 @@ class HardwareClient:
         return self._json("OpenShare", config_pb2.OpenRequest(profile_id=profile_id, code=code))
 
     def mark_peer_review(self, profile_id: str) -> dict:
-        return self._json("MarkPeerReview", config_pb2.Id(profile_id=profile_id))
+        return self._json("MarkPeerReview", config_pb2.Id(profile_id=profile_id), timeout=210)
 
     def check_fit(self, profile_id: str) -> dict:
-        return self._json("CheckFit", config_pb2.Id(profile_id=profile_id))
+        return self._json("CheckFit", config_pb2.Id(profile_id=profile_id), timeout=180)
