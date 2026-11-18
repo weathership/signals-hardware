@@ -64,6 +64,9 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     text = Path("workers/zcfg/src/index.js").read_text()
     assert "Cf-Access-Jwt-Assertion" in text
     assert "Cloudera Base + AWC" in text
+    assert "Colfax" not in text
+    assert "ICC" not in text
+    assert "Liqid" not in text
     assert "192.168.1.55" not in text
     assert "50951" not in text
     assert "9891" not in text

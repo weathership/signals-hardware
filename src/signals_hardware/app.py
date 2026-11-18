@@ -94,6 +94,50 @@ def _liqid_card(system: dict) -> str:
     """
 
 
+def _demand_fields(components: list[str], tradeoff: str) -> str:
+    from signals_hardware.catalog.demand import COMPONENTS, TRADEOFFS
+
+    boxes = []
+    for row in COMPONENTS:
+        locked = " disabled" if row.get("required") else ""
+        mark = " checked" if row["id"] in components or row.get("required") else ""
+        boxes.append(
+            f"<label><input type='checkbox' name='components' value='{escape(row['id'])}'{mark}{locked}> {escape(row['label'])} — {escape(row['detail'])}</label>"
+        )
+    if "base" not in components:
+        boxes.insert(0, "<input type='hidden' name='components' value='base'>")
+    points = []
+    for row in TRADEOFFS:
+        mark = " checked" if row["id"] == tradeoff else ""
+        points.append(
+            f"<label><input type='radio' name='tradeoff' value='{escape(row['id'])}'{mark}> {escape(row['label'])}: {escape(row['price'])}. {escape(row['performance'])}</label>"
+        )
+    return f"<fieldset><legend>CDP components</legend>{''.join(boxes)}</fieldset><fieldset><legend>Price and performance</legend>{''.join(points)}</fieldset>"
+
+
+def _public_card(components: list[str], tradeoff: str, cluster: dict, accelerator: dict | None) -> str:
+    from signals_hardware.catalog.demand import public_offer
+
+    offer = public_offer(components, tradeoff, cluster, accelerator)
+    accel = ""
+    if offer["accelerator"]:
+        row = offer["accelerator"]
+        if row["power_published"]:
+            accel = f"<p>Accelerator: {row['gpus']} GPUs, {row['chassis']} chassis, {row['power_kw']} kW.</p>"
+        else:
+            accel = f"<p>Accelerator: {row['gpus']} GPUs, {row['chassis']} chassis. Power for this size is not published.</p>"
+    return f"""
+    <article class="card">
+      <h2>{escape(offer['tradeoff'])}</h2>
+      <p>{escape(', '.join(offer['components']))}</p>
+      <p>{escape(offer['price'])}. {escape(offer['performance'])}</p>
+      <p>{offer['base_nodes']} servers for Cloudera Base · {offer['awc_nodes']} servers for AWC</p>
+      {accel}
+      <p><strong>{offer['planning_power_kw']} kW</strong> planning power.</p>
+    </article>
+    """
+
+
 def _choices(cluster: str, liqid: str) -> str:
     from signals_hardware.catalog.fixtures import systems
 
@@ -127,9 +171,20 @@ def _system(system_id: str) -> dict:
     raise KeyError(system_id)
 
 
-def page(extra: str = "", cluster: str = "colfax-5", liqid: str = "") -> bytes:
+def page(
+    extra: str = "",
+    cluster: str = "colfax-5",
+    liqid: str = "",
+    components: list[str] | None = None,
+    tradeoff: str = "standard",
+) -> bytes:
+    from signals_hardware.catalog.demand import normalize_components
+
     target = engine_target() or "unset"
-    liqid_card = _liqid_card(_system(liqid)) if liqid else ""
+    chosen = normalize_components(components)
+    cluster_row = _system(cluster)
+    accelerator = _system(liqid) if liqid else None
+    liqid_card = _liqid_card(accelerator) if accelerator else ""
     body = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -155,23 +210,30 @@ def page(extra: str = "", cluster: str = "colfax-5", liqid: str = "") -> bytes:
 </head>
 <body>
 <main>
-  <h1>Build a system</h1>
-  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. Pick the hardware. It runs Cloudera Base + AWC.</p>
+  <h1>Workload</h1>
+  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. Choose the CDP components and the price and performance point. Providers stay on this local page.</p>
   <p>Lattice target <code>{escape(target)}</code>.</p>
-  <p>This page is on <code>{escape(http_bind())}:{http_port()}</code> for the local network and Warp.</p>
+  <p>This page is on <code>{escape(http_bind())}:{http_port()}</code>.</p>
   {extra}
-  <form method="get" action="/" class="card">
-    <p>How should it be built?</p>
+  <form method="get" action="/">
+    {_demand_fields(chosen, tradeoff)}
+    <h2>Providers</h2>
+    <p>These assignments satisfy the point above. Change them here. They are not shown as the user's choice.</p>
     {_choices(cluster, liqid)}
-    <button type="submit">Show this system</button>
+    <button type="submit">Show this match</button>
   </form>
-  {_server_card(_system(cluster))}
+  {_public_card(chosen, tradeoff, cluster_row, accelerator)}
+  <h2>Provider detail</h2>
+  {_server_card(cluster_row)}
   {liqid_card}
   <form method="post" action="/save">
+    <input type="hidden" name="components" value="base">
+    {''.join(f"<input type='hidden' name='components' value='{escape(item)}'>" for item in chosen if item != 'base')}
+    <input type="hidden" name="tradeoff" value="{escape(tradeoff)}">
     <input type="hidden" name="selected" value="{escape(cluster)}">
     <input type="hidden" name="selected" value="{escape(liqid)}">
     <input type="hidden" name="power_cap_kw" value="40">
-    <button type="submit">Save this system</button>
+    <button type="submit">Save this match</button>
   </form>
 </main>
 </body>
@@ -194,9 +256,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in {"/", "/index.html"}:
             query = parse_qs(urlparse(self.path).query)
-            cluster = query.get("cluster", ["colfax-5"])[0]
-            liqid = query.get("liqid", [""])[0]
-            self._send(200, "text/html; charset=utf-8", page(cluster=cluster, liqid=liqid))
+            from signals_hardware.catalog.demand import default_ids, normalize_components
+
+            components = normalize_components(query.get("components", ["base", "warehouse", "engineering"]))
+            tradeoff = query.get("tradeoff", ["standard"])[0]
+            cluster, liqid = default_ids(tradeoff, components)
+            if "cluster" in query:
+                cluster = query["cluster"][0]
+            if "liqid" in query:
+                liqid = query["liqid"][0]
+            self._send(
+                200,
+                "text/html; charset=utf-8",
+                page(cluster=cluster, liqid=liqid, components=components, tradeoff=tradeoff),
+            )
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
 
@@ -204,9 +277,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or "0")
         fields = parse_qs(self.rfile.read(length).decode())
+        from signals_hardware.catalog.demand import normalize_components
+
         selected = [item for item in (fields.get("selected") or ["colfax-5"]) if item]
         profile = {
             "id": (fields.get("id") or [""])[0],
+            "components": normalize_components(fields.get("components")),
+            "tradeoff": (fields.get("tradeoff") or ["standard"])[0],
             "selected": selected,
             "power_cap_kw": float((fields.get("power_cap_kw") or ["40"])[0] or 40),
             "site": (fields.get("site") or [""])[0],

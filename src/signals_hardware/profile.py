@@ -18,6 +18,8 @@ def new_profile() -> dict:
     return {
         "id": uuid.uuid4().hex,
         "state": "draft",
+        "components": ["base", "warehouse", "engineering"],
+        "tradeoff": "standard",
         "selected": ["colfax-5"],
         "power_cap_kw": 40.0,
         "site": "",
@@ -101,15 +103,14 @@ def software_bill(profile: dict, catalog: dict[str, Offer] | None = None) -> lis
 
 
 def local_summary(profile: dict, catalog: dict[str, Offer] | None = None) -> str:
-    chosen = _chosen(profile, catalog)
+    from signals_hardware.catalog.demand import normalize_components
+
+    components = normalize_components(profile.get("components"))
+    tradeoff = profile.get("tradeoff") or "standard"
     draw = power_kw(profile, catalog)
-    if not chosen:
-        return "No system selected."
-    offer = chosen[0]
-    who = offer.attributes.get("integrator") or offer.attributes.get("builder")
     return (
-        f"{who} {offer.attributes.get('model')} × {offer.attributes.get('nodes')}. "
-        f"Planning power {draw} kW. Runs Cloudera Base + AWC."
+        f"Cloudera Base + AWC. Components: {', '.join(components)}. "
+        f"Tradeoff: {tradeoff}. Planning power {draw} kW."
     )
 
 
@@ -121,17 +122,18 @@ def redact(profile: dict, catalog: dict[str, Offer] | None = None) -> dict:
         for item in profile.get("selected") or []
         if item in rows and rows[item].visibility == "public"
     ]
+    summary = profile.get("summary") or local_summary(profile, rows)
     return {
         "id": profile["id"],
         "state": profile.get("state") or "draft",
-        "selected": public_ids,
+        "components": profile.get("components") or ["base"],
+        "tradeoff": profile.get("tradeoff") or "standard",
         "power_kw": power_kw({**profile, "selected": public_ids}, rows),
         "power_cap_kw": profile.get("power_cap_kw"),
-        "summary": profile.get("summary") or local_summary(profile, rows),
+        "summary": summary,
         "summary_note": profile.get("summary_note") or "",
         "rsos": _checklist(profile),
-        "software": software_bill({**profile, "selected": public_ids}, rows),
-        "rsl_request": rsl_request({**profile, "selected": public_ids}, rows),
+        "platform": "Cloudera Base + AWC",
     }
 
 
@@ -143,6 +145,7 @@ def cdp_license_required(profile: dict, catalog: dict[str, Offer] | None = None)
 
 def peer_packet(profile: dict, catalog: dict[str, Offer] | None = None) -> dict:
     packet = redact(profile, catalog)
+    packet["rsl_request"] = rsl_request(profile, catalog)
     packet["cloudera"] = {
         "cdp_license_required": cdp_license_required(profile, catalog),
         "ce_aws": CE_AWS,

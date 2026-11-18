@@ -16,6 +16,7 @@ from signals_hardware.profile import (
     power_kw,
     public_catalog,
     redact,
+    rsl_request,
 )
 from signals_hardware.share import code_matches, issue_code
 from signals_hardware.store import ProfileStore
@@ -54,6 +55,8 @@ class ConfigApi:
         profile = current or new_profile()
         for key in (
             "selected",
+            "components",
+            "tradeoff",
             "power_cap_kw",
             "site",
             "enclosure",
@@ -148,5 +151,5 @@ class ConfigApi:
             for offer in self.offers
             if offer.visibility == "operator" and offer.id in (profile.get("selected") or [])
         ]
-        view["rsl_request"] = redact(profile, self.catalog)["rsl_request"]
+        view["rsl_request"] = rsl_request(profile, self.catalog)
         return view

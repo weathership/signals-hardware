@@ -1,0 +1,46 @@
+[
+  {
+    "id": "standard",
+    "components": ["base", "warehouse", "engineering"],
+    "label": "Standard",
+    "price": "Lower planning power",
+    "performance": "Base cluster plus a smaller AWC footprint.",
+    "base_nodes": 3,
+    "awc_nodes": 2,
+    "planning_power_kw": 12.5,
+    "accelerator": null
+  },
+  {
+    "id": "higher",
+    "components": ["base", "warehouse", "engineering"],
+    "label": "Higher performance",
+    "price": "Higher planning power",
+    "performance": "More servers, and the larger accelerator when AI is selected.",
+    "base_nodes": 5,
+    "awc_nodes": 3,
+    "planning_power_kw": 20.0,
+    "accelerator": null
+  },
+  {
+    "id": "standard-ai",
+    "components": ["base", "warehouse", "engineering", "ai"],
+    "label": "Standard",
+    "price": "Lower planning power",
+    "performance": "Base cluster plus a smaller AWC footprint.",
+    "base_nodes": 3,
+    "awc_nodes": 2,
+    "planning_power_kw": 17.45,
+    "accelerator": {"gpus": 4, "chassis": 1, "power_kw": 4.95, "power_published": true}
+  },
+  {
+    "id": "higher-ai",
+    "components": ["base", "warehouse", "engineering", "ai"],
+    "label": "Higher performance",
+    "price": "Higher planning power",
+    "performance": "More servers, and the larger accelerator when AI is selected.",
+    "base_nodes": 5,
+    "awc_nodes": 3,
+    "planning_power_kw": 44.15,
+    "accelerator": {"gpus": 30, "chassis": 3, "power_kw": 24.15, "power_published": true}
+  }
+]

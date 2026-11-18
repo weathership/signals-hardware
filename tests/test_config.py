@@ -14,6 +14,31 @@ def _api() -> ConfigApi:
     return ConfigApi(MemoryStore())
 
 
+def test_user_tradeoff_binds_to_a_provider_on_the_local_side() -> None:
+    import json
+    from pathlib import Path
+
+    from signals_hardware.catalog.demand import default_ids, public_offer
+    from signals_hardware.catalog.fixtures import systems
+
+    assert default_ids("higher", ["base", "ai"]) == ("colfax-8", "liqid-30")
+    assert default_ids("standard", ["base", "warehouse"]) == ("colfax-5", "")
+    rows = {row["id"]: row for row in systems()}
+    offer = public_offer(
+        ["base", "warehouse", "engineering", "ai"],
+        "standard",
+        rows["colfax-5"],
+        rows["liqid-4"],
+    )
+    assert offer["planning_power_kw"] == 17.45
+    assert "Colfax" not in str(offer)
+    assert "Liqid" not in str(offer)
+    published = json.loads(Path("workers/zcfg/src/offers.json").read_text())
+    match = next(row for row in published if row["id"] == "standard-ai")
+    assert match["planning_power_kw"] == offer["planning_power_kw"]
+    assert match["accelerator"]["gpus"] == 4
+
+
 def test_worker_lists_the_same_systems() -> None:
     from pathlib import Path
 
@@ -58,14 +83,19 @@ def test_five_colfax_servers_are_12_5_kw() -> None:
     assert offer.attributes["platform"] == "Cloudera Base + AWC"
 
 
-def test_redacted_snapshot_drops_operator_offers() -> None:
+def test_user_snapshot_hides_providers() -> None:
     profile = new_profile()
     profile["selected"] = ["colfax-5", "margin-floor"]
+    profile["components"] = ["base", "warehouse"]
+    profile["tradeoff"] = "standard"
     snapshot = redact(profile)
-    assert "margin-floor" not in snapshot["selected"]
-    assert "margin" not in str(snapshot).lower()
-    assert snapshot["rsl_request"]["citations"][0]["offer_id"] == "colfax-5"
-    assert "purchased" not in snapshot["rsl_request"]
+    text = str(snapshot).lower()
+    assert "margin" not in text
+    assert "colfax" not in text
+    assert "icc" not in text
+    assert "liqid" not in text
+    assert snapshot["platform"] == "Cloudera Base + AWC"
+    assert snapshot["components"] == ["base", "warehouse"]
 
 
 def test_share_code_is_required_and_checked() -> None:
