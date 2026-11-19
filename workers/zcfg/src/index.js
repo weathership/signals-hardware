@@ -161,7 +161,7 @@ function page(answer, shape) {
   <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
 </svg>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. HVAC removes ${hvac} kW, the bill plus that Rack Unit load.</p>
-<p>A 30-GPU accelerator is 14U. The CPU bill beside it is 5U: three 1U masters and one 2U four-node chassis. Together 19U, so they share one 42U rack. Extra racks are for power and heat, not because the metal does not fit.</p>
+<p>A 30-GPU accelerator is 14U. The CPU hosts beside it are 12U, not 5U. Three 2U masters hold NameNode, ResourceManager, ZooKeeper, Kudu masters, and HBase masters. Two 1U utility hosts hold Cloudera Manager, the Hive Metastore, Polaris, and the Impala catalog. Two 2U four-node chassis give eight workers for Kudu tablet servers, HBase region servers, and Impala. Together 26U, still one 42U rack.</p>
 ${rackLinks}
 ${vastLink}
 <p>${answer.vast ? "VAST is mixed in for storage. Its power is not included in the compute kilowatts." : "Storage stays on the Rack Units until you add VAST."}</p>

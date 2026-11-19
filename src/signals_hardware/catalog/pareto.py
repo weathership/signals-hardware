@@ -64,10 +64,19 @@ def point(racks: int) -> Point:
 # EX-5410P is 4U. The host that Liqid includes in the published 6U small system is 2U.
 LIQID_CHASSIS_U = 4
 LIQID_HOST_U = 2
-# CX1150s-S4-X6 is 1U. CX22865g-X6 is one 2U chassis for four CPU nodes.
-CPU_MASTER_U = 1
+# HA masters are dual-socket 2U hosts. The 1U CX1150s is one socket and 8 DIMMs,
+# under Cloudera's two-socket, 128 GB master floor, so it is not the master.
+# Utility hosts carry Cloudera Manager, the Hive Metastore, Polaris, and the
+# Impala catalog and statestore, off the NameNodes.
+# Two CX22865g-class chassis give eight workers so a Kudu tablet server,
+# an HBase region server, and an Impala daemon can share a node and still
+# lose one under replication factor 3.
+CPU_MASTER_U = 2
 CPU_MASTER_COUNT = 3
+CPU_UTILITY_U = 1
+CPU_UTILITY_COUNT = 2
 CPU_WORKER_CHASSIS_U = 2
+CPU_WORKER_CHASSIS_COUNT = 2
 RACK_U = 42
 
 
@@ -77,7 +86,11 @@ def liqid_u(gpus: int) -> int:
 
 
 def cpu_complement_u() -> int:
-    return CPU_MASTER_COUNT * CPU_MASTER_U + CPU_WORKER_CHASSIS_U
+    return (
+        CPU_MASTER_COUNT * CPU_MASTER_U
+        + CPU_UTILITY_COUNT * CPU_UTILITY_U
+        + CPU_WORKER_CHASSIS_COUNT * CPU_WORKER_CHASSIS_U
+    )
 
 
 def shared_rack_u(gpus: int) -> int:

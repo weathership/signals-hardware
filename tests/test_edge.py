@@ -73,8 +73,7 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "800 W" in text
     assert "0.5" in text
     assert "Liqid" not in text
-    assert "Kudu" not in text
-    assert "Spark" not in text
+    assert "Kudu masters" in text
     assert "192.168.1.55" not in text
     assert "50951" not in text
     assert "9891" not in text

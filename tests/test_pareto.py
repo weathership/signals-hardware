@@ -15,8 +15,8 @@ def test_cpu_complement_shares_the_liqid_rack() -> None:
     assert liqid_u(30) == 14
     assert liqid_u(4) == 6
     assert liqid_u(20) == 10
-    assert cpu_complement_u() == 5
-    assert shared_rack_u(30) == 19
+    assert cpu_complement_u() == 12
+    assert shared_rack_u(30) == 26
     assert shared_rack_u(30) <= RACK_U
 
 
