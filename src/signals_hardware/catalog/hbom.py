@@ -30,15 +30,19 @@ def _line(role: str, name: str, quantity: int | None, source: str, note: str = "
 def _liqid(system: dict) -> dict:
     gpus = int(system["gpus"])
     chassis = int(system["chassis"])
+    # EX-5410P is 4U. Liqid's 4-GPU card is 6U with the server included, so the host is 2U.
+    rack_u = chassis * 4 + 2
     return {
         "concept": MFG_STRUCTURE,
         "notation": MFG_STRUCTURE_NOTATION,
         "pref_label": "Parts, Assemblies and Bills of Material",
+        "rack_u": rack_u,
         "assembly": _line(
             "assembly",
             "LIQID UltraStack with AMD Instinct MI350P",
             1,
             LIQID_SOURCE,
+            f"{rack_u}U. Each EX-5410P chassis is 4U and the host is 2U.",
         ),
         "parts": [
             _line(

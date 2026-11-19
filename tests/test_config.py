@@ -61,6 +61,7 @@ def test_liqid_hbom_is_the_published_system() -> None:
     chassis = next(row for row in tree["parts"] if row["name"].startswith("LIQID EX-Series"))
     assert chassis["quantity"] == 3
     assert chassis["parts"][0]["quantity"] == 30
+    assert tree["rack_u"] == 14
     small = hbom(next(row for row in systems() if row["id"] == "liqid-4"))
     assert small["parts"][-1]["quantity"] == 1
     assert small["parts"][-1]["parts"][0]["quantity"] == 4
