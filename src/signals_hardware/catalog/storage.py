@@ -10,7 +10,6 @@ SSD preference for the log.
 https://docs.cloudera.com/cdp-private-cloud-base/7.1.9/kudu-overview/topics/kudu-architecture-cdppvc-base.html
 The filesystem is xfs or ext4 and must support hole punching.
 https://kudu.apache.org/docs/installation.html
-"""
 
 Standard storage is Ceph or Ozone on the worker disks. Iceberg uses that
 store. Kudu tablets stay on those disks either way. Disk heat is already
