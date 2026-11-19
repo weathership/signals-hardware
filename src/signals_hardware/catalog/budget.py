@@ -84,7 +84,7 @@ def racks_for(step: BudgetStep, asked: int) -> tuple[int, str]:
 
 def design_path(state: dict) -> str:
     """Canonical path. Defaults are omitted, so a new visit is ``/``."""
-    step = step_for(int(state.get("budget", 0)))
+    step = step_for(int(state.get("budget", 5)))
     if step.index <= 1:
         parts = [] if step.index == 0 else ["1m"]
     elif step.index == 2:
@@ -111,16 +111,14 @@ def design_path(state: dict) -> str:
         "memory",
     ):
         parts += ["work", perspective, material, str(concurrency), pace, resource]
-    if step.index == 0 and parts:
+    if step.index == 0:
         parts = ["self-support", *parts]
-    if not parts:
-        return "/"
     return "/" + "/".join(parts)
 
 
 def _defaults() -> dict:
     return {
-        "budget": 0,
+        "budget": 5,
         "racks": 1,
         "vast_allowed": False,
         "flow": False,
@@ -136,7 +134,7 @@ def parse_path(path: str) -> dict | None:
     parts = [item for item in path.split("/") if item]
     state = _defaults()
     if not parts:
-        return state
+        return None
     slug = parts.pop(0)
     if slug == "self-support":
         state["budget"] = 0

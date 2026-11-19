@@ -28,8 +28,10 @@ def test_the_schedule_is_fibonacci_millions() -> None:
 
 
 def test_paths_name_the_stops_and_round_trip() -> None:
-    assert design_path({"budget": 0}) == "/"
+    assert design_path({"budget": 0}) == "/self-support"
+    assert design_path({}) == "/5m"
     assert design_path({"budget": 1}) == "/1m"
+    assert parse_path("/") is None
     assert design_path({"budget": 2}) == "/1m/inf"
     assert design_path({"budget": 5, "racks": 2, "vast_allowed": True, "material": "2pb"}) == (
         "/5m/racks/2/vast/work/data-science/2pb/4/keyboard/memory"

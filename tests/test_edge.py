@@ -81,9 +81,10 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "938929" in text
     assert "contact sales" in text
     assert "7625000" in text
-    assert "Kudu and Iceberg" in text
+    assert "operational tables" in text
+    assert "open tables" in text
+    assert "Street value" in text
     assert "dedicated NVMe or SSD" in text
-    assert "write-ahead log" in text
     assert "How many racks" in text
     assert text.index("How many racks") < text.index("A regular inspection")
     assert "Standard storage" in text
@@ -91,7 +92,7 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "850 W" in text
     assert "CX31612s" in text
     assert "CX46012s" in text
-    assert "NiFi" in text
+    assert "machine learning" in text
     assert "192.168.1.55" not in text
     assert "50951" not in text
     assert "9891" not in text

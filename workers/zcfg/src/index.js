@@ -48,8 +48,8 @@ function pathFor(state) {
   if (perspective !== "data-science" || material !== "tb" || concurrency !== 4 || pace !== "keyboard" || resource !== "memory") {
     parts.push("work", perspective, material, String(concurrency), pace, resource);
   }
-  if (step.index === 0 && parts.length) parts = ["self-support", ...parts];
-  return parts.length ? `/${parts.join("/")}` : "/";
+  if (step.index === 0) parts = ["self-support", ...parts];
+  return `/${parts.join("/")}`;
 }
 
 function stateFromPath(pathname) {
@@ -147,8 +147,8 @@ export default {
     if (url.search) {
       return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
-    const answer = stateFromPath(url.pathname);
-    if (pathFor(answer) !== url.pathname) {
+    const answer = url.pathname === "/" ? stateFromPath("/5m") : stateFromPath(url.pathname);
+    if (url.pathname !== "/" && pathFor(answer) !== url.pathname) {
       return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
     return new Response(page(answer, design(answer)), {
@@ -263,7 +263,10 @@ function page(answer, shape) {
   const budgetCents = step.millions * 100000000;
   const softwareRows = step.millions === 0
     ? [["Self-support", "$0", "Weathership. Open source, no Cloudera subscription."]]
-    : [["Software budget", money(budgetCents), "Cloudera support. This is the budget target, not a list price."]];
+    : [
+        ["Street value", money(budgetCents), "Starting point for the Cloudera ask. The subscription is negotiated."],
+        ["Capabilities", "in the ask", "Platform, operational tables, analytic warehouse, open tables, and machine learning."],
+      ];
   if (answer.flow) {
     softwareRows.push(["Flow Management", "contact sales", "On-premises subscription. The public-cloud CCU rate is a different meter."]);
   }
@@ -338,8 +341,8 @@ ${answer.material === "2pb" && answer.vastAllowed ? "<p>VAST is a step in the bu
 <p>HVAC is ${hvac} kW: the compute bill plus the Rack Unit load. Ceph or Ozone: Ceph is the shelf above, and Ozone stays on the workers. VAST is not in this schedule. When it is allowed, at 2 PB and up, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
 <p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if NiFi is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 ${flowLink}
-<p>Kudu and Iceberg are assumed. Iceberg on Ceph uses the Colfax shelf. Kudu tablet data may share the worker disks. The tablet write-ahead log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Each master keeps data and its log on two separate disks, with NVMe or SSD for that log when the workload has a latency target. Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
-<p>${flowNote || (answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land.")}</p>
+<p>Open tables sit on the Ceph shelf. Operational tables may share the worker disks. Their log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Control nodes keep table data and that log on two separate disks when latency matters. Colfax or ICC builds the same CPU bill. The other is not added.</p>
+<p>${flowNote || (answer.flow ? "Flow adds three 1U edge hosts, off the table-log disks. That is 15U of CPU hosts." : "Flow is off. Turn it on when data must be shaped before it lands.")}</p>
 <aside>
   <p>${lens.label}</p>
   <h1>${body}${accel}</h1>
