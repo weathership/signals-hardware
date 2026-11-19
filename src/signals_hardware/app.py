@@ -175,16 +175,23 @@ def page(
     extra: str = "",
     cluster: str = "colfax-5",
     liqid: str = "",
-    components: list[str] | None = None,
-    tradeoff: str = "standard",
+    result=None,
+    store: str = "vast",
 ) -> bytes:
-    from signals_hardware.catalog.demand import normalize_components
+    from signals_hardware.catalog.interview import PERSPECTIVES, design as build
 
     target = engine_target() or "unset"
-    chosen = normalize_components(components)
+    if result is None:
+        result = build("data-science", "gb", 4, "keyboard", "memory")
+    lens = PERSPECTIVES[result.perspective]
     cluster_row = _system(cluster)
     accelerator = _system(liqid) if liqid else None
     liqid_card = _liqid_card(accelerator) if accelerator else ""
+    roles = (
+        f"{result.control_nodes} control node, {result.notebook_workers} notebook seats"
+        if result.shape == "notebooks"
+        else f"{result.masters} Kudu masters, {result.tablet_servers} tablet servers, {result.executors} Spark executors"
+    )
     body = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -210,26 +217,29 @@ def page(
 </head>
 <body>
 <main>
-  <h1>Workload</h1>
-  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. Choose the CDP components and the price and performance point. Providers stay on this local page.</p>
+  <h1>{escape(lens["label"])}</h1>
+  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. The same four answers as the Warp page. This page also names the providers.</p>
   <p>Lattice target <code>{escape(target)}</code>.</p>
-  <p>This page is on <code>{escape(http_bind())}:{http_port()}</code>.</p>
+  <p class="card">{escape(result.summary)}</p>
+  <p>{escape(roles)}. On-prem object storage is {escape(store)}. Capacity {result.storage_tb} TB.</p>
   {extra}
   <form method="get" action="/">
-    {_demand_fields(chosen, tradeoff)}
+    <label>Perspective <input name="perspective" value="{escape(result.perspective)}"></label>
+    <label>Material <input name="material" value="{escape(result.material)}"></label>
+    <label>Concurrency <input name="concurrency" value="{result.concurrency}"></label>
+    <label>Pace <input name="pace" value="{escape(result.pace)}"></label>
+    <label>Resource <input name="resource" value="{escape(result.resource)}"></label>
     <h2>Providers</h2>
-    <p>These assignments satisfy the point above. Change them here. They are not shown as the user's choice.</p>
+    <p>Colfax or ICC for the servers. Liqid for the accelerator. VAST or Ceph for on-prem object storage.</p>
     {_choices(cluster, liqid)}
+    <label><input type="radio" name="store" value="vast"{' checked' if store == 'vast' else ''}> VAST</label>
+    <label><input type="radio" name="store" value="ceph"{' checked' if store == 'ceph' else ''}> Ceph</label>
     <button type="submit">Show this match</button>
   </form>
-  {_public_card(chosen, tradeoff, cluster_row, accelerator)}
   <h2>Provider detail</h2>
   {_server_card(cluster_row)}
   {liqid_card}
   <form method="post" action="/save">
-    <input type="hidden" name="components" value="base">
-    {''.join(f"<input type='hidden' name='components' value='{escape(item)}'>" for item in chosen if item != 'base')}
-    <input type="hidden" name="tradeoff" value="{escape(tradeoff)}">
     <input type="hidden" name="selected" value="{escape(cluster)}">
     <input type="hidden" name="selected" value="{escape(liqid)}">
     <input type="hidden" name="power_cap_kw" value="40">
@@ -256,19 +266,25 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in {"/", "/index.html"}:
             query = parse_qs(urlparse(self.path).query)
-            from signals_hardware.catalog.demand import default_ids, normalize_components
+            from signals_hardware.catalog.interview import bind, design
 
-            components = normalize_components(query.get("components", ["base", "warehouse", "engineering"]))
-            tradeoff = query.get("tradeoff", ["standard"])[0]
-            cluster, liqid = default_ids(tradeoff, components)
+            result = design(
+                (query.get("perspective") or ["data-science"])[0],
+                (query.get("material") or ["gb"])[0],
+                int((query.get("concurrency") or ["4"])[0] or 4),
+                (query.get("pace") or ["keyboard"])[0],
+                (query.get("resource") or ["memory"])[0],
+            )
+            cluster, liqid = bind(result)
             if "cluster" in query:
                 cluster = query["cluster"][0]
             if "liqid" in query:
                 liqid = query["liqid"][0]
+            store = (query.get("store") or ["vast"])[0]
             self._send(
                 200,
                 "text/html; charset=utf-8",
-                page(cluster=cluster, liqid=liqid, components=components, tradeoff=tradeoff),
+                page(result=result, cluster=cluster, liqid=liqid, store=store),
             )
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
