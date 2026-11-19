@@ -54,7 +54,8 @@ export default {
       concurrency: Math.max(1, Number(q.get("concurrency") || 4)),
       pace: q.get("pace") === "overnight" ? "overnight" : "keyboard",
       resource: ["memory", "throughput", "gpu"].includes(q.get("resource")) ? q.get("resource") : "memory",
-      portion: ["eighth", "quarter", "third"].includes(q.get("portion")) ? q.get("portion") : "quarter",
+      racks: ["1", "2", "3"].includes(q.get("racks")) ? q.get("racks") : "2",
+      vast: q.get("vast") === "1",
     };
     return new Response(page(answer, design(answer)), {
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -113,16 +114,24 @@ function page(answer, shape) {
   const roles = shape.notebooks
     ? `${shape.control} control node · ${shape.workers} notebook seats`
     : `${shape.masters} masters · ${shape.tablet} storage servers · ${shape.executors} compute seats`;
-  const portions = {
-    eighth: { label: "One rack", detail: "Accelerator only. About 8 m³.", width: 12.5 },
-    quarter: { label: "Two racks", detail: "Accelerator and a Base cluster. About 17 m³.", width: 25 },
-    third: { label: "Three racks", detail: "A larger Base cluster and the accelerator. About 25 m³.", width: 33 },
+  const racks = {
+    1: { it: 5, detail: "One Rack Unit. A 4-GPU accelerator is 4.95 kW, shown on the 0.5 kW step as 5 kW." },
+    2: { it: 12.5, detail: "Two Rack Units. A Base cluster at 12.5 kW." },
+    3: { it: 17.5, detail: "Three Rack Units. The Base cluster plus the 4-GPU accelerator, 17.45 kW, shown as 17.5 kW." },
   };
-  const portion = portions[answer.portion];
-  const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}`;
-  const portionLinks = Object.entries(portions)
-    .map(([id, row]) => `<a class="${id === answer.portion ? "on" : ""}" href="/?portion=${id}&${keep}">${row.label}</a>`)
+  const rack = racks[answer.racks];
+  const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&vast=${answer.vast ? "1" : "0"}`;
+  const rackLinks = [1, 2, 3]
+    .map((count) => `<a class="${String(count) === answer.racks ? "on" : ""}" href="/?racks=${count}&${keep}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
     .join("");
+  const vastLink = `<a class="${answer.vast ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&vast=${answer.vast ? "0" : "1"}">${answer.vast ? "VAST storage included" : "Add VAST storage"}</a>`;
+  const bar = (origin) =>
+    [1, 2, 3]
+      .map((count) => {
+        const height = racks[count].it * 2.2;
+        return `<rect x="${origin + (count - 1) * 22}" y="${148 - height}" width="16" height="${height}" fill="${String(count) === answer.racks ? "#96a2fc" : "#3d4658"}"/>`;
+      })
+      .join("");
   return `<!DOCTYPE html><html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -139,15 +148,20 @@ function page(answer, shape) {
   a.on, button { background: #96a2fc; color: #090b0e; border: 0; }
   svg { width: 100%; height: auto; display: block; }
 </style></head><body><main>
-<h1>How much of the container is for compute?</h1>
-<svg viewBox="0 0 320 120" role="img" aria-label="A shipping container with the compute share highlighted">
-  <rect x="8" y="28" width="304" height="72" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
-  <rect x="8" y="28" width="${Math.round(3.04 * portion.width)}" height="72" rx="6" fill="#96a2fc"/>
-  <rect x="20" y="16" width="36" height="14" fill="#e5e8ec"/>
-  <rect x="264" y="16" width="36" height="14" fill="#e5e8ec"/>
+<h1>${answer.racks} ${answer.racks === "1" ? "rack" : "racks"} of compute</h1>
+<svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks">
+  <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
+  ${[1, 2, 3].map((count) => `<rect x="${20 + (count - 1) * 36}" y="28" width="24" height="44" rx="2" fill="${count <= Number(answer.racks) ? "#96a2fc" : "#1b212b"}"/>`).join("")}
+  <text x="150" y="14" fill="#e5e8ec" font-size="12">Rack Unit</text>
+  ${bar(16)}
+  <text x="16" y="166" fill="#e5e8ec" font-size="12">Power ${rack.it} kW</text>
+  ${bar(180)}
+  <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${rack.it} kW</text>
 </svg>
-<p>${portion.detail} A 40-foot container is about 67 m³ inside.</p>
-${portionLinks}
+<p>${rack.detail} HVAC is sized to remove that same heat. Every rack is a <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a>.</p>
+${rackLinks}
+${vastLink}
+<p>${answer.vast ? "VAST is mixed in for storage. Its power is not included in the compute kilowatts." : "Storage stays on the Rack Units until you add VAST."}</p>
 <aside>
   <p>${lens.label}</p>
   <h1>${body}${accel}</h1>
@@ -155,7 +169,8 @@ ${portionLinks}
   <p><strong>${shape.power} kW</strong> planning power. ${shape.storageTb} TB in on-prem object storage.</p>
 </aside>
 <form method="get">
-  <input type="hidden" name="portion" value="${answer.portion}">
+  <input type="hidden" name="racks" value="${answer.racks}">
+  <input type="hidden" name="vast" value="${answer.vast ? "1" : "0"}">
   <label>The work <select name="perspective">${options}</select></label>
   <label>${lens.material}
     <select name="material">

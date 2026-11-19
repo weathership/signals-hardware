@@ -66,7 +66,10 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "Computational chemistry" in text
     assert "on-prem object storage" in text
     assert 'name="viewport"' in text
-    assert "Two racks" in text
+    assert 'count === 1 ? "rack" : "racks"' in text
+    assert "HVAC" in text
+    assert "VAST" in text
+    assert "rsru" in text
     assert "Colfax" not in text
     assert "ICC" not in text
     assert "Liqid" not in text
