@@ -221,13 +221,20 @@ ${body}
 </main></body></html>`;
 }
 
-function storageChoice(step, racks, material, dataScience, postTraining, vast) {
+function storageChoice(step, racks, material, dataScience, graphAnalysis, postTraining, vast) {
   const flash = dataScience || postTraining;
+  const operational = dataScience || graphAnalysis;
   const installed = step.millions > 0;
   let detail = "";
   let sku = "";
   let prefer = "";
-  if (flash && material === "tb" && racks === 1) {
+  if (operational && material === "tb") {
+    prefer = "storage-server"; sku = "CX2220LPs-S12-X9";
+    detail = "Operational tables follow the HBase layout: the region server sits on the same machine as its disks, with at least 4 dedicated cores and 4 or more spindles. A JBOD has no CPU, so it cannot be that region server. CX2220LPs-S12-X9 is a dual-Xeon storage server with 12 bays and optional NVMe. The density check is at least 4 dedicated cores and typically one core per spindle, which is 12 for this server. The core count is not published, so that check is open. It enters the CCU population. Its price is not in the schedule.";
+  } else if (operational && (material === "pb" || material === "2pb")) {
+    prefer = "storage-server"; sku = "CX4220LPs-S24-X9";
+    detail = "Operational tables keep each region server on its own disks. A 60-bay shelf asks for more cores per machine than this layout uses. CX4220LPs-S24-X9 stays at 24 bays, inside the 12 to 24 spindle range, with at least 4 dedicated cores. Petabytes need more than one of these servers, and that count is not published. Each one enters the CCU population. The price is not in the schedule.";
+  } else if (flash && material === "tb" && racks === 1) {
     prefer = "wd-flash"; sku = "OpenFlex-Data24";
     detail = "One rack has no worker chassis, and the 16-bay configure list is hard drives only. OpenFlex Data24 is the flash platform: 24 NVMe drives in 2U. Its price is not in the schedule.";
   } else if (flash && material === "tb" && racks >= 2) {
@@ -320,8 +327,10 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   if (installed && Number(billedRacks) >= 2) hosts += 4;
   if (flowOn) hosts += 3;
   const flash = here.dataScience || here.postTraining;
-  const storageServer = installed && Number(billedRacks) === 1 && (
-    (here.material === "tb" && !flash) || here.material === "pb" || here.material === "2pb"
+  const operational = here.dataScience || here.graphAnalysis;
+  const storageServer = installed && (
+    operational
+    || (Number(billedRacks) === 1 && ((here.material === "tb" && !flash) || here.material === "pb" || here.material === "2pb"))
   );
   if (storageServer) hosts += 1;
   const rate = installed ? String(Math.round((hosts / step.millions) * 100) / 100).replace(/\.0+$/, "").replace(/(\.\d)0$/, "$1") : "";
@@ -348,7 +357,7 @@ function ccuDocument(step, here, billedRacks, flowOn) {
 <p>${step.story}</p>
 <a href="${back}">Design</a>
 <p>${lead}</p>
-<p>${dumDetail(step, storageChoice(step, Number(billedRacks), here.material, here.dataScience, here.postTraining, vast), vast)}</p>
+<p>${dumDetail(step, storageChoice(step, Number(billedRacks), here.material, here.dataScience, here.graphAnalysis, here.postTraining, vast), vast)}</p>
 <p class="choice">Use cases</p>
 <p>${installed ? "Data engineering is active. " : ""}${here.dataScience ? "Data science is active. " : "Data science uses the worker bin when it is selected. "}${flowOn ? "Flow management is active." : "Flow management uses the edge bin when it is selected."}</p>
 <p class="choice">Worker bin</p>
@@ -497,7 +506,7 @@ function page(answer) {
     heuristic: "ceph_shelf",
     detail: `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
   });
-  const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.postTraining, here.vastAllowed && material === "2pb");
+  const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, here.vastAllowed && material === "2pb");
   tradeoffs.push({ heuristic: "storage_class", detail: storeChoice.detail });
   tradeoffs.push({
     heuristic: "data_under_management",

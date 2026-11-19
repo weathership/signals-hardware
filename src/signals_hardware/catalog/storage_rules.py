@@ -51,7 +51,38 @@ def _rule(name: str, prefer: str, sku: str, adds_server: bool, priced: bool, det
     return StorageRule(name, prefer, sku, adds_server, priced, detail)
 
 
+# HBase region servers are co-located with their DataNode disks.
+# https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-hbase.html
+# A region server needs at least 4 dedicated cores and 4 or more spindles.
+HBASE_HARDWARE = (
+    "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-hbase.html"
+)
+
 RULES: tuple[StorageRule, ...] = (
+    _rule(
+        "hbase-terabytes",
+        "storage-server",
+        "CX2220LPs-S12-X9",
+        True,
+        False,
+        "Operational tables follow the HBase layout: the region server sits on the same machine as its disks, "
+        "with at least 4 dedicated cores and 4 or more spindles. A JBOD has no CPU, so it cannot be that region server. "
+        "CX2220LPs-S12-X9 is a dual-Xeon storage server with 12 bays and optional NVMe. "
+        "The density check is at least 4 dedicated cores and typically one core per spindle, which is 12 for this server. "
+        "The core count is not published, so that check is open. It enters the CCU population. Its price is not in the schedule.",
+    ),
+    _rule(
+        "hbase-capacity",
+        "storage-server",
+        "CX4220LPs-S24-X9",
+        True,
+        False,
+        "Operational tables keep each region server on its own disks. "
+        "A 60-bay shelf asks for more cores per machine than this layout uses. "
+        "CX4220LPs-S24-X9 stays at 24 bays, inside the 12 to 24 spindle range, with at least 4 dedicated cores. "
+        "Petabytes need more than one of these servers, and that count is not published. "
+        "Each one enters the CCU population. The price is not in the schedule.",
+    ),
     _rule(
         "flash-one-rack",
         "wd-flash",
@@ -160,21 +191,28 @@ def _flags(state: dict) -> dict:
     racks, _note = racks_for(step, int(state.get("racks") or 1))
     material = state.get("material") or "tb"
     flash = bool(state.get("data_science") or state.get("post_training"))
+    operational = bool(state.get("data_science") or state.get("graph_analysis"))
     return {
         "millions": step.millions,
         "racks": racks,
         "material": material,
         "flash": flash,
+        "operational": operational,
         "vast": bool(state.get("vast_allowed")) and material == "2pb",
     }
 
 
 def _matches(rule: StorageRule, flags: dict) -> bool:
     racks, material, flash, millions = flags["racks"], flags["material"], flags["flash"], flags["millions"]
+    operational = flags["operational"]
+    if rule.name == "hbase-terabytes":
+        return operational and material == "tb"
+    if rule.name == "hbase-capacity":
+        return operational and material in {"pb", "2pb"}
     if rule.name == "flash-one-rack":
-        return flash and material == "tb" and racks == 1
+        return (not operational) and flash and material == "tb" and racks == 1
     if rule.name == "jbod-and-flash":
-        return flash and material == "tb" and racks >= 2
+        return (not operational) and flash and material == "tb" and racks >= 2
     if rule.name == "server-terabytes":
         return (not flash) and material == "tb" and racks == 1 and millions > 0
     if rule.name == "jbod-one-rack":

@@ -85,6 +85,16 @@
       "kind": "html"
     },
     {
+      "name": "cloudera-hbase-hardware",
+      "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-hbase.html",
+      "needle": "4 or more spindles",
+      "present": true,
+      "informs": "HBase region server: at least 4 cores and 4 or more spindles on the DataNode.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
       "name": "cloudera-data-under-management",
       "url": "https://www.cloudera.com/products/pricing/pricing-update.html",
       "needle": "Data Under Management",

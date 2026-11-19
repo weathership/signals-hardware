@@ -14,8 +14,10 @@ def test_data_under_management_covers_every_store_and_vast() -> None:
     both = detail({"budget": 5, "racks": 2, "material": "2pb", "vast_allowed": True})
     assert "WD hard-drive platform (Ultrastar-Data102)" in both
     assert VAST_CLAUSE in both
-    flash = detail({"budget": 1, "racks": 1, "material": "tb", "data_science": True})
+    flash = detail({"budget": 1, "racks": 1, "material": "tb", "post_training": True})
     assert "WD flash platform (OpenFlex-Data24)" in flash
+    tables = detail({"budget": 5, "racks": 2, "material": "tb", "data_science": True})
+    assert "storage server (CX2220LPs-S12-X9)" in tables
     firing = {row.heuristic: row for row in evaluate(Snapshot(budget=5, racks=2, material="2pb", vast_allowed=True))}
     assert firing["data_under_management"].evidence["adjustment_cents"] == 0
     assert firing["data_under_management"].evidence["vast"] is True

@@ -173,6 +173,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             "racks": snapshot.racks,
             "material": snapshot.material,
             "data_science": snapshot.data_science,
+            "graph_analysis": snapshot.graph_analysis,
             "post_training": snapshot.post_training,
             "vast_allowed": snapshot.vast_allowed,
         }
@@ -191,6 +192,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         "racks": snapshot.racks,
         "material": snapshot.material,
         "data_science": snapshot.data_science,
+        "graph_analysis": snapshot.graph_analysis,
         "post_training": snapshot.post_training,
         "vast_allowed": snapshot.vast_allowed,
     }

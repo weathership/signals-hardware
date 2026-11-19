@@ -10,9 +10,15 @@ def test_the_storage_table_picks_a_class_from_racks_and_capabilities() -> None:
     assert one.prefer == "storage-server"
     assert one.sku == "CX2220LPs-S12-X9"
     assert one.adds_server is True
-    flash = choose({"budget": 1, "racks": 1, "material": "tb", "data_science": True})
+    flash = choose({"budget": 1, "racks": 1, "material": "tb", "post_training": True})
     assert flash.prefer == "wd-flash"
     assert flash.sku == "OpenFlex-Data24"
+    hbase = choose({"budget": 5, "racks": 2, "material": "tb", "data_science": True})
+    assert hbase.prefer == "storage-server"
+    assert hbase.sku == "CX2220LPs-S12-X9"
+    wide = choose({"budget": 5, "racks": 2, "material": "pb", "graph_analysis": True})
+    assert wide.sku == "CX4220LPs-S24-X9"
+    assert "4 dedicated cores" in wide.detail
     workers = choose({"budget": 5, "racks": 2, "material": "tb"})
     assert workers.prefer == "jbod"
     assert workers.priced is True
@@ -25,7 +31,8 @@ def test_the_storage_table_picks_a_class_from_racks_and_capabilities() -> None:
     page = Path("workers/zcfg/src/index.js").read_text()
     for state in (
         {"budget": 1, "racks": 1, "material": "tb"},
-        {"budget": 1, "racks": 1, "material": "tb", "data_science": True},
+        {"budget": 1, "racks": 1, "material": "tb", "post_training": True},
+        {"budget": 5, "racks": 2, "material": "tb", "data_science": True},
         {"budget": 5, "racks": 2, "material": "tb"},
         {"budget": 5, "racks": 2, "material": "2pb", "post_training": True},
     ):

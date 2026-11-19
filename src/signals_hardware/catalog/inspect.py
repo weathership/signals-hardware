@@ -55,6 +55,12 @@ WATCHED: tuple[tuple[str, str, str, str], ...] = (
         "2U four-node worker chassis, 3000 W redundant supply.",
     ),
     (
+        "cloudera-hbase-hardware",
+        "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-hbase.html",
+        "4 or more spindles",
+        "HBase region server: at least 4 cores and 4 or more spindles on the DataNode.",
+    ),
+    (
         "cloudera-data-under-management",
         "https://www.cloudera.com/products/pricing/pricing-update.html",
         "Data Under Management",
