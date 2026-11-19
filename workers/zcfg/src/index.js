@@ -150,6 +150,7 @@ function page(answer, shape) {
   body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
   main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
   h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
+  p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
   form, aside, .box { background: #191d22; padding: 1rem; border-radius: 16px; }
   aside { margin: 1rem 0; }
   label { display: block; margin: 1rem 0; }
@@ -168,11 +169,14 @@ function page(answer, shape) {
   ${bars(180, "hvac")}
   <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
 </svg>
-<p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
-<p>HVAC for Standard storage, Ceph or Ozone, is ${hvacStandard} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. HVAC for the VAST upgrade is ${hvacVast} kW. The extra 850 W is one Ceres enclosure and is an externality, not part of the bill. This rack's HVAC is ${hvac} kW.</p>
-<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is ${answer.storage === "vast" ? "27U, or 30U if NiFi is on" : "26U, or 29U if NiFi is on"}. Standard storage adds no rack units. VAST adds 1U. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
+<p class="choice">How many racks</p>
 ${rackLinks}
+<p class="choice">Storage</p>
 ${storageLinks}
+<p>This rack's HVAC is ${hvac} kW. Standard storage, Ceph or Ozone, is ${hvacStandard} kW. The VAST upgrade is ${hvacVast} kW.</p>
+<p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
+<p>HVAC for Standard storage, Ceph or Ozone, is ${hvacStandard} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. HVAC for the VAST upgrade is ${hvacVast} kW. The extra 850 W is one Ceres enclosure and is an externality, not part of the bill.</p>
+<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is ${answer.storage === "vast" ? "27U, or 30U if NiFi is on" : "26U, or 29U if NiFi is on"}. Standard storage adds no rack units. VAST adds 1U. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 ${flowLink}
 <p>Kudu and Iceberg are assumed. ${answer.storage === "vast" ? "Iceberg sits on VAST. Kudu tablets stay on the worker disks." : "Standard storage is Ceph or Ozone. Iceberg uses that store. Kudu tablets stay on the worker disks."} Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
 <p>${answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land."}</p>
