@@ -77,6 +77,8 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert text.index(">Hardware<") < text.index(">Software<")
     assert "Separate from the hardware" in text
     assert "925650" in text
+    assert "257433" in text
+    assert "938929" in text
     assert "contact sales" in text
     assert "7625000" in text
     assert "Kudu and Iceberg" in text
@@ -85,7 +87,8 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "Standard storage" in text
     assert "Ceph or Ozone" in text
     assert "850 W" in text
-    assert "externality" in text
+    assert "CX31612s" in text
+    assert "CX46012s" in text
     assert "NiFi" in text
     assert "192.168.1.55" not in text
     assert "50951" not in text

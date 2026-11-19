@@ -191,7 +191,7 @@ def respond(
             "name": "CPU cluster",
             "quantity": 1,
             "required": True,
-            "note": f"{used_racks} rack{'s' if used_racks != 1 else ''}. Ceph or Ozone on the worker disks.",
+            "note": f"{used_racks} rack{'s' if used_racks != 1 else ''}. Ceph is a separate Colfax shelf.",
         }
     ]
     if gpus:

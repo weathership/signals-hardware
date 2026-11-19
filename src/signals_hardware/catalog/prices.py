@@ -29,6 +29,10 @@ class PriceLine:
 
 
 COLFAX_CX22865G_BASE_CENTS = 925_650
+# Base platforms, before drives. https://www.colfax-intl.com/servers/cx31612s-jbod.aspx
+# and https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx
+COLFAX_CEPH_16_CENTS = 257_433
+COLFAX_CEPH_60_CENTS = 938_929
 LIQID_BASE_CENTS = 7_625_000
 LIQID_PER_GPU_CENTS = 3_700_000
 LIQID_PER_CHASSIS_CENTS = 5_670_000
@@ -92,7 +96,22 @@ def _ledger(lines: list[PriceLine]) -> dict:
     }
 
 
-def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard", flow: bool = False) -> dict:
+def ceph_line(material: str) -> PriceLine:
+    """One discrete Colfax shelf. Terabytes use 16 bays. Petabytes use 60."""
+    if material == "tb":
+        return PriceLine(
+            "Ceph shelf",
+            COLFAX_CEPH_16_CENTS,
+            "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included.",
+        )
+    return PriceLine(
+        "Ceph shelf",
+        COLFAX_CEPH_60_CENTS,
+        "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included.",
+    )
+
+
+def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard", flow: bool = False, material: str = "tb") -> dict:
     """Hardware and Cloudera software are separate ledgers. Software is not added in."""
     hardware: list[PriceLine] = []
     if racks >= 2:
@@ -103,6 +122,7 @@ def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard", flow: b
                 "Colfax CX22865g-X6. Processors and memory are not included.",
             )
         )
+    hardware.append(ceph_line(material))
     gpus = accelerator_gpus(racks, asked_gpus)
     accel = liqid_msrp_cents(gpus) if gpus else None
     if gpus and accel is not None:

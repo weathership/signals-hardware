@@ -247,6 +247,11 @@ function page(answer, shape) {
   if (Number(answer.racks) >= 2) {
     priceRows.push(["Four-node chassis, base platform", 925650, "Colfax CX22865g-X6. Processors and memory are not included."]);
   }
+  if (answer.material === "tb") {
+    priceRows.push(["Ceph shelf", 257433, "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included."]);
+  } else {
+    priceRows.push(["Ceph shelf", 938929, "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included."]);
+  }
   const accelCents = accelGpus ? liqidCents(accelGpus) : null;
   if (accelCents != null) {
     priceRows.push(["Inference system", accelCents, `Priced from the Liqid size card at ${accelGpus} units. Tenstorrent and TPU prices are not published. 3-year slot license, warranty, and install are included in the Liqid figure.`]);
@@ -312,7 +317,7 @@ function page(answer, shape) {
 ${rackLinks}
 ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p class="choice">Storage</p>
-<p>Standard storage is Ceph or Ozone. Workloads at this budget are terabytes or petabytes.</p>
+<p>Ceph is a Colfax shelf: 16 bays for terabytes, 60 bays for petabytes and above. The price is the base platform, before drives. Ozone stays on the workers and is not a separate shelf.</p>
 ${answer.material === "2pb" ? vastLink : ""}
 <p>${answer.material !== "2pb" ? "VAST fits at 2 PB and up." : answer.vastAllowed ? "VAST is allowed. It will need to be priced in. It is not part of this schedule and not on the hardware total." : "Allow VAST when the store is 2 PB and up. It will need to be priced in, and it is not part of this schedule."}</p>
 <p>Required: CPU cluster, ${answer.racks} ${answer.racks === "1" ? "rack" : "racks"}.${answer.gpus ? " Inference system." : " No inference hardware."}</p>
@@ -326,12 +331,12 @@ ${answer.material === "2pb" ? vastLink : ""}
   <p>Separate from the hardware. Annual subscription.</p>
   ${softwareLines}
 </aside>
-<p>This rack's HVAC is ${hvac} kW. Standard storage, Ceph or Ozone, is on the worker disks. VAST heat is not in this figure.</p>
+<p>This rack's HVAC is ${hvac} kW. Ceph is the priced Colfax shelf. VAST heat is not in this figure.</p>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
-<p>HVAC for Standard storage, Ceph or Ozone, is ${hvac} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. VAST is not in this schedule. When it is allowed, at 2 PB and up, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
+<p>HVAC is ${hvac} kW: the compute bill plus the Rack Unit load. Ceph or Ozone: Ceph is the shelf above, and Ozone stays on the workers. VAST is not in this schedule. When it is allowed, at 2 PB and up, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
 <p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if NiFi is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 ${flowLink}
-<p>Kudu and Iceberg are assumed. Standard storage is Ceph or Ozone. Iceberg uses that store. Kudu tablets stay on the worker disks. Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
+<p>Kudu and Iceberg are assumed. Iceberg on Ceph uses the Colfax shelf. Kudu tablets stay on the worker disks. Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
 <p>${flowNote || (answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land.")}</p>
 <aside>
   <p>${lens.label}</p>
