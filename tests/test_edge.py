@@ -85,6 +85,7 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "open tables" in text
     assert "Street value" in text
     assert "Data science" in text
+    assert "Graph analysis" in text
     assert "dedicated NVMe or SSD" in text
     assert "How many racks" in text
     assert text.index("How many racks") < text.index("A regular inspection")

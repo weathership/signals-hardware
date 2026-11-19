@@ -31,7 +31,7 @@ function gpuCount(step) {
 }
 
 function pathFor(state) {
-  const step = budgetOf(state.dataScience ? Math.max(Number(state.budget) || 0, 5) : state.budget);
+  const step = budgetOf(state.dataScience || state.graphAnalysis ? Math.max(Number(state.budget) || 0, 5) : state.budget);
   let parts = [];
   if (step.index === 1) parts = ["1m"];
   else if (step.index === 2) parts = ["1m", "inf"];
@@ -46,6 +46,7 @@ function pathFor(state) {
   if (state.vastAllowed && material === "2pb") parts.push("vast");
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
+  if (state.graphAnalysis) parts.push("graph-analysis");
   if (perspective !== "data-science" || material !== "tb" || concurrency !== 4 || pace !== "keyboard" || resource !== "memory") {
     parts.push("work", perspective, material, String(concurrency), pace, resource);
   }
@@ -56,7 +57,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, dataScience: false, flow: false,
+    budget: 0, racks: "1", vastAllowed: false, dataScience: false, graphAnalysis: false, flow: false,
     perspective: "data-science", material: "tb", concurrency: 4, pace: "keyboard", resource: "memory",
   };
   if (!parts.length) return state;
@@ -83,6 +84,10 @@ function stateFromPath(pathname) {
   }
   if (parts[0] === "data-science") {
     state.dataScience = true;
+    parts.shift();
+  }
+  if (parts[0] === "graph-analysis") {
+    state.graphAnalysis = true;
     parts.shift();
   }
   if (parts[0] === "work" && parts.length >= 6) {
@@ -199,7 +204,7 @@ function design(answer) {
 }
 
 function page(answer, shape) {
-  const step = budgetOf(answer.dataScience ? Math.max(Number(answer.budget) || 0, 5) : answer.budget);
+  const step = budgetOf(answer.dataScience || answer.graphAnalysis ? Math.max(Number(answer.budget) || 0, 5) : answer.budget);
   const askedRacks = String(Math.min(3, Math.max(1, Number(answer.racks) || 1)));
   const fit = racksFor(step, askedRacks);
   const askedFlow = answer.flow;
@@ -232,6 +237,7 @@ function page(answer, shape) {
     .join("");
   const vastLink = `<a class="${answer.vastAllowed ? "on" : ""}" href="${pathFor({ ...here, vastAllowed: !answer.vastAllowed })}">${answer.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
   const dataScienceLink = `<a class="${answer.dataScience ? "on" : ""}" href="${pathFor({ ...here, dataScience: !answer.dataScience })}">${answer.dataScience ? "Data science on" : "Data science"}</a>`;
+  const graphLink = `<a class="${answer.graphAnalysis ? "on" : ""}" href="${pathFor({ ...here, graphAnalysis: !answer.graphAnalysis })}">${answer.graphAnalysis ? "Graph analysis on" : "Graph analysis"}</a>`;
   const flowLink = `<a class="${answer.flow ? "on" : ""}" href="${pathFor({ ...here, flow: !answer.flow })}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
   const budgetLinks = BUDGETS.map((row, index) => `<a class="${index === step.index ? "on" : ""}" title="${row.title}" href="${pathFor({ ...here, budget: index })}">${row.millions}</a>`).join("");
   // Liqid size card, 14 Oct 2026: base + per GPU + per chassis + memory bundles.
@@ -271,7 +277,10 @@ function page(answer, shape) {
     ? [["Self-support", "$0", "Weathership. Open source, no Cloudera subscription."]]
     : [["Street value", money(budgetCents), "Starting point for the Cloudera ask. The subscription is negotiated."]];
   if (answer.dataScience) {
-    softwareRows.push(["Capabilities", "in the ask", "Platform, operational tables, analytic warehouse, open tables, and machine learning."]);
+    softwareRows.push(["Data science", "in the ask", "Platform, operational tables, analytic warehouse, open tables, and machine learning."]);
+  }
+  if (answer.graphAnalysis) {
+    softwareRows.push(["Graph analysis", "in the ask", "Platform, operational tables, and connected data."]);
   }
   if (answer.flow) {
     softwareRows.push(["Flow Management", "contact sales", "On-premises subscription. The public-cloud CCU rate is a different meter."]);
@@ -327,9 +336,10 @@ ${rackLinks}
 ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p class="choice">Capabilities</p>
 ${dataScienceLink}
-${answer.material === "2pb" ? vastLink : ""}
-<p>${answer.dataScience ? "Data science raises the Cloudera ask to at least the five-million street value, with open-weights inference." : step.millions === 0 ? "Self-support until a capability such as data science is selected." : ""}</p>
+${graphLink}
+<p>${answer.dataScience || answer.graphAnalysis ? "A selected capability raises the Cloudera ask to at least the five-million street value, with open-weights inference." : step.millions === 0 ? "Self-support until a capability is selected." : ""}</p>
 <p class="choice">Storage</p>
+${answer.material === "2pb" ? vastLink : ""}
 <p>Ceph is a Colfax shelf: 16 bays for terabytes, 60 bays for petabytes and above. The price is the base platform, before drives. Ozone stays on the workers and is not a separate shelf.</p>
 <p>${answer.material !== "2pb" ? "VAST fits at 2 PB and up." : answer.vastAllowed ? "VAST is allowed. It will need to be priced in. It is not part of this schedule and not on the hardware total." : "Allow VAST when the store is 2 PB and up. It will need to be priced in, and it is not part of this schedule."}</p>
 <p>Optimal system: a Cloudera cluster and, from the inference stops on, Mistral Large 4. ${answer.gpus >= ML4_UNITS ? "Eight inference units are the smallest priced step that holds the ML4 weights, about 1,061 GB." : answer.gpus ? "This stop's inference card is below that fit." : "No inference hardware on this stop."}</p>
@@ -395,6 +405,7 @@ document.getElementById("design").addEventListener("submit", (event) => {
     racks: "${answer.racks}",
     vastAllowed: ${answer.vastAllowed ? "true" : "false"},
     dataScience: ${answer.dataScience ? "true" : "false"},
+    graphAnalysis: ${answer.graphAnalysis ? "true" : "false"},
     flow: ${answer.flow ? "true" : "false"},
     perspective: data.get("perspective"),
     material: data.get("material"),
