@@ -163,10 +163,18 @@ function page(answer, shape) {
   const priceLines = priceRows
     .map((row) => `<p>${row[0]} <strong>${row[1] == null ? "not published" : money(row[1])}</strong>. ${row[2]}</p>`)
     .join("");
-  const softwareNote = "Cloudera Base and Data Services on premises: contact sales. That subscription is not in the hardware figure.";
-  const gpuNote = accelGpus
-    ? "<p>GPU acceleration is $7,500 per CGU per year. This GPU is not on the CGU table, so that rate is not applied.</p>"
-    : "";
+  const softwareRows = [
+    ["Base and Data Services", "contact sales", "On-premises annual subscription."],
+  ];
+  if (answer.flow) {
+    softwareRows.push(["Flow Management", "contact sales", "On-premises subscription. The public-cloud CCU rate is a different meter."]);
+  }
+  if (accelGpus) {
+    softwareRows.push(["GPU acceleration", "not applied", "Published at $7,500 per CGU per year. This GPU is not on the CGU table."]);
+  }
+  const softwareLines = softwareRows
+    .map((row) => `<p>${row[0]} <strong>${row[1]}</strong>. ${row[2]}</p>`)
+    .join("");
   const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
@@ -207,11 +215,14 @@ ${rackLinks}
 <p class="choice">Storage</p>
 ${storageLinks}
 <aside class="box">
-  <p class="choice">Estimate</p>
-  <p><strong>${money(publishedCents)}</strong> published hardware</p>
+  <p class="choice">Hardware</p>
+  <p><strong>${money(publishedCents)}</strong> published</p>
   ${priceLines}
-  <p>${softwareNote}</p>
-  ${gpuNote}
+</aside>
+<aside class="box">
+  <p class="choice">Cloudera software</p>
+  <p>Separate from the hardware. Annual subscription.</p>
+  ${softwareLines}
 </aside>
 <p>This rack's HVAC is ${hvac} kW. Standard storage, Ceph or Ozone, is ${hvacStandard} kW. The VAST upgrade is ${hvacVast} kW.</p>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>

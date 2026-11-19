@@ -69,7 +69,7 @@ def _server_card(system: dict) -> str:
     return f"""
     <article class="card">
       <h2>{escape(who)} · {system['nodes']} × {escape(system['model'])}</h2>
-      <p>{system['base_nodes']} servers for Cloudera Base · {system['awc_nodes']} servers for AWC</p>
+      <p>{system['nodes']} hardware nodes. Software is a separate subscription.</p>
       <p><strong>{system['power_kw']} kW</strong> planning power. Not a quote.</p>
       {integrated}
       {_hbom_lines(system)}
@@ -86,7 +86,7 @@ def _liqid_card(system: dict) -> str:
     return f"""
     <article class="card">
       <h2>Liqid · {system['gpus']} × MI350P · {system['chassis']} Gen5 chassis</h2>
-      <p>One Supermicro EPYC 9005 server. AMD Instinct MI350P. Runs with Cloudera Base + AWC.</p>
+      <p>One Supermicro EPYC 9005 server. AMD Instinct MI350P. Hardware only.</p>
       {power}
       {_hbom_lines(system)}
       <p><a href="{escape(system['source'])}">{escape(system['source'])}</a></p>
@@ -128,10 +128,10 @@ def _public_card(components: list[str], tradeoff: str, cluster: dict, accelerato
             accel = f"<p>Accelerator: {row['gpus']} GPUs, {row['chassis']} chassis. Power for this size is not published.</p>"
     return f"""
     <article class="card">
-      <h2>{escape(offer['tradeoff'])}</h2>
-      <p>{escape(', '.join(offer['components']))}</p>
-      <p>{escape(offer['price'])}. {escape(offer['performance'])}</p>
-      <p>{offer['base_nodes']} servers for Cloudera Base · {offer['awc_nodes']} servers for AWC</p>
+      <h2>Cloudera software</h2>
+      <p>{escape(', '.join(offer['components']))}. {escape(offer['tradeoff'])}. Separate from the hardware.</p>
+      <h2>Hardware</h2>
+      <p>{offer['base_nodes'] + offer['awc_nodes']} nodes. The platform subscription is not part of this hardware.</p>
       {accel}
       <p><strong>{offer['planning_power_kw']} kW</strong> planning power.</p>
     </article>

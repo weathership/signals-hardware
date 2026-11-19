@@ -73,7 +73,9 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "800 W" in text
     assert "860 W" in text
     assert "0.5" in text
-    assert "published hardware" in text
+    assert "Cloudera software" in text
+    assert text.index("Hardware") < text.index("Cloudera software")
+    assert "Separate from the hardware" in text
     assert "925650" in text
     assert "contact sales" in text
     assert "7625000" in text

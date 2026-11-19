@@ -20,20 +20,35 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-COLFAX_CX22865G_BASE_CENTS = 925_650
-LIQID_BASE_CENTS = 7_625_000
-LIQID_PER_GPU_CENTS = 3_700_000
-LIQID_PER_CHASSIS_CENTS = 5_670_000
-LIQID_PER_MEM_CENTS = 1_993_200
-GPU_ACCEL_CENTS_PER_CGU_YEAR = 750_000
-SOFTWARE_NOTE = "Cloudera Base and Data Services on premises: contact sales."
-
 
 @dataclass(frozen=True)
 class PriceLine:
     label: str
     cents: int | None
     note: str
+
+
+COLFAX_CX22865G_BASE_CENTS = 925_650
+LIQID_BASE_CENTS = 7_625_000
+LIQID_PER_GPU_CENTS = 3_700_000
+LIQID_PER_CHASSIS_CENTS = 5_670_000
+LIQID_PER_MEM_CENTS = 1_993_200
+GPU_ACCEL_CENTS_PER_CGU_YEAR = 750_000
+SOFTWARE_BASE = PriceLine(
+    "Base and Data Services",
+    None,
+    "On-premises annual subscription. Contact sales.",
+)
+SOFTWARE_FLOW = PriceLine(
+    "Flow Management",
+    None,
+    "On-premises subscription. Contact sales. The public-cloud CCU rate is a different meter.",
+)
+SOFTWARE_GPU = PriceLine(
+    "GPU acceleration",
+    None,
+    "Published at $7,500 per CGU per year. This GPU is not on the CGU table, so the rate is not applied.",
+)
 
 
 def money(cents: int) -> str:
@@ -67,10 +82,18 @@ def accelerator_gpus(racks: int, asked: int) -> int:
     return 0
 
 
-def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard") -> dict:
-    lines: list[PriceLine] = []
+def _ledger(lines: list[PriceLine]) -> dict:
+    return {
+        "lines": lines,
+        "published_cents": sum(line.cents for line in lines if line.cents is not None),
+    }
+
+
+def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard", flow: bool = False) -> dict:
+    """Hardware and Cloudera software are separate ledgers. Software is not added in."""
+    hardware: list[PriceLine] = []
     if racks >= 2:
-        lines.append(
+        hardware.append(
             PriceLine(
                 "Four-node chassis, base platform",
                 COLFAX_CX22865G_BASE_CENTS,
@@ -80,7 +103,7 @@ def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard") -> dict
     gpus = accelerator_gpus(racks, asked_gpus)
     accel = liqid_msrp_cents(gpus) if gpus else None
     if gpus and accel is not None:
-        lines.append(
+        hardware.append(
             PriceLine(
                 f"{gpus}-GPU system",
                 accel,
@@ -88,15 +111,10 @@ def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard") -> dict
             )
         )
     if storage == "vast":
-        lines.append(PriceLine("VAST enclosure", None, "No published appliance price."))
-    published = sum(line.cents for line in lines if line.cents is not None)
-    return {
-        "lines": lines,
-        "published_cents": published,
-        "software": SOFTWARE_NOTE,
-        "gpu_software": (
-            "GPU acceleration is $7,500 per CGU per year. This GPU is not on the CGU table, so that rate is not applied."
-            if gpus
-            else ""
-        ),
-    }
+        hardware.append(PriceLine("VAST enclosure", None, "No published appliance price."))
+    software = [SOFTWARE_BASE]
+    if flow:
+        software.append(SOFTWARE_FLOW)
+    if gpus:
+        software.append(SOFTWARE_GPU)
+    return {"hardware": _ledger(hardware), "software": _ledger(software)}
