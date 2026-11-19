@@ -16,8 +16,10 @@ def test_cpu_complement_shares_the_liqid_rack() -> None:
     assert liqid_u(4) == 6
     assert liqid_u(20) == 10
     assert cpu_complement_u() == 12
+    assert cpu_complement_u(flow=True) == 15
     assert shared_rack_u(30) == 26
-    assert shared_rack_u(30) <= RACK_U
+    assert shared_rack_u(30, flow=True) == 29
+    assert shared_rack_u(30, flow=True) <= RACK_U
 
 
 def test_front_is_pareto_optimal() -> None:

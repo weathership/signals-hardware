@@ -77,6 +77,13 @@ CPU_UTILITY_U = 1
 CPU_UTILITY_COUNT = 2
 CPU_WORKER_CHASSIS_U = 2
 CPU_WORKER_CHASSIS_COUNT = 2
+# Cloudera Flow Management is NiFi. Three edge hosts keep its content
+# repository off the Kudu tablet-server disks. It is optional.
+FLOW_NODE_U = 1
+FLOW_NODE_COUNT = 3
+# Kudu tablets stay on the workers. Iceberg is the table format.
+# Standard storage is those worker disks. VAST is external object storage
+# and does not add compute rack units.
 RACK_U = 42
 
 
@@ -85,16 +92,19 @@ def liqid_u(gpus: int) -> int:
     return chassis * LIQID_CHASSIS_U + LIQID_HOST_U
 
 
-def cpu_complement_u() -> int:
-    return (
+def cpu_complement_u(flow: bool = False) -> int:
+    base = (
         CPU_MASTER_COUNT * CPU_MASTER_U
         + CPU_UTILITY_COUNT * CPU_UTILITY_U
         + CPU_WORKER_CHASSIS_COUNT * CPU_WORKER_CHASSIS_U
     )
+    if flow:
+        return base + FLOW_NODE_COUNT * FLOW_NODE_U
+    return base
 
 
-def shared_rack_u(gpus: int) -> int:
-    return liqid_u(gpus) + cpu_complement_u()
+def shared_rack_u(gpus: int, flow: bool = False) -> int:
+    return liqid_u(gpus) + cpu_complement_u(flow=flow)
 
 
 def nondominated(front: tuple[Point, ...] = FRONT) -> bool:

@@ -55,7 +55,8 @@ export default {
       pace: q.get("pace") === "overnight" ? "overnight" : "keyboard",
       resource: ["memory", "throughput", "gpu"].includes(q.get("resource")) ? q.get("resource") : "memory",
       racks: ["1", "2", "3"].includes(q.get("racks")) ? q.get("racks") : "2",
-      vast: q.get("vast") === "1",
+      storage: q.get("storage") === "vast" ? "vast" : "standard",
+      flow: q.get("flow") === "1",
     };
     return new Response(page(answer, design(answer)), {
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -122,11 +123,14 @@ function page(answer, shape) {
   const rack = racks[answer.racks];
   const rsl = 0.5 * Number(answer.racks);
   const hvac = Math.round((rack.hbom + rsl) * 100) / 100;
-  const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&vast=${answer.vast ? "1" : "0"}`;
+  const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${answer.storage}&flow=${answer.flow ? "1" : "0"}`;
   const rackLinks = [1, 2, 3]
     .map((count) => `<a class="${String(count) === answer.racks ? "on" : ""}" href="/?racks=${count}&${keep}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
     .join("");
-  const vastLink = `<a class="${answer.vast ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&vast=${answer.vast ? "0" : "1"}">${answer.vast ? "VAST storage included" : "Add VAST storage"}</a>`;
+  const storageLinks = ["standard", "vast"]
+    .map((id) => `<a class="${answer.storage === id ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${id}&flow=${answer.flow ? "1" : "0"}">${id === "vast" ? "VAST storage" : "Standard storage"}</a>`)
+    .join("");
+  const flowLink = `<a class="${answer.flow ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${answer.storage}&flow=${answer.flow ? "0" : "1"}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
   const bar = (origin) =>
     [1, 2, 3]
       .map((count) => {
@@ -161,10 +165,12 @@ function page(answer, shape) {
   <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
 </svg>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. HVAC removes ${hvac} kW, the bill plus that Rack Unit load.</p>
-<p>A 30-GPU accelerator is 14U. The CPU hosts beside it are 12U, not 5U. Three 2U masters hold NameNode, ResourceManager, ZooKeeper, Kudu masters, and HBase masters. Two 1U utility hosts hold Cloudera Manager, the Hive Metastore, Polaris, and the Impala catalog. Two 2U four-node chassis give eight workers for Kudu tablet servers, HBase region servers, and Impala. Together 26U, still one 42U rack.</p>
+<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if NiFi is on. Still one 42U rack.</p>
 ${rackLinks}
-${vastLink}
-<p>${answer.vast ? "VAST is mixed in for storage. Its power is not included in the compute kilowatts." : "Storage stays on the Rack Units until you add VAST."}</p>
+${storageLinks}
+${flowLink}
+<p>Kudu and Iceberg are assumed. ${answer.storage === "vast" ? "Iceberg sits on VAST. Kudu tablets stay on the worker disks." : "Iceberg and Kudu both use the worker disks."} Colfax or ICC builds the same CPU bill. The other is not added.</p>
+<p>${answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land."}</p>
 <aside>
   <p>${lens.label}</p>
   <h1>${body}${accel}</h1>
@@ -173,7 +179,8 @@ ${vastLink}
 </aside>
 <form method="get">
   <input type="hidden" name="racks" value="${answer.racks}">
-  <input type="hidden" name="vast" value="${answer.vast ? "1" : "0"}">
+  <input type="hidden" name="storage" value="${answer.storage}">
+  <input type="hidden" name="flow" value="${answer.flow ? "1" : "0"}">
   <label>The work <select name="perspective">${options}</select></label>
   <label>${lens.material}
     <select name="material">
