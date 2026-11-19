@@ -228,7 +228,13 @@ function storageChoice(step, racks, material, dataScience, graphAnalysis, postTr
   let detail = "";
   let sku = "";
   let prefer = "";
-  if (operational && material === "tb") {
+  if (step.inference && step.millions >= 1) {
+    prefer = "storage-server"; sku = "CX4220LPs-S24-X9";
+    detail = "At one million plus inference, Ozone is the object store for ECS and Data Services. The layout is 3 masters, each 1U with 2x20 cores, 256 GB, and 2x4 TB NVMe, plus at least 9 DataNodes. CX4220LPs-S24-X9 is the closest captured DataNode: dual Xeon, 24 bays. S3 gateways sit on the DataNodes. A JBOD is not a DataNode, and Ceph is the store only below this threshold. Nine DataNodes is the published minimum for erasure coding RS(6,3). Cores on the captured server are not published, so this CCU is not published. Their price is not in the schedule.";
+  } else if (!installed && !operational && (material === "pb" || material === "2pb")) {
+    prefer = "jbod"; sku = "CX46012s-P12-JBOD";
+    detail = "Self-support uses Ceph. The priced shelf is the 60-bay JBOD. It adds no CCU.";
+  } else if (operational && material === "tb") {
     prefer = "storage-server"; sku = "CX2220LPs-S12-X9";
     detail = "Operational tables follow the HBase layout: the region server sits on the same machine as its disks, with at least 4 dedicated cores and 4 or more spindles. A JBOD has no CPU, so it cannot be that region server. CX2220LPs-S12-X9 is a dual-Xeon storage server with 12 bays and optional NVMe. The density check is at least 4 dedicated cores and typically one core per spindle, which is 12 for this server. The core count is not published, so that check is open. It enters the CCU population. Its price is not in the schedule.";
   } else if (operational && (material === "pb" || material === "2pb")) {
@@ -327,12 +333,14 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   if (installed && Number(billedRacks) >= 2) hosts += 4;
   if (flowOn) hosts += 3;
   const flash = here.dataScience || here.postTraining;
+  const ozone = step.inference && step.millions >= 1;
   const operational = here.dataScience || here.graphAnalysis;
-  const storageServer = installed && (
+  const storageServer = installed && !ozone && (
     operational
     || (Number(billedRacks) === 1 && ((here.material === "tb" && !flash) || here.material === "pb" || here.material === "2pb"))
   );
-  if (storageServer) hosts += 1;
+  if (ozone) hosts += 9;
+  else if (storageServer) hosts += 1;
   const rate = installed ? String(Math.round((hosts / step.millions) * 100) / 100).replace(/\.0+$/, "").replace(/(\.\d)0$/, "$1") : "";
   let lead = installed
     ? `This stop carries ${hosts} server-grade machines, ${rate} per million. ${absent}`
@@ -439,10 +447,12 @@ function page(answer) {
   if (Number(billedRacks) >= 2) {
     priceRows.push(["Four-node chassis, base platform", 925650, "Colfax CX22865g-X6. Processors and memory are not included."]);
   }
-  if (material === "tb") {
-    priceRows.push(["Ceph shelf", 257433, "Colfax CX31612s-E1-JBOD, 16 bays, 3U. The configure tab lists a Seagate Exos hard drive for each bay, none selected, and publishes no drive price."]);
-  } else {
-    priceRows.push(["Ceph shelf", 938929, "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks."]);
+  if (!enterprise) {
+    if (material === "tb") {
+      priceRows.push(["Ceph shelf", 257433, "Colfax CX31612s-E1-JBOD, 16 bays, 3U. The configure tab lists a Seagate Exos hard drive for each bay, none selected, and publishes no drive price."]);
+    } else {
+      priceRows.push(["Ceph shelf", 938929, "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks."]);
+    }
   }
   const accelCents = gpus ? liqidCents(gpus) : null;
   if (accelCents != null) {
@@ -504,7 +514,9 @@ function page(answer) {
   }
   tradeoffs.push({
     heuristic: "ceph_shelf",
-    detail: `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
+    detail: enterprise
+      ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
+      : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
   });
   const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, here.vastAllowed && material === "2pb");
   tradeoffs.push({ heuristic: "storage_class", detail: storeChoice.detail });

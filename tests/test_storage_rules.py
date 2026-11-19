@@ -13,20 +13,21 @@ def test_the_storage_table_picks_a_class_from_racks_and_capabilities() -> None:
     flash = choose({"budget": 1, "racks": 1, "material": "tb", "post_training": True})
     assert flash.prefer == "wd-flash"
     assert flash.sku == "OpenFlex-Data24"
-    hbase = choose({"budget": 5, "racks": 2, "material": "tb", "data_science": True})
+    hbase = choose({"budget": 1, "racks": 2, "material": "tb", "data_science": True})
     assert hbase.prefer == "storage-server"
     assert hbase.sku == "CX2220LPs-S12-X9"
-    wide = choose({"budget": 5, "racks": 2, "material": "pb", "graph_analysis": True})
+    wide = choose({"budget": 1, "racks": 2, "material": "pb", "graph_analysis": True})
     assert wide.sku == "CX4220LPs-S24-X9"
     assert "4 dedicated cores" in wide.detail
     workers = choose({"budget": 5, "racks": 2, "material": "tb"})
-    assert workers.prefer == "jbod"
-    assert workers.priced is True
-    petabytes = choose({"budget": 5, "racks": 2, "material": "pb"})
+    assert workers.rule == "ozone-ecs"
+    assert workers.sku == "CX4220LPs-S24-X9"
+    assert workers.priced is False
+    self_support = choose({"budget": 0, "racks": 1, "material": "2pb"})
+    assert self_support.prefer == "jbod"
+    assert self_support.sku == "CX46012s-P12-JBOD"
+    petabytes = choose({"budget": 1, "racks": 2, "material": "pb"})
     assert petabytes.sku == "CX46012s-P12-JBOD"
-    dense = choose({"budget": 5, "racks": 2, "material": "2pb"})
-    assert dense.prefer == "wd-hdd"
-    assert dense.priced is False
     assert "VAST remains an allowance" in choose({"budget": 5, "racks": 2, "material": "2pb", "vast_allowed": True}).detail
     page = Path("workers/zcfg/src/index.js").read_text()
     for state in (
@@ -34,7 +35,8 @@ def test_the_storage_table_picks_a_class_from_racks_and_capabilities() -> None:
         {"budget": 1, "racks": 1, "material": "tb", "post_training": True},
         {"budget": 5, "racks": 2, "material": "tb", "data_science": True},
         {"budget": 5, "racks": 2, "material": "tb"},
-        {"budget": 5, "racks": 2, "material": "2pb", "post_training": True},
+        {"budget": 0, "racks": 1, "material": "2pb"},
+        {"budget": 1, "racks": 2, "material": "tb", "data_science": True},
     ):
         assert choose(state).detail in page
     firing = {row.heuristic: row for row in evaluate(Snapshot(budget=1, racks=1))}

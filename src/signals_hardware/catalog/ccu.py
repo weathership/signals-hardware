@@ -90,7 +90,16 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
             )
         )
     store = choose_storage(state)
-    if store.adds_server and installed:
+    if store.rule == "ozone-ecs" and installed:
+        rows.append(
+            CcuLine(
+                "Ozone DataNodes",
+                9,
+                True,
+                "Nine DataNodes is the published minimum for erasure coding RS(6,3). Cores on the captured server are not published, so this CCU is not published.",
+            )
+        )
+    elif store.adds_server and installed:
         rows.append(
             CcuLine(
                 "Storage server",

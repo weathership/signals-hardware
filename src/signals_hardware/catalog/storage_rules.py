@@ -60,6 +60,28 @@ HBASE_HARDWARE = (
 
 RULES: tuple[StorageRule, ...] = (
     _rule(
+        "ozone-ecs",
+        "storage-server",
+        "CX4220LPs-S24-X9",
+        True,
+        False,
+        "At one million plus inference, Ozone is the object store for ECS and Data Services. "
+        "The layout is 3 masters, each 1U with 2x20 cores, 256 GB, and 2x4 TB NVMe, plus at least 9 DataNodes. "
+        "CX4220LPs-S24-X9 is the closest captured DataNode: dual Xeon, 24 bays. "
+        "S3 gateways sit on the DataNodes. A JBOD is not a DataNode, and Ceph is the store only below this threshold. "
+        "Nine DataNodes is the published minimum for erasure coding RS(6,3). "
+        "Cores on the captured server are not published, so this CCU is not published. "
+        "Their price is not in the schedule.",
+    ),
+    _rule(
+        "ceph-capacity",
+        "jbod",
+        "CX46012s-P12-JBOD",
+        False,
+        True,
+        "Self-support uses Ceph. The priced shelf is the 60-bay JBOD. It adds no CCU.",
+    ),
+    _rule(
         "hbase-terabytes",
         "storage-server",
         "CX2220LPs-S12-X9",
@@ -198,6 +220,7 @@ def _flags(state: dict) -> dict:
         "material": material,
         "flash": flash,
         "operational": operational,
+        "ozone": bool(step.inference and step.millions >= 1),
         "vast": bool(state.get("vast_allowed")) and material == "2pb",
     }
 
@@ -205,6 +228,10 @@ def _flags(state: dict) -> dict:
 def _matches(rule: StorageRule, flags: dict) -> bool:
     racks, material, flash, millions = flags["racks"], flags["material"], flags["flash"], flags["millions"]
     operational = flags["operational"]
+    if flags["ozone"]:
+        return rule.name == "ozone-ecs"
+    if rule.name == "ceph-capacity":
+        return flags["millions"] == 0 and material in {"pb", "2pb"} and not operational
     if rule.name == "hbase-terabytes":
         return operational and material == "tb"
     if rule.name == "hbase-capacity":

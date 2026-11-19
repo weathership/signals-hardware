@@ -148,15 +148,16 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             )
         )
     shelf = ceph_line(snapshot.material)
-    out.append(
-        Firing(
-            "ceph_shelf",
-            "storage",
-            f"Ceph uses one Colfax shelf: {shelf.note} The base price is {money(shelf.cents)}.",
-            {"cents": shelf.cents, "material": snapshot.material},
-            f"ceph:{fib_bucket((shelf.cents or 0) // 100)}",
-        )
-    )
+    ozone = bool(step_for(snapshot.budget).inference and step_for(snapshot.budget).millions >= 1)
+    if ozone:
+        ceph_detail = "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
+        ceph_evidence = {"cents": 0, "material": snapshot.material}
+        ceph_sig = "ceph:ozone"
+    else:
+        ceph_detail = f"Ceph uses one Colfax shelf: {shelf.note} The base price is {money(shelf.cents)}."
+        ceph_evidence = {"cents": shelf.cents, "material": snapshot.material}
+        ceph_sig = f"ceph:{fib_bucket((shelf.cents or 0) // 100)}"
+    out.append(Firing("ceph_shelf", "storage", ceph_detail, ceph_evidence, ceph_sig))
     if snapshot.material != "2pb":
         vast_detail = "VAST fits at 2 PB and up."
         vast_sig = "vast:below"
