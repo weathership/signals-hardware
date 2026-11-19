@@ -1,4 +1,11 @@
-"""Profile storage. Tests use memory. The engine uses this peer's Postgres."""
+"""Application rows for this peer.
+
+Profiles and comments live in devenv Postgres (``HARDWARE_DATABASE_URL``,
+port 5600). Tests use memory when that URL is unset. The same Postgres is
+where Signals ``impala_fdw`` loads, so warehouse tables are foreign tables
+on this server rather than a second client. PGlite is not opened here. It
+is reserved for a future CAI deployment, and it cannot load the FDW.
+"""
 
 from __future__ import annotations
 

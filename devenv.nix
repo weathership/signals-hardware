@@ -6,6 +6,10 @@
   # and the lattice engine. The engine binds every interface and advertises
   # a LAN address, or the WARP CGNAT address when that is all the node has.
   # :9891 and :50951 have no public name. Shares are read at zcfg.zndx.org.
+  #
+  # Postgres :5600 holds this peer's application data and is the server that
+  # can load Signals impala_fdw for the warehouse. ElectricSQL PGlite cannot
+  # load that PGXS .so. PGlite is reserved for a future CAI deployment.
 
   services.postgres = {
     enable = true;
