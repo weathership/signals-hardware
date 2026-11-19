@@ -21,6 +21,7 @@ from signals_hardware.catalog.finance import (
     serving_fits,
 )
 from signals_hardware.catalog.prices import ceph_line, liqid_msrp_cents, money
+from signals_hardware.catalog.storage_rules import choose as choose_storage
 from signals_hardware.catalog.small_inference import (
     LIQID_ABSENT,
     MAC_STUDIO_MAX_CENTS,
@@ -49,6 +50,7 @@ class Snapshot:
     post_training: bool = False
     vast_allowed: bool = False
     workstation_allowed: bool = False
+    racks: int = 1
 
 
 @dataclass(frozen=True)
@@ -164,6 +166,25 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         vast_detail = "Allow VAST when the store is 2 PB and up. It will need to be priced in."
         vast_sig = "vast:closed"
     out.append(Firing("vast_step", "storage", vast_detail, {"allowed": snapshot.vast_allowed}, vast_sig))
+    store = choose_storage(
+        {
+            "budget": snapshot.budget,
+            "racks": snapshot.racks,
+            "material": snapshot.material,
+            "data_science": snapshot.data_science,
+            "post_training": snapshot.post_training,
+            "vast_allowed": snapshot.vast_allowed,
+        }
+    )
+    out.append(
+        Firing(
+            "storage_class",
+            "storage",
+            store.detail,
+            {"prefer": store.prefer, "sku": store.sku, "priced": store.priced, "adds_server": store.adds_server},
+            f"store:{store.prefer}",
+        )
+    )
     unlocked = enterprise_unlocked(snapshot.budget)
     allowed = bool(snapshot.workstation_allowed)
     if unlocked and allowed:

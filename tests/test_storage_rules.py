@@ -1,0 +1,34 @@
+from pathlib import Path
+
+from signals_hardware.catalog.heuristics import Snapshot, evaluate
+from signals_hardware.catalog.storage_rules import RULES, choose
+
+
+def test_the_storage_table_picks_a_class_from_racks_and_capabilities() -> None:
+    assert all(rule.prefer and rule.sku and rule.detail for rule in RULES)
+    one = choose({"budget": 1, "racks": 1, "material": "tb"})
+    assert one.prefer == "storage-server"
+    assert one.sku == "CX2220LPs-S12-X9"
+    assert one.adds_server is True
+    flash = choose({"budget": 1, "racks": 1, "material": "tb", "data_science": True})
+    assert flash.prefer == "wd-flash"
+    assert flash.sku == "OpenFlex-Data24"
+    workers = choose({"budget": 5, "racks": 2, "material": "tb"})
+    assert workers.prefer == "jbod"
+    assert workers.priced is True
+    petabytes = choose({"budget": 5, "racks": 2, "material": "pb"})
+    assert petabytes.sku == "CX46012s-P12-JBOD"
+    dense = choose({"budget": 5, "racks": 2, "material": "2pb"})
+    assert dense.prefer == "wd-hdd"
+    assert dense.priced is False
+    assert "VAST remains an allowance" in choose({"budget": 5, "racks": 2, "material": "2pb", "vast_allowed": True}).detail
+    page = Path("workers/zcfg/src/index.js").read_text()
+    for state in (
+        {"budget": 1, "racks": 1, "material": "tb"},
+        {"budget": 1, "racks": 1, "material": "tb", "data_science": True},
+        {"budget": 5, "racks": 2, "material": "tb"},
+        {"budget": 5, "racks": 2, "material": "2pb", "post_training": True},
+    ):
+        assert choose(state).detail in page
+    firing = {row.heuristic: row for row in evaluate(Snapshot(budget=1, racks=1))}
+    assert firing["storage_class"].evidence["prefer"] == "storage-server"

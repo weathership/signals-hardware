@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from signals_hardware.catalog.budget import racks_for, step_for
 from signals_hardware.catalog.servers import EDGE, WORKER, bin_label
+from signals_hardware.catalog.storage_rules import choose as choose_storage
 from signals_hardware.catalog.small_inference import Source
 from signals_hardware.catalog.storage import POLARIS_COMPUTE
 
@@ -86,6 +87,16 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
                 f"{WORKER.sku}: {bin_label(WORKER)}. Cloudera is not installed, so these servers are outside the CCU total."
                 if not installed
                 else f"{WORKER.sku}: {bin_label(WORKER)}. Cores are not published, so this CCU is not published.",
+            )
+        )
+    store = choose_storage(state)
+    if store.adds_server and installed:
+        rows.append(
+            CcuLine(
+                "Storage server",
+                1,
+                True,
+                f"{store.sku} is the preferred store. Cores are not published, so this CCU is not published.",
             )
         )
     if flow:

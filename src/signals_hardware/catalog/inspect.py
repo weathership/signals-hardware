@@ -55,6 +55,24 @@ WATCHED: tuple[tuple[str, str, str, str], ...] = (
         "2U four-node worker chassis, 3000 W redundant supply.",
     ),
     (
+        "colfax-jbods",
+        "https://www.colfax-intl.com/storage/jbods.aspx",
+        "CX31612s-JBOD",
+        "JBOD shelves. No server CPU.",
+    ),
+    (
+        "colfax-storage-servers",
+        "https://www.colfax-intl.com/storage/storage-servers.aspx",
+        "CX2220LPs-S12-X9",
+        "Storage servers. Dual Xeon and drive bays.",
+    ),
+    (
+        "colfax-wd-platforms",
+        "https://www.colfax-intl.com/storage/wd-data-center-platforms",
+        "Ultrastar",
+        "WD Ultrastar and OpenFlex platforms.",
+    ),
+    (
         "cx31612s-configure",
         "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx",
         "Seagate Exos",
