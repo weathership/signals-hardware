@@ -2,8 +2,8 @@
 
 The stops are 0, 1, 1, 2, 3, 5, 8 million USD. Zero is self-support. The
 first one million buys support for the same hardware. Both of those stops
-may use small inference: an owned desk system, or a rented GPU. The second
-one million is that support plus the Liqid inference card. Later stops keep
+may allow workstation inference. It is not part of the published total.
+The second one million is that support plus the Liqid inference card. Later stops keep
 that card and raise the software budget. Tenstorrent and TPUs are the same
 class as the Liqid card, and this bill does not publish their prices.
 The path segment is ``inf``. There is no ``gpus`` path. VAST may be
@@ -27,8 +27,8 @@ class BudgetStep:
 
 
 STEPS: tuple[BudgetStep, ...] = (
-    BudgetStep(0, 0, False, "Self-support", "Open source still needs hardware. Weathership supports it. Inference on this stop is the small track."),
-    BudgetStep(1, 1, False, "Supported", "One million USD in software. The same hardware. Inference on this stop is the small track."),
+    BudgetStep(0, 0, False, "Self-support", "Open source still needs hardware. Weathership supports it."),
+    BudgetStep(1, 1, False, "Supported", "One million USD in software. The same hardware."),
     BudgetStep(2, 1, True, "Inference", "One million USD in software, plus inference hardware."),
     BudgetStep(3, 2, True, "Two million", "Two million USD in software, along with inference hardware."),
     BudgetStep(4, 3, True, "Three million", "Three million USD in software, along with inference hardware."),
@@ -100,6 +100,8 @@ def design_path(state: dict) -> str:
         parts += ["store", material]
     if state.get("vast_allowed") and material == "2pb":
         parts.append("vast")
+    if state.get("workstation_allowed") and step.index in (0, 1):
+        parts.append("workstation")
     if state.get("flow"):
         parts.append("flow")
     if state.get("data_science"):
@@ -121,6 +123,7 @@ def _defaults() -> dict:
         "post_training": False,
         "racks": 1,
         "vast_allowed": False,
+        "workstation_allowed": False,
         "flow": False,
         "material": "tb",
     }
@@ -157,6 +160,9 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["vast"]:
         state["vast_allowed"] = True
         parts = parts[1:]
+    if parts[:1] == ["workstation"]:
+        state["workstation_allowed"] = True
+        parts = parts[1:]
     if parts[:1] == ["flow"]:
         state["flow"] = True
         parts = parts[1:]
@@ -171,6 +177,8 @@ def parse_path(path: str) -> dict | None:
         parts = parts[1:]
     if state.get("vast_allowed") and state.get("material") != "2pb":
         return None
+    if state.get("workstation_allowed") and int(state["budget"]) not in (0, 1):
+        return None
     if parts:
         return None
     if design_path(state) != path:
@@ -183,6 +191,7 @@ def respond(
     racks: int = 1,
     vast_allowed: bool = False,
     flow: bool = False,
+    workstation_allowed: bool = False,
     material: str = "tb",
     concurrency: int = 4,
 ) -> dict:
@@ -231,6 +240,19 @@ def respond(
                 "note": "VAST will need to be priced in. It is not part of this schedule.",
             }
         )
+    workstation_fits = step.index in (0, 1)
+    if workstation_allowed and not workstation_fits:
+        notes.append("Workstation inference fits on self-support and the first million.")
+    if workstation_allowed and workstation_fits:
+        allowed.append(
+            {
+                "role": "assembly",
+                "name": "Workstation inference",
+                "quantity": 1,
+                "required": False,
+                "note": "A Tinybox or a Mac Studio. Not part of the published total.",
+            }
+        )
     return {
         "index": step.index,
         "millions": step.millions,
@@ -244,6 +266,9 @@ def respond(
         "vast_allowed": bool(vast_allowed and vast_fits),
         "vast_required": False,
         "vast_included": False,
+        "workstation_allowed": bool(workstation_allowed and workstation_fits),
+        "workstation_required": False,
+        "workstation_included": False,
         "discontinuity": "vast" if vast_allowed and vast_fits else None,
         "ml4_fits": gpus >= ML4_UNITS,
         "notes": notes,

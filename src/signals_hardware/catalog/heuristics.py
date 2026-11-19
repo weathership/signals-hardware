@@ -21,8 +21,13 @@ from signals_hardware.catalog.finance import (
     serving_fits,
 )
 from signals_hardware.catalog.prices import ceph_line, liqid_msrp_cents, money
-from signals_hardware.catalog.small_inference import DETAIL as SMALL_INFERENCE
-from signals_hardware.catalog.small_inference import LIQID_ABSENT, READ_TOOL, applies as small_inference_applies
+from signals_hardware.catalog.small_inference import (
+    LIQID_ABSENT,
+    MAC_STUDIO_MAX_CENTS,
+    MAC_STUDIO_ULTRA_CENTS,
+    applies as workstation_applies,
+    workstation_detail,
+)
 
 _FIB = (1, 2, 3, 5, 8, 13, 21, 34, 55, 89)
 
@@ -43,6 +48,7 @@ class Snapshot:
     graph_analysis: bool = False
     post_training: bool = False
     vast_allowed: bool = False
+    workstation_allowed: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,21 +88,11 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             Firing(
                 "inference_card",
                 "inference",
-                LIQID_ABSENT if small_inference_applies(snapshot.budget) else "No inference hardware on this stop.",
+                LIQID_ABSENT if workstation_applies(snapshot.budget) else "No inference hardware on this stop.",
                 {"units": 0, "hbm_gb": 0, "checkpoint_gb": ML4_FP8_GB},
                 "inference:0",
             )
         )
-        if small_inference_applies(snapshot.budget):
-            out.append(
-                Firing(
-                    "small_inference",
-                    "inference",
-                    SMALL_INFERENCE,
-                    {"published_cents": 0, "read_tool": READ_TOOL, "launches": False},
-                    "small:open",
-                )
-            )
     else:
         price = liqid_msrp_cents(units)
         holds = serving_fits(units)
@@ -168,4 +164,27 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         vast_detail = "Allow VAST when the store is 2 PB and up. It will need to be priced in."
         vast_sig = "vast:closed"
     out.append(Firing("vast_step", "storage", vast_detail, {"allowed": snapshot.vast_allowed}, vast_sig))
+    if not workstation_applies(snapshot.budget):
+        station_detail = workstation_detail(False, snapshot.budget)
+        station_sig = "workstation:later"
+    elif snapshot.workstation_allowed:
+        station_detail = workstation_detail(True, snapshot.budget)
+        station_sig = "workstation:step"
+    else:
+        station_detail = workstation_detail(False, snapshot.budget)
+        station_sig = "workstation:closed"
+    out.append(
+        Firing(
+            "workstation_step",
+            "inference",
+            station_detail,
+            {
+                "allowed": bool(snapshot.workstation_allowed and workstation_applies(snapshot.budget)),
+                "published_cents": 0,
+                "mac_studio_max_cents": MAC_STUDIO_MAX_CENTS,
+                "mac_studio_ultra_cents": MAC_STUDIO_ULTRA_CENTS,
+            },
+            station_sig,
+        )
+    )
     return tuple(out)

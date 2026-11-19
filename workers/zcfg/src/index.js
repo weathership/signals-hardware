@@ -3,8 +3,8 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 
 const BUDGETS = [
-  { millions: 0, inference: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it. Inference on this stop is the small track." },
-  { millions: 1, inference: false, title: "Supported", story: "One million USD in software. The same hardware. Inference on this stop is the small track." },
+  { millions: 0, inference: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it." },
+  { millions: 1, inference: false, title: "Supported", story: "One million USD in software. The same hardware." },
   { millions: 1, inference: true, title: "Inference", story: "One million USD in software, plus inference hardware." },
   { millions: 2, inference: true, title: "Two million", story: "Two million USD in software, along with inference hardware." },
   { millions: 3, inference: true, title: "Three million", story: "Three million USD in software, along with inference hardware." },
@@ -42,6 +42,7 @@ function pathFor(state) {
   const material = state.material || "tb";
   if (material === "pb" || material === "2pb") parts.push("store", material);
   if (state.vastAllowed && material === "2pb") parts.push("vast");
+  if (state.workstationAllowed && step.index <= 1) parts.push("workstation");
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
@@ -53,7 +54,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false,
+    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -76,6 +77,10 @@ function stateFromPath(pathname) {
   }
   if (parts[0] === "vast") {
     state.vastAllowed = true;
+    parts.shift();
+  }
+  if (parts[0] === "workstation") {
+    state.workstationAllowed = true;
     parts.shift();
   }
   if (parts[0] === "flow") {
@@ -145,6 +150,7 @@ function page(answer) {
     budget: step.index,
     racks: askedRacks,
     vastAllowed: Boolean(answer.vastAllowed),
+    workstationAllowed: Boolean(answer.workstationAllowed),
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
     postTraining: Boolean(answer.postTraining),
@@ -166,6 +172,7 @@ function page(answer) {
     .map(([id, label]) => `<a class="${material === id ? "on" : ""}" href="${pathFor({ ...here, material: id })}">${label}</a>`)
     .join("");
   const vastLink = `<a class="${here.vastAllowed ? "on" : ""}" href="${pathFor({ ...here, vastAllowed: !here.vastAllowed })}">${here.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
+  const workstationLink = `<a class="${here.workstationAllowed ? "on" : ""}" href="${pathFor({ ...here, workstationAllowed: !here.workstationAllowed })}">${here.workstationAllowed ? "Workstation allowed" : "Allow workstation"}</a>`;
   const dataScienceLink = `<a class="${here.dataScience ? "on" : ""}" href="${pathFor({ ...here, dataScience: !here.dataScience })}">${here.dataScience ? "Data science on" : "Data science"}</a>`;
   const graphLink = `<a class="${here.graphAnalysis ? "on" : ""}" href="${pathFor({ ...here, graphAnalysis: !here.graphAnalysis })}">${here.graphAnalysis ? "Graph analysis on" : "Graph analysis"}</a>`;
   const postLink = `<a class="${here.postTraining ? "on" : ""}" href="${pathFor({ ...here, postTraining: !here.postTraining })}">${here.postTraining ? "Post-training on" : "Post-training"}</a>`;
@@ -233,12 +240,6 @@ function page(answer) {
   });
   if (!gpus) {
     tradeoffs.push({ heuristic: "inference_card", detail: "This stop does not price a Liqid card." });
-    if (step.index <= 1) {
-      tradeoffs.push({
-        heuristic: "small_inference",
-        detail: "Small inference is owned hardware or a rented GPU. Owned systems are validated from the vendor pages and are not in the published total. A rented GPU is read from Massed Compute with gpu_inventory_list. This page does not launch one.",
-      });
-    }
   } else if (fits(gpus)) {
     tradeoffs.push({
       heuristic: "inference_card",
@@ -270,6 +271,12 @@ function page(answer) {
         ? "VAST is a step, not a slope. Its price is not in the schedule."
         : "Allow VAST when the store is 2 PB and up. It will need to be priced in.",
   });
+  const workstationDetail = step.index > 1
+    ? "Workstation inference fits on self-support and the first million."
+    : here.workstationAllowed
+      ? "Workstation inference is a step, not a slope. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
+      : "Allow workstation inference on this stop. It stays off the published total.";
+  tradeoffs.push({ heuristic: "workstation_step", detail: workstationDetail });
   const tradeoffLines = tradeoffs.map((row) => `<p>${row.detail}</p>`).join("");
   const bars = (origin, kind) =>
     [1, 2, 3]
@@ -314,6 +321,7 @@ ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p class="choice">Storage</p>
 <nav aria-label="Store size">${storeLinks}</nav>
 ${material === "2pb" ? vastLink : ""}
+${step.index <= 1 ? `<p class="choice">Workstation</p>${workstationLink}` : ""}
 <p class="choice">Capabilities</p>
 ${dataScienceLink}
 ${graphLink}

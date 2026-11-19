@@ -135,6 +135,16 @@
       "kind": "html"
     },
     {
+      "name": "workstation-mac-studio",
+      "url": "https://www.apple.com/newsroom/2026/09/the-new-mac-mini-and-mac-studio-are-available-today/",
+      "needle": "$2,499",
+      "present": true,
+      "informs": "Mac Studio starting price. It is not part of the published cluster total.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
       "name": "small-rented-massed",
       "url": "https://vm-docs.massedcompute.com/docs/mcp/tools",
       "needle": "gpu_inventory_list",

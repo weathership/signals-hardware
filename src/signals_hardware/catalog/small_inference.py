@@ -1,16 +1,26 @@
-"""Small inference on self-support and the first million.
+"""Workstation inference on self-support and the first million.
 
-The Liqid card starts at the second million. These two stops use a
-different track. Owned systems are whatever the vendor pages offer when
-the catalog agent reads them. The agent may record GPU count and memory.
-It does not record a price, and the opening label stays "small inference".
-A rented GPU is read from the Massed Compute inventory. Nothing here
-launches an instance.
+It is an allowance, like VAST. The software stop and the published
+cluster total do not include it. A Mac Studio has a published starting
+price. A Tinybox is a configurator, so its price stays out of this
+schedule until that page publishes one. A rented GPU is still read from
+the Massed Compute inventory. Nothing here launches an instance.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from signals_hardware.catalog.prices import money
+
+# Apple newsroom, 22 September 2026. M5 Max up to 128 GB. M5 Ultra up to 512 GB.
+MAC_STUDIO_SOURCE = (
+    "https://www.apple.com/newsroom/2026/09/the-new-mac-mini-and-mac-studio-are-available-today/"
+)
+MAC_STUDIO_MAX_CENTS = 249_900
+MAC_STUDIO_ULTRA_CENTS = 549_900
+MAC_STUDIO_MAX_GB = 128
+MAC_STUDIO_ULTRA_GB = 512
 
 
 @dataclass(frozen=True)
@@ -46,6 +56,14 @@ OWNED: tuple[Source, ...] = (
     ),
 )
 
+MAC_STUDIO = Source(
+    "workstation-mac-studio",
+    MAC_STUDIO_SOURCE,
+    "$2,499",
+    "Mac Studio starting price. It is not part of the published cluster total.",
+    "Validate that the Mac Studio page still publishes the M5 Max and M5 Ultra starting prices and the unified-memory ceilings. Do not add those prices to the cluster bill.",
+)
+
 RENTED = Source(
     "small-rented-massed",
     "https://vm-docs.massedcompute.com/docs/mcp/tools",
@@ -54,18 +72,29 @@ RENTED = Source(
     "Validate that gpu_inventory_list is still the read-only inventory tool. Do not bind a launch or terminate tool. Do not record a price.",
 )
 
-SOURCES: tuple[Source, ...] = OWNED + (RENTED,)
+SOURCES: tuple[Source, ...] = OWNED + (MAC_STUDIO, RENTED)
 
 MCP_ENDPOINT = "https://vm.massedcompute.com/api/mcp"
 READ_TOOL = "gpu_inventory_list"
 
-DETAIL = (
-    "Small inference is owned hardware or a rented GPU. "
-    "Owned systems are validated from the vendor pages and are not in the published total. "
-    "A rented GPU is read from Massed Compute with gpu_inventory_list. This page does not launch one."
-)
-
+CLOSED = "Allow workstation inference on this stop. It stays off the published total."
+ELSEWHERE = "Workstation inference fits on self-support and the first million."
 LIQID_ABSENT = "This stop does not price a Liqid card."
+
+
+def workstation_detail(allowed: bool, index: int) -> str:
+    """One sentence. The page shows it and does not redo the arithmetic."""
+    if not applies(index):
+        return ELSEWHERE
+    if not allowed:
+        return CLOSED
+    return (
+        "Workstation inference is a step, not a slope. "
+        f"A Mac Studio starts at {money(MAC_STUDIO_MAX_CENTS)} for M5 Max, up to {MAC_STUDIO_MAX_GB} GB, "
+        f"or {money(MAC_STUDIO_ULTRA_CENTS)} for M5 Ultra, up to {MAC_STUDIO_ULTRA_GB} GB. "
+        "A Tinybox is made to order from its configurator, so its price stays out of this schedule. "
+        "Neither is added to the published total, and neither changes the software stop."
+    )
 
 
 def applies(index: int) -> bool:
