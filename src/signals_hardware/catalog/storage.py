@@ -1,5 +1,17 @@
 """Two storage paths, and the heat that is not in the compute bill.
 
+Kudu's published disk preference, from the CDP Private Cloud Base
+architecture note, is narrower than "NVMe everywhere." Tablet data may
+share disks with HDFS. The tablet write-ahead log is one dedicated disk,
+and NVMe or SSD is preferred when the workload has a latency target.
+That log cannot be a subdirectory of the data directory. Each master
+uses two disks, one for data and one for its log, with the same NVMe or
+SSD preference for the log.
+https://docs.cloudera.com/cdp-private-cloud-base/7.1.9/kudu-overview/topics/kudu-architecture-cdppvc-base.html
+The filesystem is xfs or ext4 and must support hole punching.
+https://kudu.apache.org/docs/installation.html
+"""
+
 Standard storage is Ceph or Ozone on the worker disks. Iceberg uses that
 store. Kudu tablets stay on those disks either way. Disk heat is already
 in the server nameplate, so the storage externality is zero. The Rack
@@ -18,6 +30,14 @@ Source: https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-d
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+KUDU_NVME = (
+    "Kudu tablet data may share the worker disks. "
+    "The tablet write-ahead log prefers one dedicated NVMe or SSD, "
+    "and it cannot sit inside the data directory. "
+    "Each master keeps data and its log on two separate disks, "
+    "with NVMe or SSD for that log when the workload has a latency target."
+)
 
 STANDARD = "standard"
 VAST = "vast"
@@ -85,10 +105,10 @@ def describe(storage: str) -> str:
         return (
             "VAST is the upgrade. Iceberg sits on one Ceres enclosure, "
             "published maximum 850 W and 1U. That heat is an externality. "
-            "Kudu tablets stay on the worker disks."
+            + " " + KUDU_NVME
         )
     return (
         "Standard storage is Ceph or Ozone. Iceberg uses that store. "
         "The disks are on the workers, so their heat is already in the equipment bill "
-        "and the storage externality is 0 kW. Kudu tablets stay on those disks."
+        "and the storage externality is 0 kW. " + KUDU_NVME
     )

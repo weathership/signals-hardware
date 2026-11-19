@@ -81,7 +81,8 @@ CPU_WORKER_CHASSIS_COUNT = 2
 # repository off the Kudu tablet-server disks. It is optional.
 FLOW_NODE_U = 1
 FLOW_NODE_COUNT = 3
-# Kudu tablets stay on the workers. Iceberg is the table format.
+# Kudu tablet data stays on the workers. The write-ahead log prefers one
+# dedicated NVMe or SSD. Iceberg is the table format.
 # Standard storage is Ceph or Ozone on those disks (no extra rack units).
 # VAST is the upgrade: one Ceres enclosure, counted in catalog/storage.py.
 RACK_U = 42

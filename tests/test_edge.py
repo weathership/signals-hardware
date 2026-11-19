@@ -82,6 +82,8 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "contact sales" in text
     assert "7625000" in text
     assert "Kudu and Iceberg" in text
+    assert "dedicated NVMe or SSD" in text
+    assert "write-ahead log" in text
     assert "How many racks" in text
     assert text.index("How many racks") < text.index("A regular inspection")
     assert "Standard storage" in text
