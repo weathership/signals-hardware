@@ -7,6 +7,8 @@ const BUDGETS = [
   { millions: 1, gpus: true, title: "Software and GPUs", story: "One million USD in software, plus GPUs." },
   { millions: 2, gpus: true, title: "Two million", story: "Two million USD in software, along with the GPUs." },
   { millions: 3, gpus: true, title: "Three million", story: "Three million USD in software, along with the GPUs." },
+  { millions: 5, gpus: true, title: "Five million", story: "Five million USD in software, along with the GPUs." },
+  { millions: 8, gpus: true, title: "Eight million", story: "Eight million USD in software, along with the GPUs." },
 ];
 
 function budgetOf(index) {
@@ -16,7 +18,7 @@ function budgetOf(index) {
 
 function gpuCeiling(step) {
   if (!step.gpus) return 0;
-  return { 1: 4, 2: 10, 3: 30 }[step.millions];
+  return { 1: 4, 2: 10, 3: 30, 5: 30, 8: 30 }[step.millions];
 }
 
 function gpuCount(step, material, concurrency) {
@@ -26,6 +28,66 @@ function gpuCount(step, material, concurrency) {
   if (asked >= 30) return 30;
   if (asked >= 10) return 10;
   return 4;
+}
+
+function pathFor(state) {
+  const step = budgetOf(state.budget);
+  let parts = [];
+  if (step.index === 1) parts = ["1m"];
+  else if (step.index === 2) parts = ["1m", "gpus"];
+  else if (step.index > 2) parts = [`${step.millions}m`];
+  const racks = Number(state.racks) || 1;
+  if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
+  if (state.vastAllowed) parts.push("vast");
+  if (state.flow) parts.push("flow");
+  const perspective = state.perspective || "data-science";
+  const material = state.material || "gb";
+  const concurrency = Math.max(1, Number(state.concurrency) || 4);
+  const pace = state.pace === "overnight" ? "overnight" : "keyboard";
+  const resource = ["memory", "throughput", "gpu"].includes(state.resource) ? state.resource : "memory";
+  if (perspective !== "data-science" || material !== "gb" || concurrency !== 4 || pace !== "keyboard" || resource !== "memory") {
+    parts.push("work", perspective, material, String(concurrency), pace, resource);
+  }
+  if (step.index === 0 && parts.length) parts = ["self-support", ...parts];
+  return parts.length ? `/${parts.join("/")}` : "/";
+}
+
+function stateFromPath(pathname) {
+  const parts = pathname.split("/").filter(Boolean);
+  const state = {
+    budget: 0, racks: "1", vastAllowed: false, flow: false,
+    perspective: "data-science", material: "gb", concurrency: 4, pace: "keyboard", resource: "memory",
+  };
+  if (!parts.length) return state;
+  const slug = parts.shift();
+  if (slug === "self-support") state.budget = 0;
+  else if (slug === "1m") state.budget = parts[0] === "gpus" ? (parts.shift(), 2) : 1;
+  else if (/^[0-9]+m$/.test(slug)) {
+    const millions = Number(slug.slice(0, -1));
+    const found = BUDGETS.findIndex((row, index) => index > 1 && row.millions === millions);
+    if (found < 0) return state;
+    state.budget = found;
+  } else return state;
+  if (parts[0] === "racks" && ["1", "2", "3"].includes(parts[1])) {
+    state.racks = parts[1];
+    parts.splice(0, 2);
+  }
+  if (parts[0] === "vast") {
+    state.vastAllowed = true;
+    parts.shift();
+  }
+  if (parts[0] === "flow") {
+    state.flow = true;
+    parts.shift();
+  }
+  if (parts[0] === "work" && parts.length >= 6) {
+    state.perspective = parts[1];
+    state.material = parts[2];
+    state.concurrency = Math.max(1, Number(parts[3]) || 4);
+    state.pace = parts[4] === "overnight" ? "overnight" : "keyboard";
+    state.resource = parts[5];
+  }
+  return state;
 }
 
 function racksFor(step, asked) {
@@ -83,17 +145,23 @@ export default {
     }
     const url = new URL(request.url);
     const q = url.searchParams;
-    const answer = {
-      perspective: PERSPECTIVES[q.get("perspective")] ? q.get("perspective") : "data-science",
-      material: ["gb", "tb", "10tb"].includes(q.get("material")) ? q.get("material") : "gb",
-      concurrency: Math.max(1, Number(q.get("concurrency") || 4)),
-      pace: q.get("pace") === "overnight" ? "overnight" : "keyboard",
-      resource: ["memory", "throughput", "gpu"].includes(q.get("resource")) ? q.get("resource") : "memory",
-      racks: ["1", "2", "3"].includes(q.get("racks")) ? q.get("racks") : "1",
-      budget: Math.max(0, Math.min(4, Number(q.get("budget") || 0))),
-      vastAllowed: q.get("vast") === "1" || q.get("storage") === "vast",
-      flow: q.get("flow") === "1",
-    };
+    const answer = url.search
+      ? {
+          perspective: PERSPECTIVES[q.get("perspective")] ? q.get("perspective") : "data-science",
+          material: ["gb", "tb", "10tb"].includes(q.get("material")) ? q.get("material") : "gb",
+          concurrency: Math.max(1, Number(q.get("concurrency") || 4)),
+          pace: q.get("pace") === "overnight" ? "overnight" : "keyboard",
+          resource: ["memory", "throughput", "gpu"].includes(q.get("resource")) ? q.get("resource") : "memory",
+          racks: ["1", "2", "3"].includes(q.get("racks")) ? q.get("racks") : "1",
+          budget: Math.max(0, Math.min(BUDGETS.length - 1, Number(q.get("budget") || 0))),
+          vastAllowed: q.get("vast") === "1" || q.get("storage") === "vast",
+          flow: q.get("flow") === "1",
+        }
+      : stateFromPath(url.pathname);
+    const canonical = pathFor(answer);
+    if (url.pathname !== canonical || url.search) {
+      return Response.redirect(new URL(canonical, url.origin).toString(), 302);
+    }
     return new Response(page(answer, design(answer)), {
       headers: { "content-type": "text/html; charset=utf-8" },
     });
@@ -139,8 +207,11 @@ function design(answer) {
 
 function page(answer, shape) {
   const step = budgetOf(answer.budget);
-  const fit = racksFor(step, answer.racks);
+  const askedRacks = String(Math.min(3, Math.max(1, Number(answer.racks) || 1)));
+  const fit = racksFor(step, askedRacks);
+  const askedFlow = answer.flow;
   answer = { ...answer, racks: String(fit.racks), gpus: gpuCount(step, answer.material, answer.concurrency), flow: step.millions > 0 && answer.flow };
+  const flowNote = askedFlow && !answer.flow ? "Flow management is a Cloudera subscription. Self-support leaves it off." : "";
   const lens = PERSPECTIVES[answer.perspective];
   const options = Object.entries(PERSPECTIVES)
     .map(([id, row]) => `<option value="${id}"${id === answer.perspective ? " selected" : ""}>${row.label}</option>`)
@@ -162,12 +233,13 @@ function page(answer, shape) {
   const rack = Number(answer.racks) >= 2 ? racks[2] : racks[1];
   const rsl = 0.5 * Number(answer.racks);
   const hvac = Math.round((rack.hbom + rsl) * 100) / 100;
-  const keep = `budget=${step.index}&vast=${answer.vastAllowed ? "1" : "0"}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&flow=${answer.flow ? "1" : "0"}`;
+  const here = { ...answer, budget: step.index, racks: askedRacks };
   const rackLinks = [1, 2, 3]
-    .map((count) => `<a class="${String(count) === answer.racks ? "on" : ""}" href="/?racks=${count}&${keep}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
+    .map((count) => `<a class="${String(count) === askedRacks ? "on" : ""}" href="${pathFor({ ...here, racks: String(count) })}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
     .join("");
-  const vastLink = `<a class="${answer.vastAllowed ? "on" : ""}" href="/?racks=${answer.racks}&${keep.replace(`vast=${answer.vastAllowed ? "1" : "0"}`, `vast=${answer.vastAllowed ? "0" : "1"}`)}">${answer.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
-  const flowLink = `<a class="${answer.flow ? "on" : ""}" href="/?racks=${answer.racks}&${keep.replace(`flow=${answer.flow ? "1" : "0"}`, `flow=${answer.flow ? "0" : "1"}`)}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
+  const vastLink = `<a class="${answer.vastAllowed ? "on" : ""}" href="${pathFor({ ...here, vastAllowed: !answer.vastAllowed })}">${answer.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
+  const flowLink = `<a class="${answer.flow ? "on" : ""}" href="${pathFor({ ...here, flow: !answer.flow })}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
+  const budgetLinks = BUDGETS.map((row, index) => `<a class="${index === step.index ? "on" : ""}" title="${row.title}" href="${pathFor({ ...here, budget: index })}">${row.millions}</a>`).join("");
   // Liqid size card, 14 Oct 2026: base + per GPU + per chassis + memory bundles.
   const liqid = { base: 7625000, perGpu: 3700000, perChassis: 5670000, perMem: 1993200 };
   const accelGpus = answer.gpus;
@@ -229,16 +301,15 @@ function page(answer, shape) {
   aside { margin: 1rem 0; }
   label { display: block; margin: 1rem 0; }
   select, input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.4rem; font: inherit; padding: 0.8rem; border-radius: 12px; }
-  input[type="range"] { padding: 0; min-height: 2.4rem; }
+  nav.stops { display: flex; gap: 0.4rem; }
+  nav.stops a { flex: 1; text-align: center; margin: 0.4rem 0; padding: 0.7rem 0; }
   a, button { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; }
   a.on, button { background: #96a2fc; color: #090b0e; border: 0; }
   svg { width: 100%; height: auto; display: block; }
 </style></head><body><main>
-<label class="choice">Software budget
-  <input id="budget" type="range" min="0" max="4" step="1" value="${step.index}" aria-valuetext="${step.title}">
-</label>
+<p class="choice">Software budget</p>
+<nav class="stops" aria-label="Fibonacci software budget">${budgetLinks}</nav>
 <p>${step.story}</p>
-<p>0 self-support · $1M supported · $1M and GPUs · $2M and GPUs · $3M and GPUs</p>
 <h1>${answer.racks} ${answer.racks === "1" ? "rack" : "racks"} of compute</h1>
 <svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks">
   <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
@@ -273,18 +344,14 @@ ${vastLink}
 <p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if NiFi is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 ${flowLink}
 <p>Kudu and Iceberg are assumed. Standard storage is Ceph or Ozone. Iceberg uses that store. Kudu tablets stay on the worker disks. Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
-<p>${answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land."}</p>
+<p>${flowNote || (answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land.")}</p>
 <aside>
   <p>${lens.label}</p>
   <h1>${body}${accel}</h1>
   <p>${roles}</p>
   <p><strong>${shape.power} kW</strong> planning power. ${shape.storageTb} TB in on-prem object storage.</p>
 </aside>
-<form method="get">
-  <input type="hidden" name="budget" value="${step.index}">
-  <input type="hidden" name="racks" value="${answer.racks}">
-  <input type="hidden" name="vast" value="${answer.vastAllowed ? "1" : "0"}">
-  <input type="hidden" name="flow" value="${answer.flow ? "1" : "0"}">
+<form id="design">
   <label>The work <select name="perspective">${options}</select></label>
   <label>${lens.material}
     <select name="material">
@@ -310,10 +377,23 @@ ${flowLink}
   <button type="submit">Update the cluster</button>
 </form>
 <script>
-document.getElementById("budget").addEventListener("change", (event) => {
-  const next = new URL(location.href);
-  next.searchParams.set("budget", event.target.value);
-  location.href = next.pathname + next.search;
+const BUDGETS = ${JSON.stringify(BUDGETS)};
+${budgetOf.toString()}
+${pathFor.toString()}
+document.getElementById("design").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  location.href = pathFor({
+    budget: ${step.index},
+    racks: "${answer.racks}",
+    vastAllowed: ${answer.vastAllowed ? "true" : "false"},
+    flow: ${answer.flow ? "true" : "false"},
+    perspective: data.get("perspective"),
+    material: data.get("material"),
+    concurrency: data.get("concurrency"),
+    pace: data.get("pace"),
+    resource: data.get("resource"),
+  });
 });
 </script>
 </main></body></html>`;
