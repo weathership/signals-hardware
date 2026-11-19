@@ -60,9 +60,10 @@ def test_publish_writes_the_code_hash_and_not_the_code() -> None:
     assert "north-code" not in body
 
 
-def test_worker_requires_access_and_does_not_name_the_lab() -> None:
+def test_worker_is_public_and_does_not_name_the_lab() -> None:
     text = Path("workers/zcfg/src/index.js").read_text()
-    assert "Cf-Access-Jwt-Assertion" in text
+    assert "Cf-Access-Jwt-Assertion" not in text
+    assert "Warp Access is required" not in text
     assert "The work" not in text
     assert "Computational chemistry" not in text
     assert "on-prem object storage" not in text

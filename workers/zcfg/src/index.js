@@ -1,4 +1,4 @@
-// Warp Access sits in front of this worker.
+// The page is public. It shows published hardware figures and says when a Cloudera rate is not published.
 // The page is the software stops, the racks, the store, and the capabilities.
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 
@@ -127,10 +127,6 @@ const STORE = [
 
 export default {
   async fetch(request) {
-    const header = request.headers.get("Cf-Access-Jwt-Assertion");
-    if (!header) {
-      return new Response("Warp Access is required.\n", { status: 401 });
-    }
     const url = new URL(request.url);
     if (url.search) {
       return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });

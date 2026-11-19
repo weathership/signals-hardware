@@ -2,10 +2,6 @@
 
 The worker serves share links. It does not dial the lab.
 
-In the Zero Trust dashboard, for the hostname `zcfg.zndx.org`:
+`zcfg.zndx.org` is public. Do not put a Cloudflare Access application in front of it.
 
-1. Turn on Authenticate via WARP.
-2. Allow the existing Zero Trust identity.
-3. Require the Gateway posture check. Do not use the plain Warp selector. That selector also matches consumer WARP.
-
-A later FusionAuth policy is a second Allow rule and must not require Gateway.
+The page shows published hardware prices. Cloudera on-premises rates stay unpriced. The public-cloud CCU rates are cited only to say they are a different meter and are not applied.
