@@ -9,6 +9,17 @@ def test_half_kilowatt_is_only_the_rack_unit() -> None:
         assert item.hvac_kw == round(item.hbom_kw + item.rsl_kw, 2)
 
 
+def test_cpu_complement_shares_the_liqid_rack() -> None:
+    from signals_hardware.catalog.pareto import RACK_U, cpu_complement_u, liqid_u, shared_rack_u
+
+    assert liqid_u(30) == 14
+    assert liqid_u(4) == 6
+    assert liqid_u(20) == 10
+    assert cpu_complement_u() == 5
+    assert shared_rack_u(30) == 19
+    assert shared_rack_u(30) <= RACK_U
+
+
 def test_front_is_pareto_optimal() -> None:
     assert nondominated()
     assert [item.hbom_kw for item in FRONT] == [2.4, 5.4, 10.35]

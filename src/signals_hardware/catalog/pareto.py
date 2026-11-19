@@ -61,6 +61,29 @@ def point(racks: int) -> Point:
     return FRONT[1]
 
 
+# EX-5410P is 4U. The host that Liqid includes in the published 6U small system is 2U.
+LIQID_CHASSIS_U = 4
+LIQID_HOST_U = 2
+# CX1150s-S4-X6 is 1U. CX22865g-X6 is one 2U chassis for four CPU nodes.
+CPU_MASTER_U = 1
+CPU_MASTER_COUNT = 3
+CPU_WORKER_CHASSIS_U = 2
+RACK_U = 42
+
+
+def liqid_u(gpus: int) -> int:
+    chassis = 1 if gpus <= 10 else (2 if gpus <= 20 else 3)
+    return chassis * LIQID_CHASSIS_U + LIQID_HOST_U
+
+
+def cpu_complement_u() -> int:
+    return CPU_MASTER_COUNT * CPU_MASTER_U + CPU_WORKER_CHASSIS_U
+
+
+def shared_rack_u(gpus: int) -> int:
+    return liqid_u(gpus) + cpu_complement_u()
+
+
 def nondominated(front: tuple[Point, ...] = FRONT) -> bool:
     for left in front:
         for right in front:
