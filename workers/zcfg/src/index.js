@@ -3,8 +3,8 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 
 const BUDGETS = [
-  { millions: 0, inference: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it. No inference hardware." },
-  { millions: 1, inference: false, title: "Supported", story: "One million USD in software. The same hardware." },
+  { millions: 0, inference: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it. Inference on this stop is the small track." },
+  { millions: 1, inference: false, title: "Supported", story: "One million USD in software. The same hardware. Inference on this stop is the small track." },
   { millions: 1, inference: true, title: "Inference", story: "One million USD in software, plus inference hardware." },
   { millions: 2, inference: true, title: "Two million", story: "Two million USD in software, along with inference hardware." },
   { millions: 3, inference: true, title: "Three million", story: "Three million USD in software, along with inference hardware." },
@@ -232,7 +232,13 @@ function page(answer) {
     detail: "Published Cloudera rates for the selected capabilities sum to $0. Five million is only the stop labeled 5.",
   });
   if (!gpus) {
-    tradeoffs.push({ heuristic: "inference_card", detail: "No inference hardware on this stop." });
+    tradeoffs.push({ heuristic: "inference_card", detail: "This stop does not price a Liqid card." });
+    if (step.index <= 1) {
+      tradeoffs.push({
+        heuristic: "small_inference",
+        detail: "Small inference is owned hardware or a rented GPU. Owned systems are validated from the vendor pages and are not in the published total. A rented GPU is read from Massed Compute with gpu_inventory_list. This page does not launch one.",
+      });
+    }
   } else if (fits(gpus)) {
     tradeoffs.push({
       heuristic: "inference_card",
@@ -318,7 +324,7 @@ ${flowNote ? `<p>${flowNote}</p>` : ""}
 ${tradeoffLines}
 <section>
   <p class="choice">Hardware</p>
-  <p><strong>${money(publishedCents)}</strong> published. CPU cluster, ${billedRacks} ${billedRacks === "1" ? "rack" : "racks"}.${gpus ? " Inference system." : " No inference hardware."}</p>
+  <p><strong>${money(publishedCents)}</strong> published. CPU cluster, ${billedRacks} ${billedRacks === "1" ? "rack" : "racks"}.${gpus ? " Inference system." : " The Liqid card is not on this stop."}</p>
   ${priceLines}
 </section>
 <section>

@@ -1,10 +1,11 @@
 """Software budget on a Fibonacci schedule, and the bill that follows it.
 
 The stops are 0, 1, 1, 2, 3, 5, 8 million USD. Zero is self-support. The
-first one million buys support for the same hardware. The second one million
-is that support plus inference hardware. Later stops keep inference hardware
-and raise the software budget. Liqid prices that class. Tenstorrent and
-TPUs are the same class, and this bill does not publish their prices.
+first one million buys support for the same hardware. Both of those stops
+may use small inference: an owned desk system, or a rented GPU. The second
+one million is that support plus the Liqid inference card. Later stops keep
+that card and raise the software budget. Tenstorrent and TPUs are the same
+class as the Liqid card, and this bill does not publish their prices.
 The path segment is ``inf``. There is no ``gpus`` path. VAST may be
 allowed. It is never required. A path we do not recognize is not rewritten.
 """
@@ -26,8 +27,8 @@ class BudgetStep:
 
 
 STEPS: tuple[BudgetStep, ...] = (
-    BudgetStep(0, 0, False, "Self-support", "Open source still needs hardware. Weathership supports it. No inference hardware."),
-    BudgetStep(1, 1, False, "Supported", "One million USD in software. The same hardware."),
+    BudgetStep(0, 0, False, "Self-support", "Open source still needs hardware. Weathership supports it. Inference on this stop is the small track."),
+    BudgetStep(1, 1, False, "Supported", "One million USD in software. The same hardware. Inference on this stop is the small track."),
     BudgetStep(2, 1, True, "Inference", "One million USD in software, plus inference hardware."),
     BudgetStep(3, 2, True, "Two million", "Two million USD in software, along with inference hardware."),
     BudgetStep(4, 3, True, "Three million", "Three million USD in software, along with inference hardware."),

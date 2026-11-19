@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from signals_hardware.catalog.agent_segment import plan, run_segment
+from signals_hardware.catalog.small_inference import SOURCES
 
 _FLOW = Path(__file__).resolve().parents[1] / "flows" / "catalog_acquisition_flow.py"
 _SRC = Path(__file__).resolve().parents[2]
@@ -41,6 +42,7 @@ OBJECTIVES: tuple[Objective, ...] = (
         "vast-ceres-max-850w",
         "Acquire the published maximum draw and rack units of one Ceres enclosure.",
     ),
+    *(Objective(source.name, source.focus) for source in SOURCES),
 )
 
 

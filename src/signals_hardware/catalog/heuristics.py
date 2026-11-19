@@ -21,6 +21,8 @@ from signals_hardware.catalog.finance import (
     serving_fits,
 )
 from signals_hardware.catalog.prices import ceph_line, liqid_msrp_cents, money
+from signals_hardware.catalog.small_inference import DETAIL as SMALL_INFERENCE
+from signals_hardware.catalog.small_inference import LIQID_ABSENT, READ_TOOL, applies as small_inference_applies
 
 _FIB = (1, 2, 3, 5, 8, 13, 21, 34, 55, 89)
 
@@ -80,11 +82,21 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             Firing(
                 "inference_card",
                 "inference",
-                "No inference hardware on this stop.",
+                LIQID_ABSENT if small_inference_applies(snapshot.budget) else "No inference hardware on this stop.",
                 {"units": 0, "hbm_gb": 0, "checkpoint_gb": ML4_FP8_GB},
                 "inference:0",
             )
         )
+        if small_inference_applies(snapshot.budget):
+            out.append(
+                Firing(
+                    "small_inference",
+                    "inference",
+                    SMALL_INFERENCE,
+                    {"published_cents": 0, "read_tool": READ_TOOL, "launches": False},
+                    "small:open",
+                )
+            )
     else:
         price = liqid_msrp_cents(units)
         holds = serving_fits(units)

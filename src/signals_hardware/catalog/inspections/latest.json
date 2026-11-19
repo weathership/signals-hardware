@@ -103,6 +103,46 @@
       "status": 200,
       "status_class": "ok",
       "kind": "text"
+    },
+    {
+      "name": "small-owned-tinygrad",
+      "url": "https://tinygrad.org/",
+      "needle": "deep learning",
+      "present": true,
+      "informs": "Computer for deep learning. The page is a configurator, so the offered GPUs change.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "small-owned-system76",
+      "url": "https://system76.com/workstations",
+      "needle": "Thelio Mira AI",
+      "present": true,
+      "informs": "Linux workstations. Validate the lowest AI workstation the page still lists.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "small-owned-framework",
+      "url": "https://frame.work/desktop",
+      "needle": "Framework Desktop",
+      "present": true,
+      "informs": "Small desktop with unified memory. Validate the memory capacities the page lists.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "small-rented-massed",
+      "url": "https://vm-docs.massedcompute.com/docs/mcp/tools",
+      "needle": "gpu_inventory_list",
+      "present": true,
+      "informs": "Read-only GPU inventory. The page must not launch an instance.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
     }
   ],
   "selection": {
