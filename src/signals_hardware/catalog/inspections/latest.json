@@ -233,6 +233,26 @@
       "status": 200,
       "status_class": "ok",
       "kind": "html"
+    },
+    {
+      "name": "ccu-metrics",
+      "url": "https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html",
+      "needle": "divided by six",
+      "present": true,
+      "informs": "Published CCU definition.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "ccu-vast-partnership",
+      "url": "https://www.cloudera.com/about/news-and-blogs/press-releases/2026-07-14-cloudera-and-vast-data-announce-strategic-partnership-to-deliver-ai-data-platform-anywhere.html",
+      "needle": "strategic partnership",
+      "present": true,
+      "informs": "Cloudera and VAST partnership.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
     }
   ],
   "selection": {

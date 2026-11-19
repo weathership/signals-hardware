@@ -48,6 +48,7 @@ function pathFor(state) {
   if (state.graphAnalysis) parts.push("graph-analysis");
   if (state.postTraining) parts.push("post-training");
   if (state.summary) parts.push("summary");
+  else if (state.ccu) parts.push("ccu");
   if (step.index === 0) parts = ["self-support", ...parts];
   return `/${parts.join("/")}`;
 }
@@ -55,7 +56,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false,
+    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -102,6 +103,9 @@ function stateFromPath(pathname) {
   }
   if (parts[0] === "summary") {
     state.summary = true;
+    parts.shift();
+  } else if (parts[0] === "ccu") {
+    state.ccu = true;
     parts.shift();
   }
   return state;
@@ -213,6 +217,67 @@ function summaryDocument(step, here) {
 <p>${step.story}</p>
 <a href="${back}">Design</a>
 <p>These pages are the closest published targets. They are not a priced cart.</p>
+${body}
+</main></body></html>`;
+}
+
+function ccuDocument(step, here, billedRacks, flowOn) {
+  const installed = step.millions > 0;
+  const vast = here.material === "2pb" && here.vastAllowed;
+  const rows = [[
+    "Masters",
+    "3",
+    installed ? "In the total" : "Outside",
+    installed
+      ? "Three Colfax or ICC servers. Processors and memory are not on the base platform, so this CCU is not published."
+      : "Three Colfax or ICC servers. Cloudera is not installed, so they are outside the CCU total.",
+  ]];
+  if (Number(billedRacks) >= 2) {
+    rows.push([
+      "Worker chassis",
+      "4",
+      installed ? "In the total" : "Outside",
+      installed
+        ? "One four-node chassis. Processors and memory are not included, so this CCU is not published."
+        : "One four-node chassis. Cloudera is not installed, so these servers are outside the CCU total.",
+    ]);
+  }
+  if (flowOn) {
+    rows.push(["Flow hosts", "3", "In the total", "Three edge servers with Cloudera Flow Management. Cores and memory are not published."]);
+  }
+  if (here.workstationAllowed) {
+    rows.push(["Workstation", "1", "Outside", "A Tinybox or a Mac Studio. Workstations do not count toward the Cloudera CCU total."]);
+  }
+  rows.push(["Ceph shelf", "1", "Outside", "A disk shelf, not a server running Cloudera."]);
+  if (vast) {
+    rows.push(["VAST", "1", "Outside", "Partnership data platform, not a CCU node. The price is not in this schedule."]);
+  }
+  let lead = installed
+    ? "A CCU is cores divided by six, plus memory in GB divided by 12. On-premises rates for that unit are not published, so this stop is not adjusted. The total includes Colfax or ICC servers only. Workstations contribute 0. Processor and memory choices are not on the base platform, so the server sum is not published."
+    : "Cloudera is not installed on this stop, so the CCU total is 0. Only Colfax or ICC servers with Cloudera installed would enter it. Workstations stay outside that total.";
+  if (vast) {
+    lead += " VAST is a Cloudera partnership for the AI data platform. It does not add CCUs, and its price is not in this schedule.";
+  }
+  const body = rows.map((row) => `<p><strong>${row[0]}</strong>, ${row[1]}. ${row[2]}. ${row[3]}</p>`).join("");
+  const back = pathFor({ ...here, ccu: false });
+  return `<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${step.title} software rates</title>
+<style>
+  body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
+  a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
+</style></head><body><main>
+<h1>Software rates</h1>
+<p>${step.story}</p>
+<a href="${back}">Design</a>
+<p>${lead}</p>
+<p>For a published server, 24 cores and 48 GB is 24/6 + 48/12 = 8 CCU. No Colfax or ICC base platform on this bill publishes that configuration.</p>
+<p>Public-cloud rates, such as $0.07 and $0.20 per CCU, are a different meter and are not applied.</p>
+<p><a href="https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html">Cloudera Compute Unit</a></p>
+${vast ? `<p><a href="https://www.cloudera.com/about/news-and-blogs/press-releases/2026-07-14-cloudera-and-vast-data-announce-strategic-partnership-to-deliver-ai-data-platform-anywhere.html">Cloudera and VAST partnership</a></p>` : ""}
 ${body}
 </main></body></html>`;
 }
@@ -368,6 +433,7 @@ function page(answer) {
   tradeoffs.push({ heuristic: "workstation_step", detail: workstationDetail });
   const tradeoffLines = tradeoffs.map((row) => `<p>${row.detail}</p>`).join("");
   if (answer.summary) return summaryDocument(step, here);
+  if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
@@ -431,6 +497,7 @@ ${tradeoffLines}
   <p class="choice">Software</p>
   <p>Separate from the hardware. Annual subscription.</p>
   ${softwareLines}
+  <a href="${pathFor({ ...here, ccu: true })}">Software rates</a>
 </section>
 <p>This selection's HVAC is ${hvac} kW. Ceph is the priced Colfax shelf. VAST heat is not in this figure.</p>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. The <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> is 0.5 kW. This selection adds ${rsl} kW from that load. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>

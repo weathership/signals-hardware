@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from signals_hardware.catalog.agent_segment import plan, run_segment
+from signals_hardware.catalog.ccu import CCU_SOURCES
 from signals_hardware.catalog.navigation import NAV_SOURCES
 from signals_hardware.catalog.small_inference import SOURCES
 
@@ -43,7 +44,7 @@ OBJECTIVES: tuple[Objective, ...] = (
         "vast-ceres-max-850w",
         "Acquire the published maximum draw and rack units of one Ceres enclosure.",
     ),
-    *(Objective(source.name, source.focus) for source in (*SOURCES, *NAV_SOURCES)),
+    *(Objective(source.name, source.focus) for source in (*SOURCES, *NAV_SOURCES, *CCU_SOURCES)),
 )
 
 

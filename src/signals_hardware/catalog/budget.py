@@ -113,6 +113,8 @@ def design_path(state: dict) -> str:
         parts.append("post-training")
     if state.get("summary"):
         parts.append("summary")
+    elif state.get("ccu"):
+        parts.append("ccu")
     if step.index == 0:
         parts = ["self-support", *parts]
     return "/" + "/".join(parts)
@@ -128,6 +130,7 @@ def _defaults() -> dict:
         "vast_allowed": False,
         "workstation_allowed": False,
         "summary": False,
+        "ccu": False,
         "flow": False,
         "material": "tb",
     }
@@ -181,6 +184,9 @@ def parse_path(path: str) -> dict | None:
         parts = parts[1:]
     if parts[:1] == ["summary"]:
         state["summary"] = True
+        parts = parts[1:]
+    elif parts[:1] == ["ccu"]:
+        state["ccu"] = True
         parts = parts[1:]
     if state.get("vast_allowed") and state.get("material") != "2pb":
         return None
