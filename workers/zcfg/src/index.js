@@ -1,5 +1,5 @@
 // Warp Access sits in front of this worker. The page asks what the work is.
-// It does not name storage engines or hardware vendors.
+// Storage is named because the two paths reject different heat. Compute vendors stay off the summary card.
 
 const PERSPECTIVES = {
   "data-science": {
@@ -122,19 +122,23 @@ function page(answer, shape) {
   };
   const rack = racks[answer.racks];
   const rsl = 0.5 * Number(answer.racks);
-  const hvac = Math.round((rack.hbom + rsl) * 100) / 100;
+  const storageKw = answer.storage === "vast" ? 0.85 : 0;
+  const hvacStandard = Math.round((rack.hbom + rsl) * 100) / 100;
+  const hvacVast = Math.round((rack.hbom + rsl + 0.85) * 100) / 100;
+  const hvac = answer.storage === "vast" ? hvacVast : hvacStandard;
   const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${answer.storage}&flow=${answer.flow ? "1" : "0"}`;
   const rackLinks = [1, 2, 3]
     .map((count) => `<a class="${String(count) === answer.racks ? "on" : ""}" href="/?racks=${count}&${keep}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
     .join("");
   const storageLinks = ["standard", "vast"]
-    .map((id) => `<a class="${answer.storage === id ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${id}&flow=${answer.flow ? "1" : "0"}">${id === "vast" ? "VAST storage" : "Standard storage"}</a>`)
+    .map((id) => `<a class="${answer.storage === id ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${id}&flow=${answer.flow ? "1" : "0"}">${id === "vast" ? "VAST upgrade" : "Standard storage"}</a>`)
     .join("");
   const flowLink = `<a class="${answer.flow ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${answer.storage}&flow=${answer.flow ? "0" : "1"}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
-  const bar = (origin) =>
+  const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
-        const height = (racks[count].hbom + 0.5 * count) * 3;
+        const extra = kind === "hvac" ? 0.5 * count + storageKw : 0;
+        const height = (racks[count].hbom + extra) * 3;
         return `<rect x="${origin + (count - 1) * 22}" y="${148 - height}" width="16" height="${height}" fill="${String(count) === answer.racks ? "#96a2fc" : "#3d4658"}"/>`;
       })
       .join("");
@@ -159,17 +163,18 @@ function page(answer, shape) {
   <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
   ${[1, 2, 3].map((count) => `<rect x="${20 + (count - 1) * 36}" y="28" width="24" height="44" rx="2" fill="${count <= Number(answer.racks) ? "#96a2fc" : "#1b212b"}"/>`).join("")}
   <text x="150" y="14" fill="#e5e8ec" font-size="12">Rack Unit</text>
-  ${bar(16)}
+  ${bars(16, "bill")}
   <text x="16" y="166" fill="#e5e8ec" font-size="12">Bill ${rack.hbom} kW</text>
-  ${bar(180)}
+  ${bars(180, "hvac")}
   <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
 </svg>
-<p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. HVAC removes ${hvac} kW, the bill plus that Rack Unit load.</p>
-<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if NiFi is on. Still one 42U rack.</p>
+<p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
+<p>HVAC for Standard storage, Ceph or Ozone, is ${hvacStandard} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. HVAC for the VAST upgrade is ${hvacVast} kW. The extra 850 W is one Ceres enclosure and is an externality, not part of the bill. This rack's HVAC is ${hvac} kW.</p>
+<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is ${answer.storage === "vast" ? "27U, or 30U if NiFi is on" : "26U, or 29U if NiFi is on"}. Standard storage adds no rack units. VAST adds 1U. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 ${rackLinks}
 ${storageLinks}
 ${flowLink}
-<p>Kudu and Iceberg are assumed. ${answer.storage === "vast" ? "Iceberg sits on VAST. Kudu tablets stay on the worker disks." : "Iceberg and Kudu both use the worker disks."} Colfax or ICC builds the same CPU bill. The other is not added.</p>
+<p>Kudu and Iceberg are assumed. ${answer.storage === "vast" ? "Iceberg sits on VAST. Kudu tablets stay on the worker disks." : "Standard storage is Ceph or Ozone. Iceberg uses that store. Kudu tablets stay on the worker disks."} Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
 <p>${answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land."}</p>
 <aside>
   <p>${lens.label}</p>

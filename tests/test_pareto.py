@@ -22,6 +22,19 @@ def test_cpu_complement_shares_the_liqid_rack() -> None:
     assert shared_rack_u(30, flow=True) <= RACK_U
 
 
+def test_storage_paths_keep_their_own_hvac() -> None:
+    from signals_hardware.catalog.storage import STANDARD, VAST, externality_kw, hvac_for, occupied_u
+
+    item = point(2)
+    assert externality_kw(2, STANDARD) == item.rsl_kw
+    assert hvac_for(item.hbom_kw, 2, STANDARD) == item.hvac_kw
+    assert externality_kw(2, VAST) == round(item.rsl_kw + 0.85, 2)
+    assert hvac_for(item.hbom_kw, 2, VAST) == round(item.hvac_kw + 0.85, 2)
+    assert occupied_u(30) == 26
+    assert occupied_u(30, storage=VAST) == 27
+    assert occupied_u(30, flow=True, storage=VAST) == 30
+
+
 def test_front_is_pareto_optimal() -> None:
     assert nondominated()
     assert [item.hbom_kw for item in FRONT] == [2.4, 5.4, 10.35]

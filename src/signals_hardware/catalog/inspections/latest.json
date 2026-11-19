@@ -1,0 +1,114 @@
+{
+  "inspected_at": "2026-11-19T03:47:59+00:00",
+  "json_catalog": false,
+  "endpoints": [
+    {
+      "name": "colfax-server-list",
+      "url": "https://www.colfax-intl.com/ServerList",
+      "status": 200,
+      "status_class": "ok",
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 644203,
+      "kind": "html",
+      "expect": "html"
+    },
+    {
+      "name": "colfax-api-servers",
+      "url": "https://www.colfax-intl.com/api/servers",
+      "status": 200,
+      "status_class": "ok",
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 34007,
+      "kind": "html",
+      "expect": "html"
+    },
+    {
+      "name": "colfax-servers-json",
+      "url": "https://www.colfax-intl.com/servers.json",
+      "status": 200,
+      "status_class": "ok",
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 34007,
+      "kind": "html",
+      "expect": "html"
+    },
+    {
+      "name": "icc-rackmount",
+      "url": "https://www.icc-usa.com/rackmount",
+      "status": 200,
+      "status_class": "ok",
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 359344,
+      "kind": "html",
+      "expect": "html"
+    },
+    {
+      "name": "icc-ocp",
+      "url": "https://www.icc-usa.com/collections/ocp-servers",
+      "status": 200,
+      "status_class": "ok",
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 259800,
+      "kind": "html",
+      "expect": "html"
+    },
+    {
+      "name": "icc-products-json",
+      "url": "https://www.icc-usa.com/products.json",
+      "status": 404,
+      "status_class": "missing",
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 177949,
+      "kind": "missing",
+      "expect": "missing"
+    },
+    {
+      "name": "icc-api-products",
+      "url": "https://www.icc-usa.com/api/products",
+      "status": 404,
+      "status_class": "missing",
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 179873,
+      "kind": "missing",
+      "expect": "missing"
+    }
+  ],
+  "watched": [
+    {
+      "name": "cx22865g-3000w",
+      "url": "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx",
+      "needle": "3000",
+      "present": true,
+      "informs": "2U four-node worker chassis, 3000 W redundant supply.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "cx1150s-860w",
+      "url": "https://www.colfax-intl.com/Servers/CX1150s-S4-X6",
+      "needle": "860",
+      "present": true,
+      "informs": "1U single-socket supply. Not an HA master.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "vast-ceres-max-850w",
+      "url": "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md",
+      "needle": "850W",
+      "present": true,
+      "informs": "One Ceres V2 enclosure, published maximum draw.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "text"
+    }
+  ],
+  "selection": {
+    "providers": "colfax-xor-icc",
+    "standard_storage": "ceph-or-ozone",
+    "upgrade_storage": "vast",
+    "note": "No product JSON API. Standard storage is Ceph or Ozone on the worker disks. VAST is one Ceres V2 enclosure while that datasheet still shows the watched maximum."
+  }
+}

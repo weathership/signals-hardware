@@ -71,10 +71,15 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "VAST" in text
     assert "rsru" in text
     assert "800 W" in text
+    assert "860 W" in text
     assert "0.5" in text
     assert "Liqid" not in text
     assert "Kudu and Iceberg" in text
     assert "Standard storage" in text
+    assert "Ceph or Ozone" in text
+    assert "850 W" in text
+    assert "externality" in text
+    assert "0.85" in text
     assert "NiFi" in text
     assert "192.168.1.55" not in text
     assert "50951" not in text

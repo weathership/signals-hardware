@@ -82,8 +82,8 @@ CPU_WORKER_CHASSIS_COUNT = 2
 FLOW_NODE_U = 1
 FLOW_NODE_COUNT = 3
 # Kudu tablets stay on the workers. Iceberg is the table format.
-# Standard storage is those worker disks. VAST is external object storage
-# and does not add compute rack units.
+# Standard storage is Ceph or Ozone on those disks (no extra rack units).
+# VAST is the upgrade: one Ceres enclosure, counted in catalog/storage.py.
 RACK_U = 42
 
 

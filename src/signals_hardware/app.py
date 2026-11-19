@@ -176,9 +176,11 @@ def page(
     cluster: str = "colfax-5",
     liqid: str = "",
     result=None,
-    store: str = "vast",
+    store: str = "standard",
 ) -> bytes:
+    from signals_hardware.catalog.inspect import recorded_note
     from signals_hardware.catalog.interview import PERSPECTIVES, design as build
+    from signals_hardware.catalog.storage import describe
 
     target = engine_target() or "unset"
     if result is None:
@@ -230,10 +232,12 @@ def page(
     <label>Pace <input name="pace" value="{escape(result.pace)}"></label>
     <label>Resource <input name="resource" value="{escape(result.resource)}"></label>
     <h2>Providers</h2>
-    <p>Colfax or ICC for the servers. Liqid for the accelerator. VAST or Ceph for on-prem object storage.</p>
+    <p>Colfax or ICC for the servers, one bill. Liqid for the accelerator. Standard storage is Ceph or Ozone. VAST is the upgrade.</p>
+    <p>{escape(describe(store))}</p>
+    <p>{escape(recorded_note())}</p>
     {_choices(cluster, liqid)}
-    <label><input type="radio" name="store" value="vast"{' checked' if store == 'vast' else ''}> VAST</label>
-    <label><input type="radio" name="store" value="ceph"{' checked' if store == 'ceph' else ''}> Ceph</label>
+    <label><input type="radio" name="store" value="standard"{' checked' if store != 'vast' else ''}> Standard storage, Ceph or Ozone</label>
+    <label><input type="radio" name="store" value="vast"{' checked' if store == 'vast' else ''}> VAST upgrade</label>
     <button type="submit">Show this match</button>
   </form>
   <h2>Provider detail</h2>
@@ -280,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
                 cluster = query["cluster"][0]
             if "liqid" in query:
                 liqid = query["liqid"][0]
-            store = (query.get("store") or ["vast"])[0]
+            store = (query.get("store") or ["standard"])[0]
             self._send(
                 200,
                 "text/html; charset=utf-8",

@@ -23,6 +23,8 @@ def test_health_and_page_name_the_lattice_target(monkeypatch) -> None:
         assert "Data science" in body
         assert "colfax-5" in body
         assert "Providers" in body
+        assert "Ceph or Ozone" in body
+        assert "VAST upgrade" in body
     finally:
         httpd.shutdown()
 
