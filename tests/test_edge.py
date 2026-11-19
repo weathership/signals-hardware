@@ -70,8 +70,8 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "HVAC" in text
     assert "VAST" in text
     assert "rsru" in text
-    assert "Colfax" not in text
-    assert "ICC" not in text
+    assert "800 W" in text
+    assert "0.5" in text
     assert "Liqid" not in text
     assert "Kudu" not in text
     assert "Spark" not in text

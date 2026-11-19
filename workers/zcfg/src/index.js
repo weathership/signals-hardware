@@ -115,11 +115,13 @@ function page(answer, shape) {
     ? `${shape.control} control node · ${shape.workers} notebook seats`
     : `${shape.masters} masters · ${shape.tablet} storage servers · ${shape.executors} compute seats`;
   const racks = {
-    1: { it: 5, detail: "One Rack Unit. A 4-GPU accelerator is 4.95 kW, shown on the 0.5 kW step as 5 kW." },
-    2: { it: 12.5, detail: "Two Rack Units. A Base cluster at 12.5 kW." },
-    3: { it: 17.5, detail: "Three Rack Units. The Base cluster plus the 4-GPU accelerator, 17.45 kW, shown as 17.5 kW." },
+    1: { hbom: 2.4, lines: "3 × 1U master, 800 W redundant supply" },
+    2: { hbom: 5.4, lines: "Those masters, plus one 2U four-node chassis, 3000 W redundant supply" },
+    3: { hbom: 10.35, lines: "That cluster, plus a 4-GPU accelerator at 4.95 kW" },
   };
   const rack = racks[answer.racks];
+  const rsl = 0.5 * Number(answer.racks);
+  const hvac = Math.round((rack.hbom + rsl) * 100) / 100;
   const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&vast=${answer.vast ? "1" : "0"}`;
   const rackLinks = [1, 2, 3]
     .map((count) => `<a class="${String(count) === answer.racks ? "on" : ""}" href="/?racks=${count}&${keep}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
@@ -128,7 +130,7 @@ function page(answer, shape) {
   const bar = (origin) =>
     [1, 2, 3]
       .map((count) => {
-        const height = racks[count].it * 2.2;
+        const height = (racks[count].hbom + 0.5 * count) * 3;
         return `<rect x="${origin + (count - 1) * 22}" y="${148 - height}" width="16" height="${height}" fill="${String(count) === answer.racks ? "#96a2fc" : "#3d4658"}"/>`;
       })
       .join("");
@@ -154,11 +156,11 @@ function page(answer, shape) {
   ${[1, 2, 3].map((count) => `<rect x="${20 + (count - 1) * 36}" y="28" width="24" height="44" rx="2" fill="${count <= Number(answer.racks) ? "#96a2fc" : "#1b212b"}"/>`).join("")}
   <text x="150" y="14" fill="#e5e8ec" font-size="12">Rack Unit</text>
   ${bar(16)}
-  <text x="16" y="166" fill="#e5e8ec" font-size="12">Power ${rack.it} kW</text>
+  <text x="16" y="166" fill="#e5e8ec" font-size="12">Bill ${rack.hbom} kW</text>
   ${bar(180)}
-  <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${rack.it} kW</text>
+  <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
 </svg>
-<p>${rack.detail} HVAC is sized to remove that same heat. Every rack is a <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a>.</p>
+<p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. HVAC removes ${hvac} kW, the bill plus that Rack Unit load.</p>
 ${rackLinks}
 ${vastLink}
 <p>${answer.vast ? "VAST is mixed in for storage. Its power is not included in the compute kilowatts." : "Storage stays on the Rack Units until you add VAST."}</p>

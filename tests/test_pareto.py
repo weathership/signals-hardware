@@ -1,0 +1,17 @@
+from signals_hardware.catalog.pareto import RSL_COMPONENT_KW, FRONT, nondominated, point
+
+
+def test_half_kilowatt_is_only_the_rack_unit() -> None:
+    for racks in (1, 2, 3):
+        item = point(racks)
+        assert item.rsl_kw == round(RSL_COMPONENT_KW * racks, 2)
+        assert item.hbom_kw > item.rsl_kw
+        assert item.hvac_kw == round(item.hbom_kw + item.rsl_kw, 2)
+
+
+def test_front_is_pareto_optimal() -> None:
+    assert nondominated()
+    assert [item.hbom_kw for item in FRONT] == [2.4, 5.4, 10.35]
+    assert "800 W" in FRONT[0].lines[0]
+    assert "3000 W" in FRONT[1].lines[1]
+    assert "4.95 kW" in FRONT[2].lines[2]

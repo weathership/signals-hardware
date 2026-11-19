@@ -1,0 +1,75 @@
+"""Pareto front for a Base cluster in one, two, or three racks.
+
+A point stays only when no other point has the same or fewer racks, the same
+or less equipment power, and a strictly larger bill. Colfax and ICC supply
+the same bills. The 0.5 kW figure is the Rolling Stock Rack Unit component
+on each rack, not the equipment.
+
+Nameplate classes are taken from Colfax's public server list: an 800 W
+redundant supply on a 1U node, and a 3000 W redundant supply on a 2U
+four-node chassis. The 4-GPU accelerator is the published 4.95 kW system.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+RSL_COMPONENT_KW = 0.5
+
+
+@dataclass(frozen=True)
+class Point:
+    racks: int
+    hbom_kw: float
+    lines: tuple[str, ...]
+
+    @property
+    def rsl_kw(self) -> float:
+        return round(RSL_COMPONENT_KW * self.racks, 2)
+
+    @property
+    def hvac_kw(self) -> float:
+        return round(self.hbom_kw + self.rsl_kw, 2)
+
+
+FRONT: tuple[Point, ...] = (
+    Point(1, 2.4, ("3 × 1U master, 800 W redundant supply",)),
+    Point(
+        2,
+        5.4,
+        (
+            "3 × 1U master, 800 W redundant supply",
+            "1 × 2U four-node chassis, 3000 W redundant supply",
+        ),
+    ),
+    Point(
+        3,
+        10.35,
+        (
+            "3 × 1U master, 800 W redundant supply",
+            "1 × 2U four-node chassis, 3000 W redundant supply",
+            "4-GPU accelerator, 4.95 kW published system power",
+        ),
+    ),
+)
+
+
+def point(racks: int) -> Point:
+    for item in FRONT:
+        if item.racks == racks:
+            return item
+    return FRONT[1]
+
+
+def nondominated(front: tuple[Point, ...] = FRONT) -> bool:
+    for left in front:
+        for right in front:
+            if left is right:
+                continue
+            if (
+                right.racks <= left.racks
+                and right.hbom_kw <= left.hbom_kw
+                and len(right.lines) > len(left.lines)
+            ):
+                return False
+    return True
