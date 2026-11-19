@@ -54,6 +54,7 @@ export default {
       concurrency: Math.max(1, Number(q.get("concurrency") || 4)),
       pace: q.get("pace") === "overnight" ? "overnight" : "keyboard",
       resource: ["memory", "throughput", "gpu"].includes(q.get("resource")) ? q.get("resource") : "memory",
+      portion: ["eighth", "quarter", "third"].includes(q.get("portion")) ? q.get("portion") : "quarter",
     };
     return new Response(page(answer, design(answer)), {
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -112,16 +113,41 @@ function page(answer, shape) {
   const roles = shape.notebooks
     ? `${shape.control} control node · ${shape.workers} notebook seats`
     : `${shape.masters} masters · ${shape.tablet} storage servers · ${shape.executors} compute seats`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${lens.label}</title>
+  const portions = {
+    eighth: { label: "One rack", detail: "Accelerator only. About 8 m³.", width: 12.5 },
+    quarter: { label: "Two racks", detail: "Accelerator and a Base cluster. About 17 m³.", width: 25 },
+    third: { label: "Three racks", detail: "A larger Base cluster and the accelerator. About 25 m³.", width: 33 },
+  };
+  const portion = portions[answer.portion];
+  const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}`;
+  const portionLinks = Object.entries(portions)
+    .map(([id, row]) => `<a class="${id === answer.portion ? "on" : ""}" href="/?portion=${id}&${keep}">${row.label}</a>`)
+    .join("");
+  return `<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${lens.label}</title>
 <style>
-  body { margin: 0; background: #090b0e; color: #e5e8ec; font: 16px/1.45 sans-serif; }
-  main { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
-  form, aside { background: #191d22; padding: 1rem 1.2rem; border-radius: 12px; }
-  aside { position: sticky; top: 0.75rem; margin-bottom: 1rem; }
-  label { display: block; margin: 0.7rem 0; }
-  select, input { font: inherit; margin-left: 0.4rem; }
-  button { background: #96a2fc; color: #090b0e; border: 0; border-radius: 8px; padding: 0.45rem 0.8rem; font: inherit; }
+  body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
+  form, aside, .box { background: #191d22; padding: 1rem; border-radius: 16px; }
+  aside { margin: 1rem 0; }
+  label { display: block; margin: 1rem 0; }
+  select, input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.4rem; font: inherit; padding: 0.8rem; border-radius: 12px; }
+  a, button { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; }
+  a.on, button { background: #96a2fc; color: #090b0e; border: 0; }
+  svg { width: 100%; height: auto; display: block; }
 </style></head><body><main>
+<h1>How much of the container is for compute?</h1>
+<svg viewBox="0 0 320 120" role="img" aria-label="A shipping container with the compute share highlighted">
+  <rect x="8" y="28" width="304" height="72" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
+  <rect x="8" y="28" width="${Math.round(3.04 * portion.width)}" height="72" rx="6" fill="#96a2fc"/>
+  <rect x="20" y="16" width="36" height="14" fill="#e5e8ec"/>
+  <rect x="264" y="16" width="36" height="14" fill="#e5e8ec"/>
+</svg>
+<p>${portion.detail} A 40-foot container is about 67 m³ inside.</p>
+${portionLinks}
 <aside>
   <p>${lens.label}</p>
   <h1>${body}${accel}</h1>
@@ -129,6 +155,7 @@ function page(answer, shape) {
   <p><strong>${shape.power} kW</strong> planning power. ${shape.storageTb} TB in on-prem object storage.</p>
 </aside>
 <form method="get">
+  <input type="hidden" name="portion" value="${answer.portion}">
   <label>The work <select name="perspective">${options}</select></label>
   <label>${lens.material}
     <select name="material">
