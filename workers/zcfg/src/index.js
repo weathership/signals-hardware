@@ -134,6 +134,39 @@ function page(answer, shape) {
     .map((id) => `<a class="${answer.storage === id ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${id}&flow=${answer.flow ? "1" : "0"}">${id === "vast" ? "VAST upgrade" : "Standard storage"}</a>`)
     .join("");
   const flowLink = `<a class="${answer.flow ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${answer.storage}&flow=${answer.flow ? "0" : "1"}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
+  // Liqid size card, 14 Oct 2026: base + per GPU + per chassis + memory bundles.
+  const liqid = { base: 7625000, perGpu: 3700000, perChassis: 5670000, perMem: 1993200 };
+  const askedGpus = shape.gpus >= 30 ? 30 : shape.gpus > 0 ? 4 : 0;
+  const accelGpus = askedGpus >= 30 ? 30 : askedGpus > 0 || Number(answer.racks) >= 3 ? 4 : 0;
+  const liqidCents = (gpus) => {
+    if (gpus < 4 || gpus > 30 || (gpus - 4) % 2) return null;
+    const chassis = Math.ceil(gpus / 10);
+    const bundles = Math.max(0, Math.floor((gpus - 4) / 4));
+    return liqid.base + gpus * liqid.perGpu + chassis * liqid.perChassis + bundles * liqid.perMem;
+  };
+  const money = (cents) => {
+    const dollars = Math.floor(cents / 100);
+    const rem = cents % 100;
+    const body = dollars.toLocaleString("en-US");
+    return rem ? `$${body}.${String(rem).padStart(2, "0")}` : `$${body}`;
+  };
+  const priceRows = [];
+  if (Number(answer.racks) >= 2) {
+    priceRows.push(["Four-node chassis, base platform", 925650, "Colfax CX22865g-X6. Processors and memory are not included."]);
+  }
+  const accelCents = accelGpus ? liqidCents(accelGpus) : null;
+  if (accelCents != null) {
+    priceRows.push([`${accelGpus}-GPU system`, accelCents, "Published size-card list. 3-year slot license, warranty, and install included."]);
+  }
+  if (answer.storage === "vast") priceRows.push(["VAST enclosure", null, "No published appliance price."]);
+  const publishedCents = priceRows.reduce((sum, row) => sum + (row[1] || 0), 0);
+  const priceLines = priceRows
+    .map((row) => `<p>${row[0]} <strong>${row[1] == null ? "not published" : money(row[1])}</strong>. ${row[2]}</p>`)
+    .join("");
+  const softwareNote = "Cloudera Base and Data Services on premises: contact sales. That subscription is not in the hardware figure.";
+  const gpuNote = accelGpus
+    ? "<p>GPU acceleration is $7,500 per CGU per year. This GPU is not on the CGU table, so that rate is not applied.</p>"
+    : "";
   const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
@@ -173,6 +206,13 @@ function page(answer, shape) {
 ${rackLinks}
 <p class="choice">Storage</p>
 ${storageLinks}
+<aside class="box">
+  <p class="choice">Estimate</p>
+  <p><strong>${money(publishedCents)}</strong> published hardware</p>
+  ${priceLines}
+  <p>${softwareNote}</p>
+  ${gpuNote}
+</aside>
 <p>This rack's HVAC is ${hvac} kW. Standard storage, Ceph or Ozone, is ${hvacStandard} kW. The VAST upgrade is ${hvacVast} kW.</p>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
 <p>HVAC for Standard storage, Ceph or Ozone, is ${hvacStandard} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. HVAC for the VAST upgrade is ${hvacVast} kW. The extra 850 W is one Ceres enclosure and is an externality, not part of the bill.</p>

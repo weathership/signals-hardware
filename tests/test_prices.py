@@ -1,0 +1,42 @@
+from signals_hardware.catalog.prices import (
+    COLFAX_CX22865G_BASE_CENTS,
+    accelerator_gpus,
+    estimate,
+    liqid_msrp_cents,
+    money,
+)
+
+
+def test_liqid_list_matches_the_published_range() -> None:
+    assert liqid_msrp_cents(4) == 28_095_000
+    assert liqid_msrp_cents(30) == 147_594_200
+    assert money(liqid_msrp_cents(4)) == "$280,950"
+    assert money(liqid_msrp_cents(30)) == "$1,475,942"
+    assert liqid_msrp_cents(3) is None
+    assert liqid_msrp_cents(5) is None
+
+
+def test_two_racks_price_only_the_published_chassis_base() -> None:
+    card = estimate(2, 0, "standard")
+    assert card["published_cents"] == COLFAX_CX22865G_BASE_CENTS
+    assert money(card["published_cents"]) == "$9,256.50"
+    assert card["software"].startswith("Cloudera Base")
+    assert card["gpu_software"] == ""
+
+
+def test_three_racks_add_the_four_gpu_system() -> None:
+    card = estimate(3, 0)
+    assert accelerator_gpus(3, 0) == 4
+    assert card["published_cents"] == COLFAX_CX22865G_BASE_CENTS + 28_095_000
+
+
+def test_thirty_gpus_use_the_high_end_of_the_list() -> None:
+    card = estimate(2, 30)
+    assert card["published_cents"] == COLFAX_CX22865G_BASE_CENTS + 147_594_200
+    assert "not applied" in card["gpu_software"]
+
+
+def test_vast_is_a_line_without_a_price() -> None:
+    card = estimate(1, 0, "vast")
+    assert card["published_cents"] == 0
+    assert any(line.cents is None and line.label.startswith("VAST") for line in card["lines"])

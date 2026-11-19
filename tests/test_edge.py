@@ -73,7 +73,10 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "800 W" in text
     assert "860 W" in text
     assert "0.5" in text
-    assert "Liqid" not in text
+    assert "published hardware" in text
+    assert "925650" in text
+    assert "contact sales" in text
+    assert "7625000" in text
     assert "Kudu and Iceberg" in text
     assert "How many racks" in text
     assert text.index("How many racks") < text.index("A regular inspection")
