@@ -94,11 +94,9 @@ def design_path(state: dict) -> str:
     racks = int(state.get("racks") or 1)
     if racks != 1:
         parts += ["racks", str(min(3, max(2, racks)))]
-    perspective = state.get("perspective") or "data-science"
     material = state.get("material") or "tb"
-    concurrency = int(state.get("concurrency") or 4)
-    pace = state.get("pace") or "keyboard"
-    resource = state.get("resource") or "memory"
+    if material in {"pb", "2pb"}:
+        parts += ["store", material]
     if state.get("vast_allowed") and material == "2pb":
         parts.append("vast")
     if state.get("flow"):
@@ -109,14 +107,6 @@ def design_path(state: dict) -> str:
         parts.append("graph-analysis")
     if state.get("post_training"):
         parts.append("post-training")
-    if (perspective, material, concurrency, pace, resource) != (
-        "data-science",
-        "tb",
-        4,
-        "keyboard",
-        "memory",
-    ):
-        parts += ["work", perspective, material, str(concurrency), pace, resource]
     if step.index == 0:
         parts = ["self-support", *parts]
     return "/" + "/".join(parts)
@@ -131,11 +121,7 @@ def _defaults() -> dict:
         "racks": 1,
         "vast_allowed": False,
         "flow": False,
-        "perspective": "data-science",
         "material": "tb",
-        "concurrency": 4,
-        "pace": "keyboard",
-        "resource": "memory",
     }
 
 
@@ -164,6 +150,9 @@ def parse_path(path: str) -> dict | None:
     if len(parts) >= 2 and parts[0] == "racks" and parts[1] in {"1", "2", "3"}:
         state["racks"] = int(parts[1])
         parts = parts[2:]
+    if len(parts) >= 2 and parts[0] == "store" and parts[1] in {"tb", "pb", "2pb"}:
+        state["material"] = parts[1]
+        parts = parts[2:]
     if parts[:1] == ["vast"]:
         state["vast_allowed"] = True
         parts = parts[1:]
@@ -179,13 +168,6 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["post-training"]:
         state["post_training"] = True
         parts = parts[1:]
-    if len(parts) >= 6 and parts[0] == "work" and parts[3].isdigit():
-        state["perspective"] = parts[1]
-        state["material"] = parts[2]
-        state["concurrency"] = int(parts[3])
-        state["pace"] = parts[4]
-        state["resource"] = parts[5]
-        parts = parts[6:]
     if state.get("vast_allowed") and state.get("material") != "2pb":
         return None
     if parts:

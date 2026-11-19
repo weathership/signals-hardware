@@ -63,8 +63,18 @@ def test_publish_writes_the_code_hash_and_not_the_code() -> None:
 def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     text = Path("workers/zcfg/src/index.js").read_text()
     assert "Cf-Access-Jwt-Assertion" in text
-    assert "Computational chemistry" in text
-    assert "on-prem object storage" in text
+    assert "The work" not in text
+    assert "Computational chemistry" not in text
+    assert "on-prem object storage" not in text
+    assert "<form" not in text
+    assert "Terabytes" in text
+    assert "Petabytes" in text
+    assert "2 PB and up" in text
+    assert text.index("Software budget") < text.index("How many racks")
+    assert text.index("How many racks") < text.index(">Storage<")
+    assert text.index(">Storage<") < text.index(">Capabilities<")
+    assert text.index(">Capabilities<") < text.index(">Tradeoffs<")
+    assert text.index(">Tradeoffs<") < text.index(">Hardware<")
     assert 'name="viewport"' in text
     assert 'count === 1 ? "rack" : "racks"' in text
     assert "HVAC" in text
