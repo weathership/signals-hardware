@@ -461,7 +461,7 @@ function page(answer) {
   const budgetCents = step.millions * 100000000;
   const softwareRows = step.millions === 0
     ? [["Self-support", "$0", "Weathership. Open source, no Cloudera subscription."]]
-    : [["Street value", money(budgetCents), "Starting point for the Cloudera ask. The subscription is negotiated."]];
+    : [["Street value", money(budgetCents), "Planning estimate for this build. On-premises list rates are not published."]];
   if (here.dataScience) {
     softwareRows.push(["Data science", "in the ask", "Platform, operational tables, analytic warehouse, open tables, and machine learning."]);
   }
@@ -483,10 +483,10 @@ function page(answer) {
   const hbm = (units) => units * 144;
   const fits = (units) => hbm(units) >= 1061;
   const tradeoffs = [];
-  tradeoffs.push({
-    heuristic: "software_unpriced",
-    detail: "Published Cloudera rates for the selected capabilities sum to $0. Five million is only the stop labeled 5.",
-  });
+  const softwareDetail = step.millions === 0
+    ? "The software estimate is $0. Self-support does not buy a Cloudera subscription."
+    : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${enterprise ? "Ozone for ECS and Data Services" : "Ceph"}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
+  tradeoffs.push({ heuristic: "software_estimate", detail: softwareDetail });
   if (!gpus) {
     tradeoffs.push({ heuristic: "inference_card", detail: "This stop does not price a Liqid card." });
   } else if (fits(gpus)) {

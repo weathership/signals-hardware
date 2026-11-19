@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from signals_hardware.catalog.budget import ML4_FP8_GB, ML4_UNITS, MI350P_GB, gpu_count, step_for
+from signals_hardware.catalog.budget import ML4_FP8_GB, ML4_UNITS, MI350P_GB, gpu_count, racks_for, step_for
 from signals_hardware.catalog.finance import (
     FIVE_MILLION_CENTS,
     full_post_train_fits,
@@ -67,23 +67,39 @@ def _units(snapshot: Snapshot) -> int:
     return gpu_count(step_for(snapshot.budget), snapshot.material, 4)
 
 
+def software_detail(snapshot: Snapshot) -> str:
+    """Planning estimate. The stop is the figure. List rates are not published."""
+    step = step_for(snapshot.budget)
+    if step.millions == 0:
+        return "The software estimate is $0. Self-support does not buy a Cloudera subscription."
+    racks, _note = racks_for(step, snapshot.racks)
+    cents = step.millions * 100_000_000
+    stack = "Ozone for ECS and Data Services" if step.inference and step.millions >= 1 else "Ceph"
+    return (
+        f"The software estimate for this {racks}-rack build is {money(cents)}. "
+        f"It covers {stack}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices."
+    )
+
+
 def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
     units = _units(snapshot)
-    published_software = 0
+    step = step_for(snapshot.budget)
+    estimate_cents = step.millions * 100_000_000
     out = [
         Firing(
-            "software_unpriced",
+            "software_estimate",
             "software",
-            "Published Cloudera rates for the selected capabilities sum to $0. "
-            "Five million is only the stop labeled 5.",
+            software_detail(snapshot),
             {
-                "published_software_cents": published_software,
+                "estimate_cents": estimate_cents,
+                "published_software_cents": 0,
                 "five_million_cents": FIVE_MILLION_CENTS,
+                "racks": racks_for(step, snapshot.racks)[0],
                 "data_science": snapshot.data_science,
                 "graph_analysis": snapshot.graph_analysis,
                 "post_training": snapshot.post_training,
             },
-            f"software:{fib_bucket(published_software)}",
+            f"software:{fib_bucket(estimate_cents // 100)}",
         )
     ]
     if units <= 0:
