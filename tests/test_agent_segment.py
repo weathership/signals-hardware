@@ -131,7 +131,7 @@ def test_check_does_not_start_the_agent(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(inspect_mod, "collect", lambda: {**recorded, "_excerpts": {}})
     called = []
     monkeypatch.setattr(
-        "signals_hardware.catalog.agent_segment.run_segment",
+        "signals_hardware.catalog.acquire.run_acquisition_flow",
         lambda *_args, **_kwargs: called.append(1),
     )
     assert inspect_mod.main(["--check"]) == 0

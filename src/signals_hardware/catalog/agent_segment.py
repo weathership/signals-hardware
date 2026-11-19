@@ -28,7 +28,12 @@ def plan(report: dict) -> str:
     return "agent-mediated"
 
 
-def instruction(report: dict, excerpts: dict[str, str], ontology: tuple[OntologyClass, ...]) -> str:
+def instruction(
+    report: dict,
+    excerpts: dict[str, str],
+    ontology: tuple[OntologyClass, ...],
+    focus: str = "",
+) -> str:
     catalog = [
         {"iri": row.iri, "label": row.label, "notation": row.notation}
         for row in ontology
@@ -43,21 +48,21 @@ def instruction(report: dict, excerpts: dict[str, str], ontology: tuple[Ontology
                 "excerpt": excerpts.get(row.get("url") or "", ""),
             }
         )
-    return "\n".join(
-        (
-            "These vendor pages are not a product JSON API.",
-            "Bind published hardware facts to the ontology classes listed below.",
-            "Use only those class IRIs. A new server name is allowed as subject.",
-            "If the page does not state a number, set published to false and value to null.",
-            "Do not include prices.",
-            "Reply with one JSON object of the form",
-            '{"bindings":[{"subject":"","concept":"","notation":"","property":"","value":null,"published":false,"source_url":""}],"proposals":[{"name":"","url":"","needle":"","informs":""}]}',
-            "Classes:",
-            json.dumps(catalog),
-            "Pages:",
-            json.dumps(pages),
-        )
-    )
+    lines = [
+        "These vendor pages are not a product JSON API.",
+        focus,
+        "Bind published hardware facts to the ontology classes listed below.",
+        "Use only those class IRIs. A new server name is allowed as subject.",
+        "If the page does not state a number, set published to false and value to null.",
+        "Do not include prices.",
+        "Reply with one JSON object of the form",
+        '{"bindings":[{"subject":"","concept":"","notation":"","property":"","value":null,"published":false,"source_url":""}],"proposals":[{"name":"","url":"","needle":"","informs":""}]}',
+        "Classes:",
+        json.dumps(catalog),
+        "Pages:",
+        json.dumps(pages),
+    ]
+    return "\n".join(line for line in lines if line)
 
 
 def parse_object(text: str) -> dict:
@@ -122,7 +127,12 @@ def accept(payload: dict, ontology: tuple[OntologyClass, ...]) -> dict:
     return {"bindings": bindings, "proposals": proposals}
 
 
-def run_segment(report: dict, excerpts: dict[str, str] | None = None, complete=None) -> dict:
+def run_segment(
+    report: dict,
+    excerpts: dict[str, str] | None = None,
+    complete=None,
+    focus: str = "",
+) -> dict:
     if plan(report) == "product-api":
         return {
             "mode": "deterministic",
@@ -133,7 +143,7 @@ def run_segment(report: dict, excerpts: dict[str, str] | None = None, complete=N
             "proposals": [],
         }
     ontology = classes()
-    prompt = instruction(report, excerpts or {}, ontology)
+    prompt = instruction(report, excerpts or {}, ontology, focus=focus)
     base = {
         "mode": "agent-mediated",
         "transport": "acp",

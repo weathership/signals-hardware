@@ -8,9 +8,9 @@ to the published maximum.
 
 The recorded file is status, content class, and whether the watched
 nameplate strings are still present. Prices and page bodies are not stored.
-When the pages are not a JSON catalog, an ACP segment on the local
-thinking model binds them to the current ontology classes. ``--check``
-does not start that agent.
+When the pages are not a JSON catalog, CatalogAcquisitionFlow runs one
+Metaflow step per acquisition objective. That step calls ACP on the
+local thinking model. ``--check`` does not start the flow.
 
     python -m signals_hardware.catalog.inspect
     python -m signals_hardware.catalog.inspect --check
@@ -255,7 +255,7 @@ def collect(fetch=None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from signals_hardware.catalog.agent_segment import run_segment
+    from signals_hardware.catalog.acquire import run_acquisition_flow
 
     args = list(sys.argv[1:] if argv is None else argv)
     report = collect()
@@ -277,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         for row in failed:
             print(f"fetch failed {row['name']} {row['url']}")
         return 1
-    report["agent_segment"] = run_segment(report, excerpts)
+    report["agent_segment"] = run_acquisition_flow(report, excerpts)
     segment = report["agent_segment"]
     print(f"agent_segment {segment['mode']} {segment['status']}")
     LATEST.parent.mkdir(parents=True, exist_ok=True)
