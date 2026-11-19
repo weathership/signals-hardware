@@ -55,6 +55,12 @@ WATCHED: tuple[tuple[str, str, str, str], ...] = (
         "2U four-node worker chassis, 3000 W redundant supply.",
     ),
     (
+        "cloudera-data-under-management",
+        "https://www.cloudera.com/products/pricing/pricing-update.html",
+        "Data Under Management",
+        "Base on premises is priced on compute and data under management. No rate is published.",
+    ),
+    (
         "colfax-jbods",
         "https://www.colfax-intl.com/storage/jbods.aspx",
         "CX31612s-JBOD",

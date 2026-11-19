@@ -85,6 +85,16 @@
       "kind": "html"
     },
     {
+      "name": "cloudera-data-under-management",
+      "url": "https://www.cloudera.com/products/pricing/pricing-update.html",
+      "needle": "Data Under Management",
+      "present": true,
+      "informs": "Base on premises is priced on compute and data under management. No rate is published.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
       "name": "colfax-jbods",
       "url": "https://www.colfax-intl.com/storage/jbods.aspx",
       "needle": "CX31612s-JBOD",

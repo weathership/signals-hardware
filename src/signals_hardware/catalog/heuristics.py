@@ -21,6 +21,7 @@ from signals_hardware.catalog.finance import (
     serving_fits,
 )
 from signals_hardware.catalog.prices import ceph_line, liqid_msrp_cents, money
+from signals_hardware.catalog.data_under_management import detail as data_under_management
 from signals_hardware.catalog.storage_rules import choose as choose_storage
 from signals_hardware.catalog.small_inference import (
     LIQID_ABSENT,
@@ -183,6 +184,23 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             store.detail,
             {"prefer": store.prefer, "sku": store.sku, "priced": store.priced, "adds_server": store.adds_server},
             f"store:{store.prefer}",
+        )
+    )
+    dum_state = {
+        "budget": snapshot.budget,
+        "racks": snapshot.racks,
+        "material": snapshot.material,
+        "data_science": snapshot.data_science,
+        "post_training": snapshot.post_training,
+        "vast_allowed": snapshot.vast_allowed,
+    }
+    out.append(
+        Firing(
+            "data_under_management",
+            "storage",
+            data_under_management(dum_state),
+            {"adjustment_cents": 0, "prefer": store.prefer, "vast": bool(snapshot.vast_allowed and snapshot.material == "2pb")},
+            "dum:0" if step_for(snapshot.budget).millions == 0 else "dum:unpublished",
         )
     )
     unlocked = enterprise_unlocked(snapshot.budget)

@@ -221,36 +221,65 @@ ${body}
 </main></body></html>`;
 }
 
-function storageDetail(step, racks, material, dataScience, postTraining, vast) {
+function storageChoice(step, racks, material, dataScience, postTraining, vast) {
   const flash = dataScience || postTraining;
   const installed = step.millions > 0;
   let detail = "";
+  let sku = "";
+  let prefer = "";
   if (flash && material === "tb" && racks === 1) {
+    prefer = "wd-flash"; sku = "OpenFlex-Data24";
     detail = "One rack has no worker chassis, and the 16-bay configure list is hard drives only. OpenFlex Data24 is the flash platform: 24 NVMe drives in 2U. Its price is not in the schedule.";
   } else if (flash && material === "tb" && racks >= 2) {
+    prefer = "jbod"; sku = "CX31612s-E1-JBOD";
     detail = "Workers can host the 16-bay JBOD, which is the priced shelf. Data science or post-training also wants flash, and that list has no solid-state drive. OpenFlex Data24 is the flash platform, and its price is not in the schedule.";
   } else if (!flash && material === "tb" && racks === 1 && installed) {
+    prefer = "storage-server"; sku = "CX2220LPs-S12-X9";
     detail = "One rack would put the store on the masters. A storage server keeps that compute on CX2220LPs-S12-X9, dual Xeon, 12 bays. It would enter the CCU population. Its price is not in the schedule.";
   } else if (!flash && material === "tb" && racks === 1) {
+    prefer = "jbod"; sku = "CX31612s-E1-JBOD";
     detail = "Self-support at one rack uses the 16-bay JBOD, the priced shelf. It adds no CCU.";
   } else if (material === "tb" && racks >= 2) {
+    prefer = "jbod"; sku = "CX31612s-E1-JBOD";
     detail = "The 16-bay JBOD is the priced shelf. Workers host it, and it adds no CCU.";
   } else if (material === "pb" && racks === 1 && installed) {
+    prefer = "storage-server"; sku = "CX4110LPs-S60";
     detail = "One rack would put a petabyte shelf on the masters. CX4110LPs-S60 is a storage server with up to 60 bays and its own Xeon. It would enter the CCU population. Its price is not in the schedule.";
   } else if (material === "pb" && racks >= 2) {
+    prefer = "jbod"; sku = "CX46012s-P12-JBOD";
     detail = "The 60-bay JBOD is the priced shelf for petabytes. Workers host it, and it adds no CCU.";
   } else if (material === "pb" && racks === 1) {
+    prefer = "wd-hdd"; sku = "Ultrastar-Data60";
     detail = "Self-support at one rack uses Ultrastar Data60: up to 60 drives in 4U, no server CPU. Its price is not in the schedule.";
   } else if (material === "2pb" && racks === 1 && installed) {
+    prefer = "storage-server"; sku = "CX4110LPs-S90";
     detail = "One rack at 2 PB prefers CX4110LPs-S90, up to 90 bays with its own Xeon, so the masters are not the store. It would enter the CCU population. Its price is not in the schedule.";
   } else if (material === "2pb" && flash) {
+    prefer = "wd-hdd"; sku = "Ultrastar-Data102";
     detail = "Two petabytes prefer Ultrastar Data102: up to 102 drives in 4U, no server CPU. The priced line remains the 60-bay JBOD. Data science or post-training also wants OpenFlex Data24 for flash. Neither WD price is in the schedule.";
   } else if (material === "2pb") {
+    prefer = "wd-hdd"; sku = "Ultrastar-Data102";
     detail = "Two petabytes prefer Ultrastar Data102: up to 102 drives in 4U, no server CPU. The priced line remains the 60-bay JBOD. The Data102 price is not in the schedule.";
   } else {
+    prefer = "jbod"; sku = "CX31612s-E1-JBOD";
     detail = "The 16-bay JBOD is the priced shelf. Workers host it, and it adds no CCU.";
   }
-  return vast ? `${detail} VAST remains an allowance and is not this Colfax choice.` : detail;
+  const choice = { detail, sku, prefer };
+  if (vast) choice.detail = `${detail} VAST remains an allowance and is not this Colfax choice.`;
+  return choice;
+}
+
+function dumDetail(step, choice, vast) {
+  if (step.millions === 0) return "Cloudera is not installed, so data under management is 0.";
+  const labels = {
+    jbod: "JBOD",
+    "storage-server": "storage server",
+    "wd-hdd": "WD hard-drive platform",
+    "wd-flash": "WD flash platform",
+  };
+  let text = `Data under management covers the ${labels[choice.prefer]} (${choice.sku}). Cloudera Base on premises prices compute and data under management together. The on-premises rate for data under management is not published, so this stop is not adjusted.`;
+  if (vast) text += " VAST is included. Third-party storage counts.";
+  return text;
 }
 
 function ccuDocument(step, here, billedRacks, flowOn) {
@@ -319,6 +348,7 @@ function ccuDocument(step, here, billedRacks, flowOn) {
 <p>${step.story}</p>
 <a href="${back}">Design</a>
 <p>${lead}</p>
+<p>${dumDetail(step, storageChoice(step, Number(billedRacks), here.material, here.dataScience, here.postTraining, vast), vast)}</p>
 <p class="choice">Use cases</p>
 <p>${installed ? "Data engineering is active. " : ""}${here.dataScience ? "Data science is active. " : "Data science uses the worker bin when it is selected. "}${flowOn ? "Flow management is active." : "Flow management uses the edge bin when it is selected."}</p>
 <p class="choice">Worker bin</p>
@@ -467,9 +497,11 @@ function page(answer) {
     heuristic: "ceph_shelf",
     detail: `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
   });
+  const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.postTraining, here.vastAllowed && material === "2pb");
+  tradeoffs.push({ heuristic: "storage_class", detail: storeChoice.detail });
   tradeoffs.push({
-    heuristic: "storage_class",
-    detail: storageDetail(step, Number(billedRacks), material, here.dataScience, here.postTraining, here.vastAllowed && material === "2pb"),
+    heuristic: "data_under_management",
+    detail: dumDetail(step, storeChoice, here.vastAllowed && material === "2pb"),
   });
   tradeoffs.push({
     heuristic: "vast_step",
