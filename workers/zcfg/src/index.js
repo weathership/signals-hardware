@@ -31,7 +31,7 @@ function gpuCount(step) {
 }
 
 function pathFor(state) {
-  const step = budgetOf(state.dataScience || state.graphAnalysis ? Math.max(Number(state.budget) || 0, 5) : state.budget);
+  const step = budgetOf(state.budget);
   let parts = [];
   if (step.index === 1) parts = ["1m"];
   else if (step.index === 2) parts = ["1m", "inf"];
@@ -47,6 +47,7 @@ function pathFor(state) {
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
+  if (state.postTraining) parts.push("post-training");
   if (perspective !== "data-science" || material !== "tb" || concurrency !== 4 || pace !== "keyboard" || resource !== "memory") {
     parts.push("work", perspective, material, String(concurrency), pace, resource);
   }
@@ -57,7 +58,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, dataScience: false, graphAnalysis: false, flow: false,
+    budget: 0, racks: "1", vastAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false,
     perspective: "data-science", material: "tb", concurrency: 4, pace: "keyboard", resource: "memory",
   };
   if (!parts.length) return state;
@@ -88,6 +89,10 @@ function stateFromPath(pathname) {
   }
   if (parts[0] === "graph-analysis") {
     state.graphAnalysis = true;
+    parts.shift();
+  }
+  if (parts[0] === "post-training") {
+    state.postTraining = true;
     parts.shift();
   }
   if (parts[0] === "work" && parts.length >= 6) {
@@ -204,7 +209,7 @@ function design(answer) {
 }
 
 function page(answer, shape) {
-  const step = budgetOf(answer.dataScience || answer.graphAnalysis ? Math.max(Number(answer.budget) || 0, 5) : answer.budget);
+  const step = budgetOf(answer.budget);
   const askedRacks = String(Math.min(3, Math.max(1, Number(answer.racks) || 1)));
   const fit = racksFor(step, askedRacks);
   const askedFlow = answer.flow;
@@ -238,6 +243,7 @@ function page(answer, shape) {
   const vastLink = `<a class="${answer.vastAllowed ? "on" : ""}" href="${pathFor({ ...here, vastAllowed: !answer.vastAllowed })}">${answer.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
   const dataScienceLink = `<a class="${answer.dataScience ? "on" : ""}" href="${pathFor({ ...here, dataScience: !answer.dataScience })}">${answer.dataScience ? "Data science on" : "Data science"}</a>`;
   const graphLink = `<a class="${answer.graphAnalysis ? "on" : ""}" href="${pathFor({ ...here, graphAnalysis: !answer.graphAnalysis })}">${answer.graphAnalysis ? "Graph analysis on" : "Graph analysis"}</a>`;
+  const postLink = `<a class="${answer.postTraining ? "on" : ""}" href="${pathFor({ ...here, postTraining: !answer.postTraining })}">${answer.postTraining ? "Post-training on" : "Post-training"}</a>`;
   const flowLink = `<a class="${answer.flow ? "on" : ""}" href="${pathFor({ ...here, flow: !answer.flow })}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
   const budgetLinks = BUDGETS.map((row, index) => `<a class="${index === step.index ? "on" : ""}" title="${row.title}" href="${pathFor({ ...here, budget: index })}">${row.millions}</a>`).join("");
   // Liqid size card, 14 Oct 2026: base + per GPU + per chassis + memory bundles.
@@ -337,7 +343,9 @@ ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p class="choice">Capabilities</p>
 ${dataScienceLink}
 ${graphLink}
-<p>${answer.dataScience || answer.graphAnalysis ? "A selected capability raises the Cloudera ask to at least the five-million street value, with open-weights inference." : step.millions === 0 ? "Self-support until a capability is selected." : ""}</p>
+${postLink}
+<p>These selections do not set the software budget. Published Cloudera rates for them sum to $0. Five million is only the stop labeled 5.</p>
+<p>${answer.postTraining ? (answer.gpus >= ML4_UNITS ? "Post-training of adapters reuses this inference system. Added capital is $0. Full post-training is 1 trillion parameters × 16 bytes = 16,000 GB. Thirty units hold 4,320 GB, so that job does not fit a priced card." : "Post-training needs the eight-unit card that holds the 1,061 GB checkpoint. This stop does not include it. That gap is hardware, not a Cloudera allocation.") : ""}</p>
 <p class="choice">Storage</p>
 ${answer.material === "2pb" ? vastLink : ""}
 <p>Ceph is a Colfax shelf: 16 bays for terabytes, 60 bays for petabytes and above. The price is the base platform, before drives. Ozone stays on the workers and is not a separate shelf.</p>
@@ -406,6 +414,7 @@ document.getElementById("design").addEventListener("submit", (event) => {
     vastAllowed: ${answer.vastAllowed ? "true" : "false"},
     dataScience: ${answer.dataScience ? "true" : "false"},
     graphAnalysis: ${answer.graphAnalysis ? "true" : "false"},
+    postTraining: ${answer.postTraining ? "true" : "false"},
     flow: ${answer.flow ? "true" : "false"},
     perspective: data.get("perspective"),
     material: data.get("material"),

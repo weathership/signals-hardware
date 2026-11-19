@@ -30,12 +30,13 @@ def test_the_schedule_is_fibonacci_millions() -> None:
 def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 0}) == "/self-support"
     assert design_path({}) == "/self-support"
-    assert design_path({"budget": 0, "data_science": True}) == "/5m/data-science"
+    assert design_path({"budget": 0, "data_science": True}) == "/self-support/data-science"
     assert design_path({"budget": 6, "data_science": True}) == "/8m/data-science"
-    assert design_path({"budget": 0, "graph_analysis": True}) == "/5m/graph-analysis"
+    assert design_path({"budget": 0, "graph_analysis": True}) == "/self-support/graph-analysis"
+    assert design_path({"budget": 0, "post_training": True}) == "/self-support/post-training"
     assert design_path({"budget": 5, "data_science": True, "graph_analysis": True}) == "/5m/data-science/graph-analysis"
     assert parse_path("/5m/graph-analysis/data-science") is None
-    assert parse_path("/self-support/data-science") is None
+    assert parse_path("/self-support/data-science")["budget"] == 0
     assert parse_path("/5m/data-science")["budget"] == 5
     assert design_path({"budget": 1}) == "/1m"
     assert parse_path("/") is None
