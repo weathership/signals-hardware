@@ -21,13 +21,13 @@ function gpuCeiling(step) {
   return { 1: 4, 2: 10, 3: 30, 5: 30, 8: 30 }[step.millions];
 }
 
-function gpuCount(step, material, concurrency) {
+const ML4_UNITS = 8;
+
+function gpuCount(step) {
   const cap = gpuCeiling(step);
   if (!cap) return 0;
-  const asked = material === "pb" || material === "2pb" || concurrency >= 16 ? cap : 4;
-  if (asked >= 30) return 30;
-  if (asked >= 10) return 10;
-  return 4;
+  if (cap < ML4_UNITS) return cap;
+  return ML4_UNITS;
 }
 
 function pathFor(state) {
@@ -198,7 +198,7 @@ function page(answer, shape) {
   const askedRacks = String(Math.min(3, Math.max(1, Number(answer.racks) || 1)));
   const fit = racksFor(step, askedRacks);
   const askedFlow = answer.flow;
-  answer = { ...answer, racks: String(fit.racks), gpus: gpuCount(step, answer.material, answer.concurrency), flow: step.millions > 0 && answer.flow };
+  answer = { ...answer, racks: String(fit.racks), gpus: gpuCount(step), flow: step.millions > 0 && answer.flow };
   const flowNote = askedFlow && !answer.flow ? "Flow management is a Cloudera subscription. Self-support leaves it off." : "";
   const lens = PERSPECTIVES[answer.perspective];
   const options = Object.entries(PERSPECTIVES)
@@ -320,7 +320,9 @@ ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p>Ceph is a Colfax shelf: 16 bays for terabytes, 60 bays for petabytes and above. The price is the base platform, before drives. Ozone stays on the workers and is not a separate shelf.</p>
 ${answer.material === "2pb" ? vastLink : ""}
 <p>${answer.material !== "2pb" ? "VAST fits at 2 PB and up." : answer.vastAllowed ? "VAST is allowed. It will need to be priced in. It is not part of this schedule and not on the hardware total." : "Allow VAST when the store is 2 PB and up. It will need to be priced in, and it is not part of this schedule."}</p>
+<p>Optimal system: a Cloudera cluster and, from the inference stops on, Mistral Large 4. ${answer.gpus >= ML4_UNITS ? "Eight inference units are the smallest priced step that holds the ML4 weights, about 1,061 GB." : answer.gpus ? "This stop's inference card is below that fit." : "No inference hardware on this stop."}</p>
 <p>Required: CPU cluster, ${answer.racks} ${answer.racks === "1" ? "rack" : "racks"}.${answer.gpus ? " Inference system." : " No inference hardware."}</p>
+${answer.material === "2pb" && answer.vastAllowed ? "<p>VAST is a step in the budget, not a slope. The published total stops before it.</p>" : ""}
 <aside class="box">
   <p class="choice">Hardware</p>
   <p><strong>${money(publishedCents)}</strong> published</p>

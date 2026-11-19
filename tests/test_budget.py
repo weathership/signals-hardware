@@ -62,11 +62,12 @@ def test_the_second_one_million_adds_gpus_without_raising_software() -> None:
 
 
 def test_raising_the_budget_can_grow_gpus_and_lowering_it_removes_them() -> None:
-    assert gpu_count(STEPS[3], "pb", 4) == 10
-    assert gpu_count(STEPS[4], "2pb", 4) == 30
+    assert gpu_count(STEPS[2], "pb", 4) == 4
+    assert gpu_count(STEPS[3], "2pb", 4) == 8
     high = respond(4, material="pb", concurrency=4)
     dropped = respond(1, material="10tb", concurrency=16, racks=3)
-    assert high["gpus"] == 30
+    assert high["gpus"] == 8
+    assert high["ml4_fits"] is True
     assert dropped["gpus"] == 0
     assert dropped["racks"] == 2
     assert dropped["notes"]
@@ -84,4 +85,6 @@ def test_vast_is_priced_in_only_at_2pb() -> None:
     note = design["hbom"]["allowed"][0]["note"]
     assert "priced in" in note
     assert "not part of this schedule" in note
-    assert design["gpus"] == 30
+    assert design["gpus"] == 8
+    assert design["discontinuity"] == "vast"
+    assert respond(2)["ml4_fits"] is False

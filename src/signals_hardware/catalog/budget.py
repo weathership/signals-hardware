@@ -44,6 +44,16 @@ def step_for(index: int) -> BudgetStep:
     return STEPS[index]
 
 
+# Mistral Large 4, unofficially ML4: about 1T parameters, about 52B active.
+# https://mistral.ai/news/mistral-large-4/
+# The official FP8 checkpoint is about 1,061 GB. One MI350P is 144 GB.
+# 6 x 144 GB is 864 GB. 8 x 144 GB is 1,152 GB, the smallest even count on
+# the Liqid price list that holds those weights.
+ML4_FP8_GB = 1061
+MI350P_GB = 144
+ML4_UNITS = 8
+
+
 def gpu_ceiling(step: BudgetStep) -> int:
     if not step.inference:
         return 0
@@ -51,17 +61,18 @@ def gpu_ceiling(step: BudgetStep) -> int:
 
 
 def gpu_count(step: BudgetStep, material: str, concurrency: int) -> int:
+    """Optimal inference size for ML4, clipped by the stop's ceiling.
+
+    Material and concurrency still size Ceph and the VAST step. They do not
+    inflate the inference card past the ML4 fit.
+    """
+    del material, concurrency
     cap = gpu_ceiling(step)
     if cap == 0:
         return 0
-    # Terabytes stay on the smallest inference system. Petabytes, and 2 PB
-    # and up, take the ceiling this stop will price.
-    asked = cap if material in {"pb", "2pb"} or concurrency >= 16 else 4
-    if asked >= 30:
-        return 30
-    if asked >= 10:
-        return 10
-    return 4
+    if cap < ML4_UNITS:
+        return cap
+    return ML4_UNITS
 
 
 def racks_for(step: BudgetStep, asked: int) -> tuple[int, str]:
@@ -221,8 +232,6 @@ def respond(
                 "note": "VAST will need to be priced in. It is not part of this schedule.",
             }
         )
-    if material == "2pb" and gpus and gpus < 30:
-        notes.append("2 PB and up is the top of this schedule.")
     return {
         "index": step.index,
         "millions": step.millions,
@@ -236,6 +245,8 @@ def respond(
         "vast_allowed": bool(vast_allowed and vast_fits),
         "vast_required": False,
         "vast_included": False,
+        "discontinuity": "vast" if vast_allowed and vast_fits else None,
+        "ml4_fits": gpus >= ML4_UNITS,
         "notes": notes,
         "hbom": {
             "concept": MFG_STRUCTURE,
