@@ -8,6 +8,9 @@ to the published maximum.
 
 The recorded file is status, content class, and whether the watched
 nameplate strings are still present. Prices and page bodies are not stored.
+When the pages are not a JSON catalog, an ACP segment on the local
+thinking model binds them to the current ontology classes. ``--check``
+does not start that agent.
 
     python -m signals_hardware.catalog.inspect
     python -m signals_hardware.catalog.inspect --check
@@ -16,6 +19,7 @@ nameplate strings are still present. Prices and page bodies are not stored.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -177,7 +181,24 @@ def recorded_note(path: Path | None = None) -> str:
         for row in data.get("watched") or []
     ]
     catalog = "no JSON catalog" if not data.get("json_catalog") else "a JSON catalog appeared"
-    return f"Catalog inspection {data.get('inspected_at')}. {catalog}. {', '.join(parts)}."
+    segment = data.get("agent_segment") or {}
+    tail = ""
+    if segment.get("mode"):
+        tail = f" Agent segment {segment['mode']} ({segment.get('status')})."
+    return f"Catalog inspection {data.get('inspected_at')}. {catalog}. {', '.join(parts)}.{tail}"
+
+
+def page_excerpt(body: bytes, needle: str = "", limit: int = 1500) -> str:
+    text = body.decode("utf-8", "replace")
+    text = re.sub(r"(?is)<script[\s\S]*?</script>", " ", text)
+    text = re.sub(r"(?is)<style[\s\S]*?</style>", " ", text)
+    text = re.sub(r"(?is)<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if needle and needle in text:
+        at = text.find(needle)
+        start = max(0, at - limit // 2)
+        return text[start : start + limit]
+    return text[:limit]
 
 
 def _fetch(url: str) -> tuple[int, str, bytes]:
@@ -194,8 +215,10 @@ def _fetch(url: str) -> tuple[int, str, bytes]:
 def collect(fetch=None) -> dict:
     get = fetch or _fetch
     observations: list[dict] = []
+    excerpts: dict[str, str] = {}
     for name, url, expect in ENDPOINTS:
         status, content_type, body = get(url)
+        excerpts[url] = page_excerpt(body)
         observations.append(
             {
                 "role": "endpoint",
@@ -211,6 +234,7 @@ def collect(fetch=None) -> dict:
     for name, url, needle, informs in WATCHED:
         status, content_type, body = get(url)
         text = body.decode("utf-8", "replace")
+        excerpts[url] = page_excerpt(body, needle)
         observations.append(
             {
                 "role": "watched",
@@ -225,12 +249,17 @@ def collect(fetch=None) -> dict:
                 "kind": classify(status, content_type, body),
             }
         )
-    return build_report(observations, datetime.now(timezone.utc).replace(microsecond=0).isoformat())
+    report = build_report(observations, datetime.now(timezone.utc).replace(microsecond=0).isoformat())
+    report["_excerpts"] = excerpts
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
+    from signals_hardware.catalog.agent_segment import run_segment
+
     args = list(sys.argv[1:] if argv is None else argv)
     report = collect()
+    excerpts = report.pop("_excerpts", {})
     failed = [row for row in report["endpoints"] + report["watched"] if row["status"] == 0]
     if "--check" in args:
         if not LATEST.exists():
@@ -248,6 +277,9 @@ def main(argv: list[str] | None = None) -> int:
         for row in failed:
             print(f"fetch failed {row['name']} {row['url']}")
         return 1
+    report["agent_segment"] = run_segment(report, excerpts)
+    segment = report["agent_segment"]
+    print(f"agent_segment {segment['mode']} {segment['status']}")
     LATEST.parent.mkdir(parents=True, exist_ok=True)
     LATEST.write_text(json.dumps(report, indent=2) + "\n")
     print(f"wrote {LATEST}")

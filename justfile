@@ -9,7 +9,8 @@ engine:
 config:
     python -m signals_hardware.app
 
-# Refetch the Colfax, ICC, and Ceres pages and rewrite the recorded inspection.
+# Refetch the Colfax, ICC, and Ceres pages. Without a product API, bind
+# them through the ACP harness on the local thinking model.
 catalog-inspect:
     python -m signals_hardware.catalog.inspect
 
