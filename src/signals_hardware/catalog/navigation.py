@@ -102,7 +102,7 @@ def links_for(state: dict) -> tuple[NavLink, ...]:
                 "Cluster",
                 "16-bay shelf",
                 CEPH_16_URL,
-                "The priced Colfax shelf is the enclosure. Drives are not included, and the shelf is empty until the bays have disks.",
+                "The configure tab lists a Seagate Exos hard drive for each of the 16 bays. None is selected, and no drive price is published.",
                 False,
             )
         )

@@ -93,7 +93,9 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "7625000" in text
     assert "operational tables" in text
     assert "open tables" in text
-    assert "The shelf is empty until the bays have disks" in text
+    assert "Seagate Exos" in text
+    assert "CX31612s-E1-JBOD" in text
+    assert "no drive price is published" in text
     assert "Solid-state or flash" in text
     assert "Polaris" in text
     assert "Iceberg REST" in text

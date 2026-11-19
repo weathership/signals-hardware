@@ -38,6 +38,11 @@ KUDU_NVME = (
     "with NVMe or SSD for that log when the workload has a latency target."
 )
 SHELF_EMPTY = "The shelf is empty until the bays have disks, and those disks are not in this price."
+CX31612_CONFIGURE = (
+    "The configure tab selects CX31612s-E1-JBOD. "
+    "Each of the 16 bays lists a Seagate Exos hard drive, 8 TB to 24 TB, SAS 12Gb/s or SATA 6Gb/s, and none is selected. "
+    "No solid-state drive is on that list, and no drive price is published."
+)
 FLASH_WITH_ICEBERG = (
     "Solid-state or flash is the recommended disk for operational tables that pair with open tables on Ceph."
 )

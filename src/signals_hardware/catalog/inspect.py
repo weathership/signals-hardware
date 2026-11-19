@@ -55,6 +55,12 @@ WATCHED: tuple[tuple[str, str, str, str], ...] = (
         "2U four-node worker chassis, 3000 W redundant supply.",
     ),
     (
+        "cx31612s-configure",
+        "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx",
+        "Seagate Exos",
+        "16-bay configure tab. Drive names are listed. No drive price is published.",
+    ),
+    (
         "cx1150s-860w",
         "https://www.colfax-intl.com/Servers/CX1150s-S4-X6",
         "860",

@@ -102,7 +102,7 @@ def ceph_line(material: str) -> PriceLine:
         return PriceLine(
             "Ceph shelf",
             COLFAX_CEPH_16_CENTS,
-            "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included. The shelf is empty until the bays have disks.",
+            "Colfax CX31612s-E1-JBOD, 16 bays, 3U. The configure tab lists a Seagate Exos hard drive for each bay, none selected, and publishes no drive price.",
         )
     return PriceLine(
         "Ceph shelf",
