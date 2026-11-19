@@ -77,26 +77,49 @@ SOURCES: tuple[Source, ...] = OWNED + (MAC_STUDIO, RENTED)
 MCP_ENDPOINT = "https://vm.massedcompute.com/api/mcp"
 READ_TOOL = "gpu_inventory_list"
 
-CLOSED = "Allow workstation inference on this stop. It stays off the published total."
-ELSEWHERE = "Workstation inference fits on self-support and the first million."
 LIQID_ABSENT = "This stop does not price a Liqid card."
+
+_FIGURES = (
+    f"A Mac Studio starts at {money(MAC_STUDIO_MAX_CENTS)} for M5 Max, up to {MAC_STUDIO_MAX_GB} GB, "
+    f"or {money(MAC_STUDIO_ULTRA_CENTS)} for M5 Ultra, up to {MAC_STUDIO_ULTRA_GB} GB. "
+    "A Tinybox is made to order from its configurator, so its price stays out of this schedule. "
+    "Neither is added to the published total, and neither changes the software stop."
+)
+
+
+def applies(index: int) -> bool:
+    """Workstation inference is available at every stop."""
+    del index
+    return True
+
+
+def enterprise_unlocked(index: int) -> bool:
+    """Seven figures of software, plus the inference card."""
+    from signals_hardware.catalog.budget import step_for
+
+    step = step_for(index)
+    return bool(step.inference and step.millions >= 1)
 
 
 def workstation_detail(allowed: bool, index: int) -> str:
     """One sentence. The page shows it and does not redo the arithmetic."""
-    if not applies(index):
-        return ELSEWHERE
-    if not allowed:
-        return CLOSED
+    if enterprise_unlocked(index) and allowed:
+        return (
+            "Enterprise inference is unlocked. The Liqid card is that system. "
+            "Workstation inference is an additional step, not part of the published total. "
+            + _FIGURES
+        )
+    if enterprise_unlocked(index):
+        return (
+            "Enterprise inference is unlocked on this stop. "
+            "Workstation inference remains an allowance and stays off the published total."
+        )
+    if allowed:
+        return (
+            "Workstation inference is the recommended path until enterprise inference is unlocked. "
+            + _FIGURES
+        )
     return (
-        "Workstation inference is a step, not a slope. "
-        f"A Mac Studio starts at {money(MAC_STUDIO_MAX_CENTS)} for M5 Max, up to {MAC_STUDIO_MAX_GB} GB, "
-        f"or {money(MAC_STUDIO_ULTRA_CENTS)} for M5 Ultra, up to {MAC_STUDIO_ULTRA_GB} GB. "
-        "A Tinybox is made to order from its configurator, so its price stays out of this schedule. "
-        "Neither is added to the published total, and neither changes the software stop."
+        "Workstation inference is the recommended path on this stop. "
+        "It stays off the published total until you allow it."
     )
-
-
-def applies(index: int) -> bool:
-    """Self-support and the first million. The Liqid stop is later."""
-    return index in (0, 1)

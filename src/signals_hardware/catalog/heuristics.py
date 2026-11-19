@@ -25,7 +25,7 @@ from signals_hardware.catalog.small_inference import (
     LIQID_ABSENT,
     MAC_STUDIO_MAX_CENTS,
     MAC_STUDIO_ULTRA_CENTS,
-    applies as workstation_applies,
+    enterprise_unlocked,
     workstation_detail,
 )
 
@@ -88,7 +88,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             Firing(
                 "inference_card",
                 "inference",
-                LIQID_ABSENT if workstation_applies(snapshot.budget) else "No inference hardware on this stop.",
+                LIQID_ABSENT if not enterprise_unlocked(snapshot.budget) else "No inference hardware on this stop.",
                 {"units": 0, "hbm_gb": 0, "checkpoint_gb": ML4_FP8_GB},
                 "inference:0",
             )
@@ -164,22 +164,24 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         vast_detail = "Allow VAST when the store is 2 PB and up. It will need to be priced in."
         vast_sig = "vast:closed"
     out.append(Firing("vast_step", "storage", vast_detail, {"allowed": snapshot.vast_allowed}, vast_sig))
-    if not workstation_applies(snapshot.budget):
-        station_detail = workstation_detail(False, snapshot.budget)
-        station_sig = "workstation:later"
-    elif snapshot.workstation_allowed:
-        station_detail = workstation_detail(True, snapshot.budget)
+    unlocked = enterprise_unlocked(snapshot.budget)
+    allowed = bool(snapshot.workstation_allowed)
+    if unlocked and allowed:
+        station_sig = "workstation:extra"
+    elif unlocked:
+        station_sig = "workstation:enterprise"
+    elif allowed:
         station_sig = "workstation:step"
     else:
-        station_detail = workstation_detail(False, snapshot.budget)
-        station_sig = "workstation:closed"
+        station_sig = "workstation:recommended"
     out.append(
         Firing(
             "workstation_step",
             "inference",
-            station_detail,
+            workstation_detail(allowed, snapshot.budget),
             {
-                "allowed": bool(snapshot.workstation_allowed and workstation_applies(snapshot.budget)),
+                "allowed": allowed,
+                "recommended": not unlocked,
                 "published_cents": 0,
                 "mac_studio_max_cents": MAC_STUDIO_MAX_CENTS,
                 "mac_studio_ultra_cents": MAC_STUDIO_ULTRA_CENTS,

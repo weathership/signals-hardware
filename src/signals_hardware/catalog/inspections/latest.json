@@ -153,6 +153,86 @@
       "status": 200,
       "status_class": "ok",
       "kind": "html"
+    },
+    {
+      "name": "nav-mac-studio",
+      "url": "https://www.apple.com/mac-studio",
+      "needle": "Mac Studio",
+      "present": true,
+      "informs": "Mac Studio product line.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "nav-data-engineering",
+      "url": "https://www.cloudera.com/products/data-engineering.html",
+      "needle": "Data Engineering",
+      "present": true,
+      "informs": "Data Engineering overview.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "nav-cloudera-ai",
+      "url": "https://www.cloudera.com/products/enterprise-ai/ai.html",
+      "needle": "Cloudera AI",
+      "present": true,
+      "informs": "Machine learning overview.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "nav-flow",
+      "url": "https://www.cloudera.com/products/data-in-motion/dataflow.html",
+      "needle": "Flow Management",
+      "present": true,
+      "informs": "On-premises flow overview.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "nav-pricing",
+      "url": "https://www.cloudera.com/products/pricing.html",
+      "needle": "Pricing",
+      "present": true,
+      "informs": "Cloudera pricing overview. Not a quote.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "nav-liqid",
+      "url": "https://www.liqid.com/products/ultrastack-amd-mi350p",
+      "needle": "UltraStack",
+      "present": true,
+      "informs": "Published inference card.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "nav-ceph-16",
+      "url": "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx",
+      "needle": "CX31612",
+      "present": true,
+      "informs": "16-bay Ceph shelf.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
+    },
+    {
+      "name": "nav-ceph-60",
+      "url": "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx",
+      "needle": "CX46012",
+      "present": true,
+      "informs": "60-bay Ceph shelf.",
+      "status": 200,
+      "status_class": "ok",
+      "kind": "html"
     }
   ],
   "selection": {

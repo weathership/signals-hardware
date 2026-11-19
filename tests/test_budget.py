@@ -47,8 +47,10 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert parse_path("/5m/vast") is None
     assert design_path({"budget": 0, "workstation_allowed": True}) == "/self-support/workstation"
     assert design_path({"budget": 1, "workstation_allowed": True}) == "/1m/workstation"
-    assert parse_path("/1m/inf/workstation") is None
-    assert parse_path("/2m/workstation") is None
+    assert design_path({"budget": 2, "workstation_allowed": True}) == "/1m/inf/workstation"
+    assert parse_path("/2m/workstation")["budget"] == 3
+    assert parse_path("/self-support/summary")["summary"] is True
+    assert parse_path("/5m/summary/data-science") is None
     assert design_path({"budget": 6, "flow": True}) == "/8m/flow"
     assert parse_path("/1m/inf")["budget"] == 2
     assert parse_path("/1m/gpus") is None

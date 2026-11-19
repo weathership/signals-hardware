@@ -1,8 +1,9 @@
 """Software budget on a Fibonacci schedule, and the bill that follows it.
 
 The stops are 0, 1, 1, 2, 3, 5, 8 million USD. Zero is self-support. The
-first one million buys support for the same hardware. Both of those stops
-may allow workstation inference. It is not part of the published total.
+first one million buys support for the same hardware. Workstation inference is available at every stop and stays off the published
+total. It is the recommended inference path until software reaches seven
+figures and the inference card is unlocked.
 The second one million is that support plus the Liqid inference card. Later stops keep
 that card and raise the software budget. Tenstorrent and TPUs are the same
 class as the Liqid card, and this bill does not publish their prices.
@@ -100,7 +101,7 @@ def design_path(state: dict) -> str:
         parts += ["store", material]
     if state.get("vast_allowed") and material == "2pb":
         parts.append("vast")
-    if state.get("workstation_allowed") and step.index in (0, 1):
+    if state.get("workstation_allowed"):
         parts.append("workstation")
     if state.get("flow"):
         parts.append("flow")
@@ -110,6 +111,8 @@ def design_path(state: dict) -> str:
         parts.append("graph-analysis")
     if state.get("post_training"):
         parts.append("post-training")
+    if state.get("summary"):
+        parts.append("summary")
     if step.index == 0:
         parts = ["self-support", *parts]
     return "/" + "/".join(parts)
@@ -124,6 +127,7 @@ def _defaults() -> dict:
         "racks": 1,
         "vast_allowed": False,
         "workstation_allowed": False,
+        "summary": False,
         "flow": False,
         "material": "tb",
     }
@@ -175,9 +179,10 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["post-training"]:
         state["post_training"] = True
         parts = parts[1:]
+    if parts[:1] == ["summary"]:
+        state["summary"] = True
+        parts = parts[1:]
     if state.get("vast_allowed") and state.get("material") != "2pb":
-        return None
-    if state.get("workstation_allowed") and int(state["budget"]) not in (0, 1):
         return None
     if parts:
         return None
@@ -240,10 +245,7 @@ def respond(
                 "note": "VAST will need to be priced in. It is not part of this schedule.",
             }
         )
-    workstation_fits = step.index in (0, 1)
-    if workstation_allowed and not workstation_fits:
-        notes.append("Workstation inference fits on self-support and the first million.")
-    if workstation_allowed and workstation_fits:
+    if workstation_allowed:
         allowed.append(
             {
                 "role": "assembly",
@@ -266,7 +268,7 @@ def respond(
         "vast_allowed": bool(vast_allowed and vast_fits),
         "vast_required": False,
         "vast_included": False,
-        "workstation_allowed": bool(workstation_allowed and workstation_fits),
+        "workstation_allowed": bool(workstation_allowed),
         "workstation_required": False,
         "workstation_included": False,
         "discontinuity": "vast" if vast_allowed and vast_fits else None,

@@ -26,6 +26,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from signals_hardware.catalog.navigation import NAV_SOURCES
 from signals_hardware.catalog.small_inference import SOURCES
 from signals_hardware.catalog.storage import VAST_SOURCE
 
@@ -64,7 +65,7 @@ WATCHED: tuple[tuple[str, str, str, str], ...] = (
         "850W",
         "One Ceres V2 enclosure, published maximum draw.",
     ),
-    *((source.name, source.url, source.needle, source.informs) for source in SOURCES),
+    *((source.name, source.url, source.needle, source.informs) for source in (*SOURCES, *NAV_SOURCES)),
 )
 
 

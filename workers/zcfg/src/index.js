@@ -42,11 +42,12 @@ function pathFor(state) {
   const material = state.material || "tb";
   if (material === "pb" || material === "2pb") parts.push("store", material);
   if (state.vastAllowed && material === "2pb") parts.push("vast");
-  if (state.workstationAllowed && step.index <= 1) parts.push("workstation");
+  if (state.workstationAllowed) parts.push("workstation");
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
   if (state.postTraining) parts.push("post-training");
+  if (state.summary) parts.push("summary");
   if (step.index === 0) parts = ["self-support", ...parts];
   return `/${parts.join("/")}`;
 }
@@ -54,7 +55,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false,
+    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -99,6 +100,10 @@ function stateFromPath(pathname) {
     state.postTraining = true;
     parts.shift();
   }
+  if (parts[0] === "summary") {
+    state.summary = true;
+    parts.shift();
+  }
   return state;
 }
 
@@ -136,6 +141,82 @@ export default {
   },
 };
 
+function summaryDocument(step, here) {
+  const back = pathFor({ ...here, summary: false });
+  const enterprise = step.inference && step.millions >= 1;
+  const rows = [];
+  if (step.millions > 0) {
+    rows.push(["Software", "Cloudera pricing", "https://www.cloudera.com/products/pricing.html", "The stop is the street value. This page is not a priced quote."]);
+  }
+  if (step.millions > 0 || here.dataScience) {
+    const note = step.millions === 0
+      ? "Overview for the capability. Self-support does not buy this subscription."
+      : here.dataScience
+        ? "Aligned with data science. The page is an overview, not a cart."
+        : "Assumed for a complete supported system. The page is an overview, not a cart.";
+    rows.push(["Software", "Data Engineering", "https://www.cloudera.com/products/data-engineering.html", note]);
+  }
+  if (here.dataScience) {
+    rows.push(["Software", "Machine learning", "https://www.cloudera.com/products/enterprise-ai/ai.html", "Machine learning overview. Not a priced subscription."]);
+  }
+  if (here.material === "tb") {
+    rows.push(["Cluster", "16-bay shelf", "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx", "The priced Colfax shelf for this store. Drives are not included."]);
+  } else {
+    rows.push(["Cluster", "60-bay shelf", "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx", "The priced Colfax shelf for this store. Drives are not included."]);
+  }
+  if (here.material === "2pb" && here.vastAllowed) {
+    rows.push(["Cluster", "VAST enclosure", "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md", "Allowance. The price is not in the schedule."]);
+  }
+  if (enterprise) {
+    rows.push(["Inference", "Inference system", "https://www.liqid.com/products/ultrastack-amd-mi350p", "Published card for this stop. Tenstorrent and TPUs are the same class and are not listed here."]);
+  }
+  if (!enterprise || here.workstationAllowed) {
+    const tinyNote = enterprise
+      ? "Additional step. The configurator does not publish a stable priced link."
+      : "Recommended configurator. A priced build is not a stable link.";
+    const macNote = enterprise
+      ? "Additional step. The store does not keep this design as a cart."
+      : "Recommended product line. The store does not keep this design as a cart.";
+    rows.push(["Inference", "Tinybox", "https://tinygrad.org/", tinyNote]);
+    rows.push(["Inference", "Mac Studio", "https://www.apple.com/mac-studio", macNote]);
+  }
+  if (here.graphAnalysis) {
+    rows.push(["Capabilities", "Graph analysis", "", "In the Cloudera ask. A separate overview is not published."]);
+  }
+  if (here.flow && step.millions > 0) {
+    rows.push(["Capabilities", "Flow Management", "https://www.cloudera.com/products/data-in-motion/dataflow.html", "On-premises flow. This page is not a priced subscription."]);
+  }
+  if (here.postTraining) {
+    rows.push(["Capabilities", "Post-training", "", "Reuses the inference system above."]);
+  }
+  let body = "";
+  let group = "";
+  for (const [name, label, url, note] of rows) {
+    if (name !== group) {
+      body += `<p class="choice">${name}</p>`;
+      group = name;
+    }
+    body += url ? `<a href="${url}">${label}</a><p>${note}</p>` : `<p><strong>${label}</strong>. ${note}</p>`;
+  }
+  return `<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${step.title} summary</title>
+<style>
+  body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
+  p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
+  a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
+</style></head><body><main>
+<h1>${step.title}</h1>
+<p>${step.story}</p>
+<a href="${back}">Design</a>
+<p>These pages are the closest published targets. They are not a priced cart.</p>
+${body}
+</main></body></html>`;
+}
+
 function page(answer) {
   const step = budgetOf(answer.budget);
   const askedRacks = String(Math.min(3, Math.max(1, Number(answer.racks) || 1)));
@@ -151,6 +232,7 @@ function page(answer) {
     racks: askedRacks,
     vastAllowed: Boolean(answer.vastAllowed),
     workstationAllowed: Boolean(answer.workstationAllowed),
+    summary: false,
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
     postTraining: Boolean(answer.postTraining),
@@ -172,7 +254,12 @@ function page(answer) {
     .map(([id, label]) => `<a class="${material === id ? "on" : ""}" href="${pathFor({ ...here, material: id })}">${label}</a>`)
     .join("");
   const vastLink = `<a class="${here.vastAllowed ? "on" : ""}" href="${pathFor({ ...here, vastAllowed: !here.vastAllowed })}">${here.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
-  const workstationLink = `<a class="${here.workstationAllowed ? "on" : ""}" href="${pathFor({ ...here, workstationAllowed: !here.workstationAllowed })}">${here.workstationAllowed ? "Workstation allowed" : "Allow workstation"}</a>`;
+  const enterprise = step.inference && step.millions >= 1;
+  const workstationLabel = !enterprise
+    ? (here.workstationAllowed ? "Workstation on" : "Workstation, recommended")
+    : (here.workstationAllowed ? "Workstation allowed" : "Allow workstation");
+  const workstationLink = `<a class="${here.workstationAllowed ? "on" : ""}" href="${pathFor({ ...here, workstationAllowed: !here.workstationAllowed })}">${workstationLabel}</a>`;
+  const summaryLink = `<a href="${pathFor({ ...here, summary: true })}">Summary</a>`;
   const dataScienceLink = `<a class="${here.dataScience ? "on" : ""}" href="${pathFor({ ...here, dataScience: !here.dataScience })}">${here.dataScience ? "Data science on" : "Data science"}</a>`;
   const graphLink = `<a class="${here.graphAnalysis ? "on" : ""}" href="${pathFor({ ...here, graphAnalysis: !here.graphAnalysis })}">${here.graphAnalysis ? "Graph analysis on" : "Graph analysis"}</a>`;
   const postLink = `<a class="${here.postTraining ? "on" : ""}" href="${pathFor({ ...here, postTraining: !here.postTraining })}">${here.postTraining ? "Post-training on" : "Post-training"}</a>`;
@@ -271,13 +358,16 @@ function page(answer) {
         ? "VAST is a step, not a slope. Its price is not in the schedule."
         : "Allow VAST when the store is 2 PB and up. It will need to be priced in.",
   });
-  const workstationDetail = step.index > 1
-    ? "Workstation inference fits on self-support and the first million."
-    : here.workstationAllowed
-      ? "Workstation inference is a step, not a slope. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
-      : "Allow workstation inference on this stop. It stays off the published total.";
+  const workstationDetail = enterprise && here.workstationAllowed
+    ? "Enterprise inference is unlocked. The Liqid card is that system. Workstation inference is an additional step, not part of the published total. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
+    : enterprise
+      ? "Enterprise inference is unlocked on this stop. Workstation inference remains an allowance and stays off the published total."
+      : here.workstationAllowed
+        ? "Workstation inference is the recommended path until enterprise inference is unlocked. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
+        : "Workstation inference is the recommended path on this stop. It stays off the published total until you allow it.";
   tradeoffs.push({ heuristic: "workstation_step", detail: workstationDetail });
   const tradeoffLines = tradeoffs.map((row) => `<p>${row.detail}</p>`).join("");
+  if (answer.summary) return summaryDocument(step, here);
   const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
@@ -321,13 +411,15 @@ ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p class="choice">Storage</p>
 <nav aria-label="Store size">${storeLinks}</nav>
 ${material === "2pb" ? vastLink : ""}
-${step.index <= 1 ? `<p class="choice">Workstation</p>${workstationLink}` : ""}
+<p class="choice">Workstation</p>
+${workstationLink}
 <p class="choice">Capabilities</p>
 ${dataScienceLink}
 ${graphLink}
 ${postLink}
 ${flowLink}
 ${flowNote ? `<p>${flowNote}</p>` : ""}
+${summaryLink}
 <p class="choice">Tradeoffs</p>
 ${tradeoffLines}
 <section>
