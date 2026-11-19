@@ -2,13 +2,13 @@
 // Storage is named because the two paths reject different heat. Compute vendors stay off the summary card.
 
 const BUDGETS = [
-  { millions: 0, gpus: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it. No GPUs." },
-  { millions: 1, gpus: false, title: "Supported", story: "One million USD in software. The same hardware." },
-  { millions: 1, gpus: true, title: "Software and GPUs", story: "One million USD in software, plus GPUs." },
-  { millions: 2, gpus: true, title: "Two million", story: "Two million USD in software, along with the GPUs." },
-  { millions: 3, gpus: true, title: "Three million", story: "Three million USD in software, along with the GPUs." },
-  { millions: 5, gpus: true, title: "Five million", story: "Five million USD in software, along with the GPUs." },
-  { millions: 8, gpus: true, title: "Eight million", story: "Eight million USD in software, along with the GPUs." },
+  { millions: 0, inference: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it. No inference hardware." },
+  { millions: 1, inference: false, title: "Supported", story: "One million USD in software. The same hardware." },
+  { millions: 1, inference: true, title: "Inference", story: "One million USD in software, plus inference hardware." },
+  { millions: 2, inference: true, title: "Two million", story: "Two million USD in software, along with inference hardware." },
+  { millions: 3, inference: true, title: "Three million", story: "Three million USD in software, along with inference hardware." },
+  { millions: 5, inference: true, title: "Five million", story: "Five million USD in software, along with inference hardware." },
+  { millions: 8, inference: true, title: "Eight million", story: "Eight million USD in software, along with inference hardware." },
 ];
 
 function budgetOf(index) {
@@ -17,7 +17,7 @@ function budgetOf(index) {
 }
 
 function gpuCeiling(step) {
-  if (!step.gpus) return 0;
+  if (!step.inference) return 0;
   return { 1: 4, 2: 10, 3: 30, 5: 30, 8: 30 }[step.millions];
 }
 
@@ -34,7 +34,7 @@ function pathFor(state) {
   const step = budgetOf(state.budget);
   let parts = [];
   if (step.index === 1) parts = ["1m"];
-  else if (step.index === 2) parts = ["1m", "gpus"];
+  else if (step.index === 2) parts = ["1m", "inf"];
   else if (step.index > 2) parts = [`${step.millions}m`];
   const racks = Number(state.racks) || 1;
   if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
@@ -61,7 +61,7 @@ function stateFromPath(pathname) {
   if (!parts.length) return state;
   const slug = parts.shift();
   if (slug === "self-support") state.budget = 0;
-  else if (slug === "1m") state.budget = parts[0] === "gpus" ? (parts.shift(), 2) : 1;
+  else if (slug === "1m") state.budget = parts[0] === "inf" ? (parts.shift(), 2) : 1;
   else if (/^[0-9]+m$/.test(slug)) {
     const millions = Number(slug.slice(0, -1));
     const found = BUDGETS.findIndex((row, index) => index > 1 && row.millions === millions);
@@ -92,7 +92,7 @@ function stateFromPath(pathname) {
 
 function racksFor(step, asked) {
   const racks = Math.min(3, Math.max(1, Number(asked) || 1));
-  if (!step.gpus && racks > 2) {
+  if (!step.inference && racks > 2) {
     return { racks: 2, note: "This budget has no accelerator, so the third rack is off the bill." };
   }
   return { racks, note: "" };
@@ -144,23 +144,12 @@ export default {
       return new Response("Warp Access is required.\n", { status: 401 });
     }
     const url = new URL(request.url);
-    const q = url.searchParams;
-    const answer = url.search
-      ? {
-          perspective: PERSPECTIVES[q.get("perspective")] ? q.get("perspective") : "data-science",
-          material: ["gb", "tb", "10tb"].includes(q.get("material")) ? q.get("material") : "gb",
-          concurrency: Math.max(1, Number(q.get("concurrency") || 4)),
-          pace: q.get("pace") === "overnight" ? "overnight" : "keyboard",
-          resource: ["memory", "throughput", "gpu"].includes(q.get("resource")) ? q.get("resource") : "memory",
-          racks: ["1", "2", "3"].includes(q.get("racks")) ? q.get("racks") : "1",
-          budget: Math.max(0, Math.min(BUDGETS.length - 1, Number(q.get("budget") || 0))),
-          vastAllowed: q.get("vast") === "1" || q.get("storage") === "vast",
-          flow: q.get("flow") === "1",
-        }
-      : stateFromPath(url.pathname);
-    const canonical = pathFor(answer);
-    if (url.pathname !== canonical || url.search) {
-      return Response.redirect(new URL(canonical, url.origin).toString(), 302);
+    if (url.search) {
+      return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+    const answer = stateFromPath(url.pathname);
+    if (pathFor(answer) !== url.pathname) {
+      return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
     return new Response(page(answer, design(answer)), {
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -261,7 +250,7 @@ function page(answer, shape) {
   }
   const accelCents = accelGpus ? liqidCents(accelGpus) : null;
   if (accelCents != null) {
-    priceRows.push([`${accelGpus}-GPU system`, accelCents, "Published size-card list. 3-year slot license, warranty, and install included."]);
+    priceRows.push(["Inference system", accelCents, `Priced from the Liqid size card at ${accelGpus} units. Tenstorrent and TPU prices are not published. 3-year slot license, warranty, and install are included in the Liqid figure.`]);
   }
   const publishedCents = priceRows.reduce((sum, row) => sum + (row[1] || 0), 0);
   const priceLines = priceRows
@@ -327,7 +316,7 @@ ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p>Standard storage is Ceph or Ozone.</p>
 ${vastLink}
 <p>${answer.vastAllowed ? "VAST is allowed and not required. It is not on the bill." : "VAST is off. Allowing it does not put it on the bill."}</p>
-<p>Required: CPU cluster, ${answer.racks} ${answer.racks === "1" ? "rack" : "racks"}.${answer.gpus ? ` ${answer.gpus}-GPU system.` : " No GPUs."}</p>
+<p>Required: CPU cluster, ${answer.racks} ${answer.racks === "1" ? "rack" : "racks"}.${answer.gpus ? " Inference system." : " No inference hardware."}</p>
 <aside class="box">
   <p class="choice">Hardware</p>
   <p><strong>${money(publishedCents)}</strong> published</p>

@@ -2,9 +2,11 @@
 
 The stops are 0, 1, 1, 2, 3, 5, 8 million USD. Zero is self-support. The
 first one million buys support for the same hardware. The second one million
-is that support plus GPUs. Later stops keep the GPUs and raise the software
-budget. VAST may be allowed. It is never required. Paths name those stops.
-They do not carry a query string.
+is that support plus inference hardware. Later stops keep inference hardware
+and raise the software budget. Liqid prices that class. Tenstorrent and
+TPUs are the same class, and this bill does not publish their prices.
+The path segment is ``inf``. There is no ``gpus`` path. VAST may be
+allowed. It is never required. A path we do not recognize is not rewritten.
 """
 
 from __future__ import annotations
@@ -18,19 +20,19 @@ from signals_hardware.catalog.hbom import MFG_STRUCTURE, MFG_STRUCTURE_NOTATION
 class BudgetStep:
     index: int
     millions: int
-    gpus: bool
+    inference: bool
     title: str
     story: str
 
 
 STEPS: tuple[BudgetStep, ...] = (
-    BudgetStep(0, 0, False, "Self-support", "Open source still needs hardware. Weathership supports it. No GPUs."),
+    BudgetStep(0, 0, False, "Self-support", "Open source still needs hardware. Weathership supports it. No inference hardware."),
     BudgetStep(1, 1, False, "Supported", "One million USD in software. The same hardware."),
-    BudgetStep(2, 1, True, "Software and GPUs", "One million USD in software, plus GPUs."),
-    BudgetStep(3, 2, True, "Two million", "Two million USD in software, along with the GPUs."),
-    BudgetStep(4, 3, True, "Three million", "Three million USD in software, along with the GPUs."),
-    BudgetStep(5, 5, True, "Five million", "Five million USD in software, along with the GPUs."),
-    BudgetStep(6, 8, True, "Eight million", "Eight million USD in software, along with the GPUs."),
+    BudgetStep(2, 1, True, "Inference", "One million USD in software, plus inference hardware."),
+    BudgetStep(3, 2, True, "Two million", "Two million USD in software, along with inference hardware."),
+    BudgetStep(4, 3, True, "Three million", "Three million USD in software, along with inference hardware."),
+    BudgetStep(5, 5, True, "Five million", "Five million USD in software, along with inference hardware."),
+    BudgetStep(6, 8, True, "Eight million", "Eight million USD in software, along with inference hardware."),
 )
 
 
@@ -43,7 +45,7 @@ def step_for(index: int) -> BudgetStep:
 
 
 def gpu_ceiling(step: BudgetStep) -> int:
-    if not step.gpus:
+    if not step.inference:
         return 0
     return {1: 4, 2: 10, 3: 30, 5: 30, 8: 30}[step.millions]
 
@@ -62,7 +64,7 @@ def gpu_count(step: BudgetStep, material: str, concurrency: int) -> int:
 
 def racks_for(step: BudgetStep, asked: int) -> tuple[int, str]:
     asked = min(3, max(1, asked))
-    if not step.gpus and asked > 2:
+    if not step.inference and asked > 2:
         return 2, "This budget has no accelerator, so the third rack is off the bill."
     return asked, ""
 
@@ -73,7 +75,7 @@ def design_path(state: dict) -> str:
     if step.index <= 1:
         parts = [] if step.index == 0 else ["1m"]
     elif step.index == 2:
-        parts = ["1m", "gpus"]
+        parts = ["1m", "inf"]
     else:
         parts = [f"{step.millions}m"]
     racks = int(state.get("racks") or 1)
@@ -117,7 +119,7 @@ def _defaults() -> dict:
     }
 
 
-def parse_path(path: str) -> dict:
+def parse_path(path: str) -> dict | None:
     parts = [item for item in path.split("/") if item]
     state = _defaults()
     if not parts:
@@ -126,19 +128,19 @@ def parse_path(path: str) -> dict:
     if slug == "self-support":
         state["budget"] = 0
     elif slug == "1m":
-        if parts[:1] == ["gpus"]:
+        if parts[:1] == ["inf"]:
             parts.pop(0)
             state["budget"] = 2
         else:
             state["budget"] = 1
     elif slug.endswith("m") and slug[:-1].isdigit():
         millions = int(slug[:-1])
-        found = next((item.index for item in STEPS if item.millions == millions and item.gpus), None)
+        found = next((item.index for item in STEPS if item.millions == millions and item.inference), None)
         if found is None:
-            return _defaults()
+            return None
         state["budget"] = found
     else:
-        return _defaults()
+        return None
     if len(parts) >= 2 and parts[0] == "racks" and parts[1] in {"1", "2", "3"}:
         state["racks"] = int(parts[1])
         parts = parts[2:]
@@ -154,6 +156,11 @@ def parse_path(path: str) -> dict:
         state["concurrency"] = int(parts[3])
         state["pace"] = parts[4]
         state["resource"] = parts[5]
+        parts = parts[6:]
+    if parts:
+        return None
+    if design_path(state) != path:
+        return None
     return state
 
 
@@ -187,10 +194,13 @@ def respond(
         required.append(
             {
                 "role": "assembly",
-                "name": f"{gpus}-GPU system",
+                "name": "Inference system",
                 "quantity": 1,
                 "required": True,
-                "note": "Fancy hardware. It arrives with the software budget, and it leaves when the budget drops below it.",
+                "note": (
+                    f"Priced from the Liqid size card at {gpus} units. "
+                    "Tenstorrent and TPUs are the same class. Their prices are not published."
+                ),
             }
         )
     allowed = []

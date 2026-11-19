@@ -6,8 +6,12 @@ def test_the_phone_page_uses_the_same_stops() -> None:
 
     text = Path("workers/zcfg/src/index.js").read_text()
     assert "Open source still needs hardware" in text
-    assert "Five million USD in software, along with the GPUs." in text
-    assert "Eight million USD in software, along with the GPUs." in text
+    assert "Five million USD in software, along with inference hardware." in text
+    assert "Eight million USD in software, along with inference hardware." in text
+    assert '["1m", "inf"]' in text
+    assert '["1m", "gpus"]' not in text
+    assert '=== "gpus"' not in text
+    assert "Response.redirect" not in text
     assert "Allow VAST" in text
     assert "not required" in text
     assert 'type="range"' not in text
@@ -19,18 +23,19 @@ def test_the_phone_page_uses_the_same_stops() -> None:
 
 def test_the_schedule_is_fibonacci_millions() -> None:
     assert [step.millions for step in STEPS] == [0, 1, 1, 2, 3, 5, 8]
-    assert [step.gpus for step in STEPS] == [False, False, True, True, True, True, True]
+    assert [step.inference for step in STEPS] == [False, False, True, True, True, True, True]
 
 
 def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 0}) == "/"
     assert design_path({"budget": 1}) == "/1m"
-    assert design_path({"budget": 2}) == "/1m/gpus"
+    assert design_path({"budget": 2}) == "/1m/inf"
     assert design_path({"budget": 5, "racks": 2, "vast_allowed": True}) == "/5m/racks/2/vast"
     assert design_path({"budget": 6, "flow": True}) == "/8m/flow"
-    assert parse_path("/1m/gpus")["budget"] == 2
+    assert parse_path("/1m/inf")["budget"] == 2
+    assert parse_path("/1m/gpus") is None
     assert parse_path("/8m/racks/3/vast/flow")["budget"] == 6
-    assert design_path(parse_path("/2m/racks/1")) == "/2m"
+    assert parse_path("/2m/racks/1") is None
 
 
 def test_self_support_and_the_first_million_share_hardware() -> None:
