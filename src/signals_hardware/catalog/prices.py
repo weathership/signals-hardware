@@ -75,9 +75,12 @@ def liqid_msrp_cents(gpus: int) -> int | None:
 
 
 def accelerator_gpus(racks: int, asked: int) -> int:
+    """The budget chooses the GPU count. A rack count does not add one."""
     if asked >= 30:
         return 30
-    if asked > 0 or racks >= 3:
+    if asked >= 10:
+        return 10
+    if asked > 0:
         return 4
     return 0
 
@@ -110,8 +113,6 @@ def estimate(racks: int, asked_gpus: int = 0, storage: str = "standard", flow: b
                 "Published size-card list. 3-year slot license, warranty, and install included.",
             )
         )
-    if storage == "vast":
-        hardware.append(PriceLine("VAST enclosure", None, "No published appliance price."))
     software = [SOFTWARE_BASE]
     if flow:
         software.append(SOFTWARE_FLOW)

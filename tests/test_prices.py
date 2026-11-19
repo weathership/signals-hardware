@@ -35,10 +35,12 @@ def test_software_stays_out_of_the_hardware_total() -> None:
     assert card["hardware"]["published_cents"] == COLFAX_CX22865G_BASE_CENTS + 147_594_200
 
 
-def test_three_racks_add_the_four_gpu_system() -> None:
+def test_racks_do_not_add_a_gpu_system() -> None:
     card = estimate(3, 0)
-    assert accelerator_gpus(3, 0) == 4
-    assert card["hardware"]["published_cents"] == COLFAX_CX22865G_BASE_CENTS + 28_095_000
+    assert accelerator_gpus(3, 0) == 0
+    assert card["hardware"]["published_cents"] == COLFAX_CX22865G_BASE_CENTS
+    with_gpus = estimate(3, 4)
+    assert with_gpus["hardware"]["published_cents"] == COLFAX_CX22865G_BASE_CENTS + 28_095_000
 
 
 def test_thirty_gpus_use_the_high_end_of_the_list() -> None:
@@ -47,7 +49,6 @@ def test_thirty_gpus_use_the_high_end_of_the_list() -> None:
     assert "not applied" in card["software"]["lines"][-1].note
 
 
-def test_vast_is_a_line_without_a_price() -> None:
-    card = estimate(1, 0, "vast")
-    assert card["hardware"]["published_cents"] == 0
-    assert any(line.cents is None and line.label.startswith("VAST") for line in card["hardware"]["lines"])
+def test_vast_is_not_a_required_hardware_line() -> None:
+    card = estimate(2, 0, "vast")
+    assert all(not line.label.startswith("VAST") for line in card["hardware"]["lines"])

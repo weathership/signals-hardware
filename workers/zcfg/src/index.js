@@ -1,6 +1,41 @@
 // Warp Access sits in front of this worker. The page asks what the work is.
 // Storage is named because the two paths reject different heat. Compute vendors stay off the summary card.
 
+const BUDGETS = [
+  { millions: 0, gpus: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it. No GPUs." },
+  { millions: 1, gpus: false, title: "Supported", story: "One million USD in software. The same hardware." },
+  { millions: 1, gpus: true, title: "Software and GPUs", story: "One million USD in software, plus GPUs." },
+  { millions: 2, gpus: true, title: "Two million", story: "Two million USD in software, along with the GPUs." },
+  { millions: 3, gpus: true, title: "Three million", story: "Three million USD in software, along with the GPUs." },
+];
+
+function budgetOf(index) {
+  const at = Math.max(0, Math.min(BUDGETS.length - 1, Number(index) || 0));
+  return { index: at, ...BUDGETS[at] };
+}
+
+function gpuCeiling(step) {
+  if (!step.gpus) return 0;
+  return { 1: 4, 2: 10, 3: 30 }[step.millions];
+}
+
+function gpuCount(step, material, concurrency) {
+  const cap = gpuCeiling(step);
+  if (!cap) return 0;
+  const asked = material === "10tb" || concurrency >= 16 ? cap : 4;
+  if (asked >= 30) return 30;
+  if (asked >= 10) return 10;
+  return 4;
+}
+
+function racksFor(step, asked) {
+  const racks = Math.min(3, Math.max(1, Number(asked) || 1));
+  if (!step.gpus && racks > 2) {
+    return { racks: 2, note: "This budget has no accelerator, so the third rack is off the bill." };
+  }
+  return { racks, note: "" };
+}
+
 const PERSPECTIVES = {
   "data-science": {
     label: "Data science",
@@ -54,8 +89,9 @@ export default {
       concurrency: Math.max(1, Number(q.get("concurrency") || 4)),
       pace: q.get("pace") === "overnight" ? "overnight" : "keyboard",
       resource: ["memory", "throughput", "gpu"].includes(q.get("resource")) ? q.get("resource") : "memory",
-      racks: ["1", "2", "3"].includes(q.get("racks")) ? q.get("racks") : "2",
-      storage: q.get("storage") === "vast" ? "vast" : "standard",
+      racks: ["1", "2", "3"].includes(q.get("racks")) ? q.get("racks") : "1",
+      budget: Math.max(0, Math.min(4, Number(q.get("budget") || 0))),
+      vastAllowed: q.get("vast") === "1" || q.get("storage") === "vast",
       flow: q.get("flow") === "1",
     };
     return new Response(page(answer, design(answer)), {
@@ -102,6 +138,9 @@ function design(answer) {
 }
 
 function page(answer, shape) {
+  const step = budgetOf(answer.budget);
+  const fit = racksFor(step, answer.racks);
+  answer = { ...answer, racks: String(fit.racks), gpus: gpuCount(step, answer.material, answer.concurrency), flow: step.millions > 0 && answer.flow };
   const lens = PERSPECTIVES[answer.perspective];
   const options = Object.entries(PERSPECTIVES)
     .map(([id, row]) => `<option value="${id}"${id === answer.perspective ? " selected" : ""}>${row.label}</option>`)
@@ -120,24 +159,18 @@ function page(answer, shape) {
     2: { hbom: 5.4, lines: "Those masters, plus one 2U four-node chassis, 3000 W redundant supply" },
     3: { hbom: 10.35, lines: "That cluster, plus a 4-GPU accelerator at 4.95 kW" },
   };
-  const rack = racks[answer.racks];
+  const rack = Number(answer.racks) >= 2 ? racks[2] : racks[1];
   const rsl = 0.5 * Number(answer.racks);
-  const storageKw = answer.storage === "vast" ? 0.85 : 0;
-  const hvacStandard = Math.round((rack.hbom + rsl) * 100) / 100;
-  const hvacVast = Math.round((rack.hbom + rsl + 0.85) * 100) / 100;
-  const hvac = answer.storage === "vast" ? hvacVast : hvacStandard;
-  const keep = `perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${answer.storage}&flow=${answer.flow ? "1" : "0"}`;
+  const hvac = Math.round((rack.hbom + rsl) * 100) / 100;
+  const keep = `budget=${step.index}&vast=${answer.vastAllowed ? "1" : "0"}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&flow=${answer.flow ? "1" : "0"}`;
   const rackLinks = [1, 2, 3]
     .map((count) => `<a class="${String(count) === answer.racks ? "on" : ""}" href="/?racks=${count}&${keep}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
     .join("");
-  const storageLinks = ["standard", "vast"]
-    .map((id) => `<a class="${answer.storage === id ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${id}&flow=${answer.flow ? "1" : "0"}">${id === "vast" ? "VAST upgrade" : "Standard storage"}</a>`)
-    .join("");
-  const flowLink = `<a class="${answer.flow ? "on" : ""}" href="/?racks=${answer.racks}&perspective=${answer.perspective}&material=${answer.material}&concurrency=${answer.concurrency}&pace=${answer.pace}&resource=${answer.resource}&storage=${answer.storage}&flow=${answer.flow ? "0" : "1"}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
+  const vastLink = `<a class="${answer.vastAllowed ? "on" : ""}" href="/?racks=${answer.racks}&${keep.replace(`vast=${answer.vastAllowed ? "1" : "0"}`, `vast=${answer.vastAllowed ? "0" : "1"}`)}">${answer.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
+  const flowLink = `<a class="${answer.flow ? "on" : ""}" href="/?racks=${answer.racks}&${keep.replace(`flow=${answer.flow ? "1" : "0"}`, `flow=${answer.flow ? "0" : "1"}`)}">${answer.flow ? "Flow management on" : "Add flow management"}</a>`;
   // Liqid size card, 14 Oct 2026: base + per GPU + per chassis + memory bundles.
   const liqid = { base: 7625000, perGpu: 3700000, perChassis: 5670000, perMem: 1993200 };
-  const askedGpus = shape.gpus >= 30 ? 30 : shape.gpus > 0 ? 4 : 0;
-  const accelGpus = askedGpus >= 30 ? 30 : askedGpus > 0 || Number(answer.racks) >= 3 ? 4 : 0;
+  const accelGpus = answer.gpus;
   const liqidCents = (gpus) => {
     if (gpus < 4 || gpus > 30 || (gpus - 4) % 2) return null;
     const chassis = Math.ceil(gpus / 10);
@@ -158,14 +191,14 @@ function page(answer, shape) {
   if (accelCents != null) {
     priceRows.push([`${accelGpus}-GPU system`, accelCents, "Published size-card list. 3-year slot license, warranty, and install included."]);
   }
-  if (answer.storage === "vast") priceRows.push(["VAST enclosure", null, "No published appliance price."]);
   const publishedCents = priceRows.reduce((sum, row) => sum + (row[1] || 0), 0);
   const priceLines = priceRows
     .map((row) => `<p>${row[0]} <strong>${row[1] == null ? "not published" : money(row[1])}</strong>. ${row[2]}</p>`)
     .join("");
-  const softwareRows = [
-    ["Base and Data Services", "contact sales", "On-premises annual subscription."],
-  ];
+  const budgetCents = step.millions * 100000000;
+  const softwareRows = step.millions === 0
+    ? [["Self-support", "$0", "Weathership. Open source, no Cloudera subscription."]]
+    : [["Software budget", money(budgetCents), "Cloudera support. This is the budget target, not a list price."]];
   if (answer.flow) {
     softwareRows.push(["Flow Management", "contact sales", "On-premises subscription. The public-cloud CCU rate is a different meter."]);
   }
@@ -178,7 +211,7 @@ function page(answer, shape) {
   const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
-        const extra = kind === "hvac" ? 0.5 * count + storageKw : 0;
+        const extra = kind === "hvac" ? 0.5 * count : 0;
         const height = (racks[count].hbom + extra) * 3;
         return `<rect x="${origin + (count - 1) * 22}" y="${148 - height}" width="16" height="${height}" fill="${String(count) === answer.racks ? "#96a2fc" : "#3d4658"}"/>`;
       })
@@ -196,10 +229,16 @@ function page(answer, shape) {
   aside { margin: 1rem 0; }
   label { display: block; margin: 1rem 0; }
   select, input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.4rem; font: inherit; padding: 0.8rem; border-radius: 12px; }
+  input[type="range"] { padding: 0; min-height: 2.4rem; }
   a, button { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; }
   a.on, button { background: #96a2fc; color: #090b0e; border: 0; }
   svg { width: 100%; height: auto; display: block; }
 </style></head><body><main>
+<label class="choice">Software budget
+  <input id="budget" type="range" min="0" max="4" step="1" value="${step.index}" aria-valuetext="${step.title}">
+</label>
+<p>${step.story}</p>
+<p>0 self-support · $1M supported · $1M and GPUs · $2M and GPUs · $3M and GPUs</p>
 <h1>${answer.racks} ${answer.racks === "1" ? "rack" : "racks"} of compute</h1>
 <svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks">
   <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
@@ -212,24 +251,28 @@ function page(answer, shape) {
 </svg>
 <p class="choice">How many racks</p>
 ${rackLinks}
+${fit.note ? `<p>${fit.note}</p>` : ""}
 <p class="choice">Storage</p>
-${storageLinks}
+<p>Standard storage is Ceph or Ozone.</p>
+${vastLink}
+<p>${answer.vastAllowed ? "VAST is allowed and not required. It is not on the bill." : "VAST is off. Allowing it does not put it on the bill."}</p>
+<p>Required: CPU cluster, ${answer.racks} ${answer.racks === "1" ? "rack" : "racks"}.${answer.gpus ? ` ${answer.gpus}-GPU system.` : " No GPUs."}</p>
 <aside class="box">
   <p class="choice">Hardware</p>
   <p><strong>${money(publishedCents)}</strong> published</p>
   ${priceLines}
 </aside>
 <aside class="box">
-  <p class="choice">Cloudera software</p>
+  <p class="choice">Software</p>
   <p>Separate from the hardware. Annual subscription.</p>
   ${softwareLines}
 </aside>
-<p>This rack's HVAC is ${hvac} kW. Standard storage, Ceph or Ozone, is ${hvacStandard} kW. The VAST upgrade is ${hvacVast} kW.</p>
+<p>This rack's HVAC is ${hvac} kW. Standard storage, Ceph or Ozone, is on the worker disks. VAST heat is not in this figure.</p>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
-<p>HVAC for Standard storage, Ceph or Ozone, is ${hvacStandard} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. HVAC for the VAST upgrade is ${hvacVast} kW. The extra 850 W is one Ceres enclosure and is an externality, not part of the bill.</p>
-<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is ${answer.storage === "vast" ? "27U, or 30U if NiFi is on" : "26U, or 29U if NiFi is on"}. Standard storage adds no rack units. VAST adds 1U. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
+<p>HVAC for Standard storage, Ceph or Ozone, is ${hvac} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. A VAST enclosure is 850 W and 1U when a later choice puts it on the bill.</p>
+<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if NiFi is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 ${flowLink}
-<p>Kudu and Iceberg are assumed. ${answer.storage === "vast" ? "Iceberg sits on VAST. Kudu tablets stay on the worker disks." : "Standard storage is Ceph or Ozone. Iceberg uses that store. Kudu tablets stay on the worker disks."} Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
+<p>Kudu and Iceberg are assumed. Standard storage is Ceph or Ozone. Iceberg uses that store. Kudu tablets stay on the worker disks. Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
 <p>${answer.flow ? "Flow management adds three 1U edge hosts for NiFi, off the Kudu disks. That is 15U of CPU hosts." : "Flow management is off. Turn it on if streams must be ingested before they land."}</p>
 <aside>
   <p>${lens.label}</p>
@@ -238,8 +281,9 @@ ${flowLink}
   <p><strong>${shape.power} kW</strong> planning power. ${shape.storageTb} TB in on-prem object storage.</p>
 </aside>
 <form method="get">
+  <input type="hidden" name="budget" value="${step.index}">
   <input type="hidden" name="racks" value="${answer.racks}">
-  <input type="hidden" name="storage" value="${answer.storage}">
+  <input type="hidden" name="vast" value="${answer.vastAllowed ? "1" : "0"}">
   <input type="hidden" name="flow" value="${answer.flow ? "1" : "0"}">
   <label>The work <select name="perspective">${options}</select></label>
   <label>${lens.material}
@@ -265,5 +309,12 @@ ${flowLink}
   </label>
   <button type="submit">Update the cluster</button>
 </form>
+<script>
+document.getElementById("budget").addEventListener("change", (event) => {
+  const next = new URL(location.href);
+  next.searchParams.set("budget", event.target.value);
+  location.href = next.pathname + next.search;
+});
+</script>
 </main></body></html>`;
 }

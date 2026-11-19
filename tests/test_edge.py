@@ -73,8 +73,8 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "800 W" in text
     assert "860 W" in text
     assert "0.5" in text
-    assert "Cloudera software" in text
-    assert text.index("Hardware") < text.index("Cloudera software")
+    assert "Software budget" in text
+    assert text.index(">Hardware<") < text.index(">Software<")
     assert "Separate from the hardware" in text
     assert "925650" in text
     assert "contact sales" in text
@@ -86,7 +86,6 @@ def test_worker_requires_access_and_does_not_name_the_lab() -> None:
     assert "Ceph or Ozone" in text
     assert "850 W" in text
     assert "externality" in text
-    assert "0.85" in text
     assert "NiFi" in text
     assert "192.168.1.55" not in text
     assert "50951" not in text
