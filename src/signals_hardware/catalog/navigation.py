@@ -102,7 +102,7 @@ def links_for(state: dict) -> tuple[NavLink, ...]:
                 "Cluster",
                 "16-bay shelf",
                 CEPH_16_URL,
-                "The priced Colfax shelf for this store. Drives are not included.",
+                "The priced Colfax shelf is the enclosure. Drives are not included, and the shelf is empty until the bays have disks.",
                 False,
             )
         )
@@ -112,7 +112,7 @@ def links_for(state: dict) -> tuple[NavLink, ...]:
                 "Cluster",
                 "60-bay shelf",
                 CEPH_60_URL,
-                "The priced Colfax shelf for this store. Drives are not included.",
+                "The priced Colfax shelf is the enclosure. Drives are not included, and the shelf is empty until the bays have disks.",
                 False,
             )
         )

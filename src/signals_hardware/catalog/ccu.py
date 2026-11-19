@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from signals_hardware.catalog.budget import racks_for, step_for
 from signals_hardware.catalog.servers import EDGE, WORKER, bin_label
 from signals_hardware.catalog.small_inference import Source
+from signals_hardware.catalog.storage import POLARIS_COMPUTE
 
 METRICS_URL = (
     "https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html"
@@ -106,7 +107,20 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
             )
         )
     rows.append(
-        CcuLine("Ceph shelf", 1, False, "A disk shelf, not a server running Cloudera.")
+        CcuLine(
+            "Ceph shelf",
+            1,
+            False,
+            "A disk shelf, not a server running Cloudera. The enclosure is empty until the bays have disks.",
+        )
+    )
+    rows.append(
+        CcuLine(
+            "Polaris",
+            0,
+            False,
+            POLARIS_COMPUTE + " The host count is not published, so nothing is added here.",
+        )
     )
     if state.get("vast_allowed") and (state.get("material") or "tb") == "2pb":
         rows.append(

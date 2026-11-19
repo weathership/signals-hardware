@@ -37,6 +37,14 @@ KUDU_NVME = (
     "Each master keeps data and its log on two separate disks, "
     "with NVMe or SSD for that log when the workload has a latency target."
 )
+SHELF_EMPTY = "The shelf is empty until the bays have disks, and those disks are not in this price."
+FLASH_WITH_ICEBERG = (
+    "Solid-state or flash is the recommended disk for operational tables that pair with open tables on Ceph."
+)
+POLARIS_COMPUTE = (
+    "Polaris needs server-grade compute for the Iceberg REST catalog. "
+    "That compute is not a disk and is not a Cloudera CCU."
+)
 
 STANDARD = "standard"
 VAST = "vast"

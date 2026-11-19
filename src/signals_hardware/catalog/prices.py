@@ -102,12 +102,12 @@ def ceph_line(material: str) -> PriceLine:
         return PriceLine(
             "Ceph shelf",
             COLFAX_CEPH_16_CENTS,
-            "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included.",
+            "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included. The shelf is empty until the bays have disks.",
         )
     return PriceLine(
         "Ceph shelf",
         COLFAX_CEPH_60_CENTS,
-        "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included.",
+        "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks.",
     )
 
 

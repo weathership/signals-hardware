@@ -164,9 +164,9 @@ function summaryDocument(step, here) {
     rows.push(["Software", "Machine learning", "https://www.cloudera.com/products/enterprise-ai/ai.html", "Machine learning overview. Not a priced subscription."]);
   }
   if (here.material === "tb") {
-    rows.push(["Cluster", "16-bay shelf", "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx", "The priced Colfax shelf for this store. Drives are not included."]);
+    rows.push(["Cluster", "16-bay shelf", "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx", "The priced Colfax shelf is the enclosure. Drives are not included, and the shelf is empty until the bays have disks."]);
   } else {
-    rows.push(["Cluster", "60-bay shelf", "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx", "The priced Colfax shelf for this store. Drives are not included."]);
+    rows.push(["Cluster", "60-bay shelf", "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx", "The priced Colfax shelf is the enclosure. Drives are not included, and the shelf is empty until the bays have disks."]);
   }
   if (here.material === "2pb" && here.vastAllowed) {
     rows.push(["Cluster", "VAST enclosure", "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md", "Allowance. The price is not in the schedule."]);
@@ -248,7 +248,8 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   if (here.workstationAllowed) {
     rows.push(["Workstation", "1", "Outside", "A Tinybox or a Mac Studio. Workstations do not count toward the Cloudera CCU total."]);
   }
-  rows.push(["Ceph shelf", "1", "Outside", "A disk shelf, not a server running Cloudera."]);
+  rows.push(["Ceph shelf", "1", "Outside", "A disk shelf, not a server running Cloudera. The enclosure is empty until the bays have disks."]);
+  rows.push(["Polaris", "0", "Outside", "Polaris needs server-grade compute for the Iceberg REST catalog. That compute is not a disk and is not a Cloudera CCU. The host count is not published, so nothing is added here."]);
   if (vast) {
     rows.push(["VAST", "1", "Outside", "Partnership data platform, not a CCU node. The price is not in this schedule."]);
   }
@@ -363,9 +364,9 @@ function page(answer) {
     priceRows.push(["Four-node chassis, base platform", 925650, "Colfax CX22865g-X6. Processors and memory are not included."]);
   }
   if (material === "tb") {
-    priceRows.push(["Ceph shelf", 257433, "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included."]);
+    priceRows.push(["Ceph shelf", 257433, "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included. The shelf is empty until the bays have disks."]);
   } else {
-    priceRows.push(["Ceph shelf", 938929, "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included."]);
+    priceRows.push(["Ceph shelf", 938929, "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks."]);
   }
   const accelCents = gpus ? liqidCents(gpus) : null;
   if (accelCents != null) {
@@ -395,8 +396,8 @@ function page(answer) {
     .map((row) => `<p>${row[0]} <strong>${row[1]}</strong>. ${row[2]}</p>`)
     .join("");
   const shelf = material === "tb"
-    ? { cents: 257433, note: "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included." }
-    : { cents: 938929, note: "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included." };
+    ? { cents: 257433, note: "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included. The shelf is empty until the bays have disks." }
+    : { cents: 938929, note: "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks." };
   const hbm = (units) => units * 144;
   const fits = (units) => hbm(units) >= 1061;
   const tradeoffs = [];
@@ -517,7 +518,7 @@ ${tradeoffLines}
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. The <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> is 0.5 kW. This selection adds ${rsl} kW from that load. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
 <p>HVAC is ${hvac} kW: the compute bill plus the Rack Unit load. Ceph or Ozone: Ceph is the shelf above, and Ozone stays on the workers. VAST is not in this schedule. When it is allowed, at 2 PB and up, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
 <p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if flow management is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
-<p>Open tables sit on the Ceph shelf. Operational tables may share the worker disks. Their log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Control nodes keep table data and that log on two separate disks when latency matters. Colfax or ICC builds the same CPU bill. The other is not added.</p>
+<p>Open tables sit on Ceph. The priced line is the enclosure, and the shelf is empty until the bays have disks. Solid-state or flash is the recommended disk for operational tables that pair with those open tables. Their log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Polaris needs server-grade compute for the Iceberg REST catalog. That compute is not a disk and is not part of the Cloudera CCU total. Colfax or ICC builds the same CPU bill. The other is not added.</p>
 <p>${billedFlow ? "Flow adds three 1U edge hosts, off the table-log disks. That is 15U of CPU hosts." : "Flow is off the CPU bill. Turn it on when data must be shaped before it lands."}</p>
 </main></body></html>`;
 }
