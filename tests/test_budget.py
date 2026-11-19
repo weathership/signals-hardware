@@ -14,7 +14,7 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert "Response.redirect" not in text
     assert "Allow VAST" in text
     assert "priced in" in text
-    assert "not part of this schedule" in text
+    assert "not in the schedule" in text
     assert 'type="range"' not in text
     assert 'max="4"' not in text
     assert "millions: 5" in text

@@ -297,6 +297,50 @@ function page(answer, shape) {
   const softwareLines = softwareRows
     .map((row) => `<p>${row[0]} <strong>${row[1]}</strong>. ${row[2]}</p>`)
     .join("");
+  const shelf = answer.material === "tb"
+    ? { cents: 257433, note: "Colfax CX31612s-JBOD, 16 bays, 3U. Base platform, drives not included." }
+    : { cents: 938929, note: "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included." };
+  const hbm = (units) => units * 144;
+  const fits = (units) => hbm(units) >= 1061;
+  const tradeoffs = [];
+  tradeoffs.push({
+    heuristic: "software_unpriced",
+    detail: "Published Cloudera rates for the selected capabilities sum to $0. Five million is only the stop labeled 5.",
+  });
+  if (!accelGpus) {
+    tradeoffs.push({ heuristic: "inference_card", detail: "No inference hardware on this stop." });
+  } else if (fits(accelGpus)) {
+    tradeoffs.push({
+      heuristic: "inference_card",
+      detail: `${accelGpus} inference units hold ${hbm(accelGpus).toLocaleString("en-US")} GB. The checkpoint is about 1,061 GB, so this card holds Mistral Large 4. The Liqid list price is ${money(liqidCents(accelGpus))}.`,
+    });
+  } else {
+    tradeoffs.push({
+      heuristic: "inference_card",
+      detail: `${accelGpus} inference units hold ${hbm(accelGpus).toLocaleString("en-US")} GB. The checkpoint is about 1,061 GB, so this card does not hold Mistral Large 4. The list price of this card is ${money(liqidCents(accelGpus))}.`,
+    });
+  }
+  if (answer.postTraining) {
+    tradeoffs.push({
+      heuristic: "post_training",
+      detail: fits(accelGpus)
+        ? "Adapter post-training reuses this inference system. Added capital is $0. Full post-training is 16,000 GB. Thirty units hold 4,320 GB, so that job does not fit a priced card."
+        : `Post-training needs 8 units, 1,152 GB, to hold the 1,061 GB checkpoint. This stop prices ${accelGpus} units. That gap is hardware, not a Cloudera allocation.`,
+    });
+  }
+  tradeoffs.push({
+    heuristic: "ceph_shelf",
+    detail: `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
+  });
+  tradeoffs.push({
+    heuristic: "vast_step",
+    detail: answer.material !== "2pb"
+      ? "VAST fits at 2 PB and up."
+      : answer.vastAllowed
+        ? "VAST is a step, not a slope. Its price is not in the schedule."
+        : "Allow VAST when the store is 2 PB and up. It will need to be priced in.",
+  });
+  const tradeoffLines = tradeoffs.map((row) => `<p>${row.detail}</p>`).join("");
   const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
@@ -344,13 +388,10 @@ ${fit.note ? `<p>${fit.note}</p>` : ""}
 ${dataScienceLink}
 ${graphLink}
 ${postLink}
-<p>These selections do not set the software budget. Published Cloudera rates for them sum to $0. Five million is only the stop labeled 5.</p>
-<p>${answer.postTraining ? (answer.gpus >= ML4_UNITS ? "Post-training of adapters reuses this inference system. Added capital is $0. Full post-training is 1 trillion parameters × 16 bytes = 16,000 GB. Thirty units hold 4,320 GB, so that job does not fit a priced card." : "Post-training needs the eight-unit card that holds the 1,061 GB checkpoint. This stop does not include it. That gap is hardware, not a Cloudera allocation.") : ""}</p>
 <p class="choice">Storage</p>
 ${answer.material === "2pb" ? vastLink : ""}
-<p>Ceph is a Colfax shelf: 16 bays for terabytes, 60 bays for petabytes and above. The price is the base platform, before drives. Ozone stays on the workers and is not a separate shelf.</p>
-<p>${answer.material !== "2pb" ? "VAST fits at 2 PB and up." : answer.vastAllowed ? "VAST is allowed. It will need to be priced in. It is not part of this schedule and not on the hardware total." : "Allow VAST when the store is 2 PB and up. It will need to be priced in, and it is not part of this schedule."}</p>
-<p>Optimal system: a Cloudera cluster and, from the inference stops on, Mistral Large 4. ${answer.gpus >= ML4_UNITS ? "Eight inference units are the smallest priced step that holds the ML4 weights, about 1,061 GB." : answer.gpus ? "This stop's inference card is below that fit." : "No inference hardware on this stop."}</p>
+<p class="choice">Tradeoffs</p>
+${tradeoffLines}
 <p>Required: CPU cluster, ${answer.racks} ${answer.racks === "1" ? "rack" : "racks"}.${answer.gpus ? " Inference system." : " No inference hardware."}</p>
 ${answer.material === "2pb" && answer.vastAllowed ? "<p>VAST is a step in the budget, not a slope. The published total stops before it.</p>" : ""}
 <aside class="box">
