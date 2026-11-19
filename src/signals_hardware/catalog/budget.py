@@ -54,7 +54,9 @@ def gpu_count(step: BudgetStep, material: str, concurrency: int) -> int:
     cap = gpu_ceiling(step)
     if cap == 0:
         return 0
-    asked = cap if material == "10tb" or concurrency >= 16 else 4
+    # Terabytes stay on the smallest inference system. Petabytes, and 2 PB
+    # and up, take the ceiling this stop will price.
+    asked = cap if material in {"pb", "2pb"} or concurrency >= 16 else 4
     if asked >= 30:
         return 30
     if asked >= 10:
@@ -81,18 +83,18 @@ def design_path(state: dict) -> str:
     racks = int(state.get("racks") or 1)
     if racks != 1:
         parts += ["racks", str(min(3, max(2, racks)))]
-    if state.get("vast_allowed"):
-        parts.append("vast")
-    if state.get("flow"):
-        parts.append("flow")
     perspective = state.get("perspective") or "data-science"
-    material = state.get("material") or "gb"
+    material = state.get("material") or "tb"
     concurrency = int(state.get("concurrency") or 4)
     pace = state.get("pace") or "keyboard"
     resource = state.get("resource") or "memory"
+    if state.get("vast_allowed") and material == "2pb":
+        parts.append("vast")
+    if state.get("flow"):
+        parts.append("flow")
     if (perspective, material, concurrency, pace, resource) != (
         "data-science",
-        "gb",
+        "tb",
         4,
         "keyboard",
         "memory",
@@ -112,7 +114,7 @@ def _defaults() -> dict:
         "vast_allowed": False,
         "flow": False,
         "perspective": "data-science",
-        "material": "gb",
+        "material": "tb",
         "concurrency": 4,
         "pace": "keyboard",
         "resource": "memory",
@@ -157,6 +159,8 @@ def parse_path(path: str) -> dict | None:
         state["pace"] = parts[4]
         state["resource"] = parts[5]
         parts = parts[6:]
+    if state.get("vast_allowed") and state.get("material") != "2pb":
+        return None
     if parts:
         return None
     if design_path(state) != path:
@@ -169,7 +173,7 @@ def respond(
     racks: int = 1,
     vast_allowed: bool = False,
     flow: bool = False,
-    material: str = "gb",
+    material: str = "tb",
     concurrency: int = 4,
 ) -> dict:
     step = step_for(index)
@@ -204,16 +208,21 @@ def respond(
             }
         )
     allowed = []
-    if vast_allowed:
+    vast_fits = material == "2pb"
+    if vast_allowed and not vast_fits:
+        notes.append("VAST fits at 2 PB and up.")
+    if vast_allowed and vast_fits:
         allowed.append(
             {
                 "role": "assembly",
                 "name": "VAST enclosure",
                 "quantity": 1,
                 "required": False,
-                "note": "Allowed, not required. It is not on the bill.",
+                "note": "VAST will need to be priced in. It is not part of this schedule.",
             }
         )
+    if material == "2pb" and gpus and gpus < 30:
+        notes.append("2 PB and up is the top of this schedule.")
     return {
         "index": step.index,
         "millions": step.millions,
@@ -224,7 +233,7 @@ def respond(
         "gpus": gpus,
         "racks": used_racks,
         "flow": flow_on,
-        "vast_allowed": vast_allowed,
+        "vast_allowed": bool(vast_allowed and vast_fits),
         "vast_required": False,
         "vast_included": False,
         "notes": notes,

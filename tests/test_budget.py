@@ -13,7 +13,8 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert '=== "gpus"' not in text
     assert "Response.redirect" not in text
     assert "Allow VAST" in text
-    assert "not required" in text
+    assert "priced in" in text
+    assert "not part of this schedule" in text
     assert 'type="range"' not in text
     assert 'max="4"' not in text
     assert "millions: 5" in text
@@ -30,11 +31,14 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 0}) == "/"
     assert design_path({"budget": 1}) == "/1m"
     assert design_path({"budget": 2}) == "/1m/inf"
-    assert design_path({"budget": 5, "racks": 2, "vast_allowed": True}) == "/5m/racks/2/vast"
+    assert design_path({"budget": 5, "racks": 2, "vast_allowed": True, "material": "2pb"}) == (
+        "/5m/racks/2/vast/work/data-science/2pb/4/keyboard/memory"
+    )
+    assert parse_path("/5m/vast") is None
     assert design_path({"budget": 6, "flow": True}) == "/8m/flow"
     assert parse_path("/1m/inf")["budget"] == 2
     assert parse_path("/1m/gpus") is None
-    assert parse_path("/8m/racks/3/vast/flow")["budget"] == 6
+    assert parse_path("/8m/racks/3/flow")["budget"] == 6
     assert parse_path("/2m/racks/1") is None
 
 
@@ -58,9 +62,9 @@ def test_the_second_one_million_adds_gpus_without_raising_software() -> None:
 
 
 def test_raising_the_budget_can_grow_gpus_and_lowering_it_removes_them() -> None:
-    assert gpu_count(STEPS[3], "10tb", 16) == 10
-    assert gpu_count(STEPS[4], "10tb", 16) == 30
-    high = respond(4, material="10tb", concurrency=16)
+    assert gpu_count(STEPS[3], "pb", 4) == 10
+    assert gpu_count(STEPS[4], "2pb", 4) == 30
+    high = respond(4, material="pb", concurrency=4)
     dropped = respond(1, material="10tb", concurrency=16, racks=3)
     assert high["gpus"] == 30
     assert dropped["gpus"] == 0
@@ -68,11 +72,16 @@ def test_raising_the_budget_can_grow_gpus_and_lowering_it_removes_them() -> None
     assert dropped["notes"]
 
 
-def test_vast_is_allowed_and_not_required() -> None:
-    design = respond(4, vast_allowed=True)
+def test_vast_is_priced_in_only_at_2pb() -> None:
+    below = respond(4, vast_allowed=True, material="tb")
+    assert below["vast_allowed"] is False
+    assert below["hbom"]["allowed"] == []
+    assert any("2 PB" in note for note in below["notes"])
+    design = respond(6, vast_allowed=True, material="2pb")
     assert design["vast_allowed"] is True
     assert design["vast_required"] is False
     assert design["vast_included"] is False
-    assert design["hbom"]["allowed"][0]["name"] == "VAST enclosure"
-    assert design["hbom"]["allowed"][0]["required"] is False
-    assert respond(4, vast_allowed=False)["hbom"]["allowed"] == []
+    note = design["hbom"]["allowed"][0]["note"]
+    assert "priced in" in note
+    assert "not part of this schedule" in note
+    assert design["gpus"] == 30

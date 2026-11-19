@@ -24,7 +24,7 @@ function gpuCeiling(step) {
 function gpuCount(step, material, concurrency) {
   const cap = gpuCeiling(step);
   if (!cap) return 0;
-  const asked = material === "10tb" || concurrency >= 16 ? cap : 4;
+  const asked = material === "pb" || material === "2pb" || concurrency >= 16 ? cap : 4;
   if (asked >= 30) return 30;
   if (asked >= 10) return 10;
   return 4;
@@ -38,14 +38,14 @@ function pathFor(state) {
   else if (step.index > 2) parts = [`${step.millions}m`];
   const racks = Number(state.racks) || 1;
   if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
-  if (state.vastAllowed) parts.push("vast");
-  if (state.flow) parts.push("flow");
   const perspective = state.perspective || "data-science";
-  const material = state.material || "gb";
+  const material = state.material || "tb";
   const concurrency = Math.max(1, Number(state.concurrency) || 4);
   const pace = state.pace === "overnight" ? "overnight" : "keyboard";
   const resource = ["memory", "throughput", "gpu"].includes(state.resource) ? state.resource : "memory";
-  if (perspective !== "data-science" || material !== "gb" || concurrency !== 4 || pace !== "keyboard" || resource !== "memory") {
+  if (state.vastAllowed && material === "2pb") parts.push("vast");
+  if (state.flow) parts.push("flow");
+  if (perspective !== "data-science" || material !== "tb" || concurrency !== 4 || pace !== "keyboard" || resource !== "memory") {
     parts.push("work", perspective, material, String(concurrency), pace, resource);
   }
   if (step.index === 0 && parts.length) parts = ["self-support", ...parts];
@@ -56,7 +56,7 @@ function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
     budget: 0, racks: "1", vastAllowed: false, flow: false,
-    perspective: "data-science", material: "gb", concurrency: 4, pace: "keyboard", resource: "memory",
+    perspective: "data-science", material: "tb", concurrency: 4, pace: "keyboard", resource: "memory",
   };
   if (!parts.length) return state;
   const slug = parts.shift();
@@ -158,9 +158,8 @@ export default {
 };
 
 function design(answer) {
-  const modest = answer.material === "gb";
-  const notebooks = answer.pace === "keyboard" && modest;
-  const storageTb = { gb: 0.1, tb: 1, "10tb": 10 }[answer.material];
+  const notebooks = false;
+  const storageLabel = { tb: "Terabytes", pb: "Petabytes", "2pb": "2 PB and up" }[answer.material] || "Terabytes";
   let masters = 0;
   let tablet = 0;
   let executors = 0;
@@ -172,14 +171,14 @@ function design(answer) {
   } else {
     control = 1;
     masters = 3;
-    tablet = { gb: 3, tb: 6, "10tb": 12 }[answer.material];
+    tablet = { tb: 6, pb: 12, "2pb": 12 }[answer.material] || 6;
     executors = Math.max(2, Math.floor(answer.concurrency / 2));
   }
   let gpus = 0;
   let chassis = 0;
   let accelKw = 0;
   if (answer.resource === "gpu") {
-    if (answer.material === "10tb" || answer.concurrency >= 16) {
+    if (answer.material === "pb" || answer.material === "2pb" || answer.concurrency >= 16) {
       gpus = 30;
       chassis = 3;
       accelKw = 24.15;
@@ -191,7 +190,7 @@ function design(answer) {
   }
   const hosts = notebooks ? control + workers : masters + tablet + executors;
   const power = Math.round((hosts * 2.5 + accelKw) * 100) / 100;
-  return { notebooks, masters, tablet, executors, control, workers, gpus, chassis, power, storageTb };
+  return { notebooks, masters, tablet, executors, control, workers, gpus, chassis, power, storageLabel };
 }
 
 function page(answer, shape) {
@@ -206,7 +205,7 @@ function page(answer, shape) {
     .map(([id, row]) => `<option value="${id}"${id === answer.perspective ? " selected" : ""}>${row.label}</option>`)
     .join("");
   const paceText = answer.pace === "keyboard" ? "while they wait" : "by morning";
-  const size = { gb: "a modest set of", tb: "a terabyte of", "10tb": "tens of terabytes of" }[answer.material];
+  const size = { tb: "terabytes of", pb: "petabytes of", "2pb": "2 PB and up of" }[answer.material] || "terabytes of";
   const body = shape.notebooks
     ? `${answer.concurrency} ${lens.runNoun} can work ${paceText} on ${size} ${lens.materialNoun}.`
     : `A shared store holds ${size} ${lens.materialNoun}, and ${answer.concurrency} ${lens.runNoun} finish ${paceText}.`;
@@ -313,9 +312,9 @@ function page(answer, shape) {
 ${rackLinks}
 ${fit.note ? `<p>${fit.note}</p>` : ""}
 <p class="choice">Storage</p>
-<p>Standard storage is Ceph or Ozone.</p>
-${vastLink}
-<p>${answer.vastAllowed ? "VAST is allowed and not required. It is not on the bill." : "VAST is off. Allowing it does not put it on the bill."}</p>
+<p>Standard storage is Ceph or Ozone. Workloads at this budget are terabytes or petabytes.</p>
+${answer.material === "2pb" ? vastLink : ""}
+<p>${answer.material !== "2pb" ? "VAST fits at 2 PB and up." : answer.vastAllowed ? "VAST is allowed. It will need to be priced in. It is not part of this schedule and not on the hardware total." : "Allow VAST when the store is 2 PB and up. It will need to be priced in, and it is not part of this schedule."}</p>
 <p>Required: CPU cluster, ${answer.racks} ${answer.racks === "1" ? "rack" : "racks"}.${answer.gpus ? " Inference system." : " No inference hardware."}</p>
 <aside class="box">
   <p class="choice">Hardware</p>
@@ -329,7 +328,7 @@ ${vastLink}
 </aside>
 <p>This rack's HVAC is ${hvac} kW. Standard storage, Ceph or Ozone, is on the worker disks. VAST heat is not in this figure.</p>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. Each <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> adds ${rsl} kW of its own. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
-<p>HVAC for Standard storage, Ceph or Ozone, is ${hvac} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. A VAST enclosure is 850 W and 1U when a later choice puts it on the bill.</p>
+<p>HVAC for Standard storage, Ceph or Ozone, is ${hvac} kW: the bill plus the Rack Unit load. That storage externality is 0 kW because the disks are already in the bill. VAST is not in this schedule. When it is allowed, at 2 PB and up, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
 <p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if NiFi is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 ${flowLink}
 <p>Kudu and Iceberg are assumed. Standard storage is Ceph or Ozone. Iceberg uses that store. Kudu tablets stay on the worker disks. Colfax or ICC builds the same CPU bill. The other is not added. Those pages are HTML, not a catalog API, and a regular inspection checks the nameplates.</p>
@@ -338,15 +337,15 @@ ${flowLink}
   <p>${lens.label}</p>
   <h1>${body}${accel}</h1>
   <p>${roles}</p>
-  <p><strong>${shape.power} kW</strong> planning power. ${shape.storageTb} TB in on-prem object storage.</p>
+  <p><strong>${shape.power} kW</strong> planning power. ${shape.storageLabel} in on-prem object storage.</p>
 </aside>
 <form id="design">
   <label>The work <select name="perspective">${options}</select></label>
   <label>${lens.material}
     <select name="material">
-      <option value="gb"${answer.material === "gb" ? " selected" : ""}>Gigabytes</option>
-      <option value="tb"${answer.material === "tb" ? " selected" : ""}>About a terabyte</option>
-      <option value="10tb"${answer.material === "10tb" ? " selected" : ""}>Tens of terabytes</option>
+      <option value="tb"${answer.material === "tb" ? " selected" : ""}>Terabytes</option>
+      <option value="pb"${answer.material === "pb" ? " selected" : ""}>Petabytes</option>
+      <option value="2pb"${answer.material === "2pb" ? " selected" : ""}>2 PB and up</option>
     </select>
   </label>
   <label>${lens.concurrency} <input name="concurrency" type="number" min="1" value="${answer.concurrency}"></label>
