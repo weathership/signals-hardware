@@ -82,9 +82,17 @@ def racks_for(step: BudgetStep, asked: int) -> tuple[int, str]:
     return asked, ""
 
 
+def _effective_index(state: dict) -> int:
+    """Data science ratchets the ask up to the five-million street value."""
+    index = int(state.get("budget", 0))
+    if state.get("data_science"):
+        return max(index, 5)
+    return index
+
+
 def design_path(state: dict) -> str:
     """Canonical path. Defaults are omitted, so a new visit is ``/``."""
-    step = step_for(int(state.get("budget", 5)))
+    step = step_for(_effective_index(state))
     if step.index <= 1:
         parts = [] if step.index == 0 else ["1m"]
     elif step.index == 2:
@@ -103,6 +111,8 @@ def design_path(state: dict) -> str:
         parts.append("vast")
     if state.get("flow"):
         parts.append("flow")
+    if state.get("data_science"):
+        parts.append("data-science")
     if (perspective, material, concurrency, pace, resource) != (
         "data-science",
         "tb",
@@ -118,7 +128,8 @@ def design_path(state: dict) -> str:
 
 def _defaults() -> dict:
     return {
-        "budget": 5,
+        "budget": 0,
+        "data_science": False,
         "racks": 1,
         "vast_allowed": False,
         "flow": False,
@@ -161,6 +172,9 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["flow"]:
         state["flow"] = True
         parts = parts[1:]
+    if parts[:1] == ["data-science"]:
+        state["data_science"] = True
+        parts = parts[1:]
     if len(parts) >= 6 and parts[0] == "work" and parts[3].isdigit():
         state["perspective"] = parts[1]
         state["material"] = parts[2]
@@ -169,6 +183,8 @@ def parse_path(path: str) -> dict | None:
         state["resource"] = parts[5]
         parts = parts[6:]
     if state.get("vast_allowed") and state.get("material") != "2pb":
+        return None
+    if state.get("data_science") and int(state.get("budget", 0)) < 5:
         return None
     if parts:
         return None

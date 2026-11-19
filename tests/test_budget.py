@@ -29,7 +29,11 @@ def test_the_schedule_is_fibonacci_millions() -> None:
 
 def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 0}) == "/self-support"
-    assert design_path({}) == "/5m"
+    assert design_path({}) == "/self-support"
+    assert design_path({"budget": 0, "data_science": True}) == "/5m/data-science"
+    assert design_path({"budget": 6, "data_science": True}) == "/8m/data-science"
+    assert parse_path("/self-support/data-science") is None
+    assert parse_path("/5m/data-science")["budget"] == 5
     assert design_path({"budget": 1}) == "/1m"
     assert parse_path("/") is None
     assert design_path({"budget": 2}) == "/1m/inf"
