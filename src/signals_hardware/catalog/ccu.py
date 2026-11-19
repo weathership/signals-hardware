@@ -19,6 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from signals_hardware.catalog.budget import racks_for, step_for
+from signals_hardware.catalog.servers import EDGE, WORKER, bin_label
 from signals_hardware.catalog.small_inference import Source
 
 METRICS_URL = (
@@ -40,6 +41,10 @@ CCU_SOURCES: tuple[Source, ...] = (
 EXAMPLE = "For a published server, 24 cores and 48 GB is 24/6 + 48/12 = 8 CCU. No Colfax or ICC base platform on this bill publishes that configuration."
 CLOUD_METER = "Public-cloud rates, such as $0.07 and $0.20 per CCU, are a different meter and are not applied."
 VAST_NOTE = "VAST is a Cloudera partnership for the AI data platform. It does not add CCUs, and its price is not in this schedule."
+ABSENT = (
+    "Captured platforms share a physical bin only when sockets, DIMMs, cores, memory, and PCIe generation match. "
+    "They do not publish a core count, so CCU pressure is absent. The stop is not adjusted."
+)
 
 
 @dataclass(frozen=True)
@@ -68,7 +73,7 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
             installed,
             "Three Colfax or ICC servers. Cloudera is not installed, so they are outside the CCU total."
             if not installed
-            else "Three Colfax or ICC servers. Processors and memory are not on the base platform, so this CCU is not published.",
+            else "Three Colfax or ICC servers. No master platform publishes cores and memory, so this CCU is not published.",
         )
     ]
     if racks >= 2:
@@ -77,9 +82,9 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
                 "Worker chassis",
                 4,
                 installed,
-                "One four-node chassis. Cloudera is not installed, so these servers are outside the CCU total."
+                f"{WORKER.sku}: {bin_label(WORKER)}. Cloudera is not installed, so these servers are outside the CCU total."
                 if not installed
-                else "One four-node chassis. Processors and memory are not included, so this CCU is not published.",
+                else f"{WORKER.sku}: {bin_label(WORKER)}. Cores are not published, so this CCU is not published.",
             )
         )
     if flow:
@@ -88,7 +93,7 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
                 "Flow hosts",
                 3,
                 True,
-                "Three edge servers with Cloudera Flow Management. Cores and memory are not published.",
+                f"{EDGE.sku}: {bin_label(EDGE)}. Not an HA master. Cores are not published.",
             )
         )
     if state.get("workstation_allowed"):
@@ -126,12 +131,9 @@ def detail(state: dict) -> str:
             "Workstations stay outside that total."
         )
     else:
-        text = (
-            "A CCU is cores divided by six, plus memory in GB divided by 12. "
-            "On-premises rates for that unit are not published, so this stop is not adjusted. "
-            "The total includes Colfax or ICC servers only. Workstations contribute 0. "
-            "Processor and memory choices are not on the base platform, so the server sum is not published."
-        )
+        hosts = sum(row.quantity for row in lines_for(state) if row.counts)
+        rate = f"{hosts / step.millions:.2f}".rstrip("0").rstrip(".")
+        text = f"This stop carries {hosts} server-grade machines, {rate} per million. {ABSENT}"
     if vast:
         text = f"{text} {VAST_NOTE}"
     return text

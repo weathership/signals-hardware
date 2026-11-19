@@ -229,7 +229,7 @@ function ccuDocument(step, here, billedRacks, flowOn) {
     "3",
     installed ? "In the total" : "Outside",
     installed
-      ? "Three Colfax or ICC servers. Processors and memory are not on the base platform, so this CCU is not published."
+      ? "Three Colfax or ICC servers. No master platform publishes cores and memory, so this CCU is not published."
       : "Three Colfax or ICC servers. Cloudera is not installed, so they are outside the CCU total.",
   ]];
   if (Number(billedRacks) >= 2) {
@@ -238,12 +238,12 @@ function ccuDocument(step, here, billedRacks, flowOn) {
       "4",
       installed ? "In the total" : "Outside",
       installed
-        ? "One four-node chassis. Processors and memory are not included, so this CCU is not published."
-        : "One four-node chassis. Cloudera is not installed, so these servers are outside the CCU total.",
+        ? "CX22865g-X6: 4 nodes, 2 sockets, 16 DIMMs per node, cores unpublished, PCIe 5. Cores are not published, so this CCU is not published."
+        : "CX22865g-X6: 4 nodes, 2 sockets, 16 DIMMs per node, cores unpublished, PCIe 5. Cloudera is not installed, so these servers are outside the CCU total.",
     ]);
   }
   if (flowOn) {
-    rows.push(["Flow hosts", "3", "In the total", "Three edge servers with Cloudera Flow Management. Cores and memory are not published."]);
+    rows.push(["Flow hosts", "3", "In the total", "CX1150s-S4-X6: 1 node, 1 socket, 8 DIMMs per node, cores unpublished, PCIe 5. Not an HA master. Cores are not published."]);
   }
   if (here.workstationAllowed) {
     rows.push(["Workstation", "1", "Outside", "A Tinybox or a Mac Studio. Workstations do not count toward the Cloudera CCU total."]);
@@ -252,8 +252,14 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   if (vast) {
     rows.push(["VAST", "1", "Outside", "Partnership data platform, not a CCU node. The price is not in this schedule."]);
   }
+  const absent = "Captured platforms share a physical bin only when sockets, DIMMs, cores, memory, and PCIe generation match. They do not publish a core count, so CCU pressure is absent. The stop is not adjusted.";
+  let hosts = 0;
+  if (installed) hosts += 3;
+  if (installed && Number(billedRacks) >= 2) hosts += 4;
+  if (flowOn) hosts += 3;
+  const rate = installed ? String(Math.round((hosts / step.millions) * 100) / 100).replace(/\.0+$/, "").replace(/(\.\d)0$/, "$1") : "";
   let lead = installed
-    ? "A CCU is cores divided by six, plus memory in GB divided by 12. On-premises rates for that unit are not published, so this stop is not adjusted. The total includes Colfax or ICC servers only. Workstations contribute 0. Processor and memory choices are not on the base platform, so the server sum is not published."
+    ? `This stop carries ${hosts} server-grade machines, ${rate} per million. ${absent}`
     : "Cloudera is not installed on this stop, so the CCU total is 0. Only Colfax or ICC servers with Cloudera installed would enter it. Workstations stay outside that total.";
   if (vast) {
     lead += " VAST is a Cloudera partnership for the AI data platform. It does not add CCUs, and its price is not in this schedule.";
@@ -268,12 +274,20 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
   main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
   h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
+  p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
   a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
 </style></head><body><main>
 <h1>Software rates</h1>
 <p>${step.story}</p>
 <a href="${back}">Design</a>
 <p>${lead}</p>
+<p class="choice">Use cases</p>
+<p>${installed ? "Data engineering is active. " : ""}${here.dataScience ? "Data science is active. " : "Data science uses the worker bin when it is selected. "}${flowOn ? "Flow management is active." : "Flow management uses the edge bin when it is selected."}</p>
+<p class="choice">Worker bin</p>
+<p>CX22865g-X6 and CX22865g-NVMe4-X9. 4 nodes, 2 sockets, 16 DIMMs per node, cores unpublished, PCIe 5.</p>
+<p>ICC-2U-4N-LGA4710. 4 nodes, 1 socket, 16 DIMMs per node, cores unpublished, PCIe unpublished. A different physical bin, and it is not added on top of the Colfax chassis.</p>
+<p class="choice">Edge bin</p>
+<p>CX1150s-S4-X6. 1 node, 1 socket, 8 DIMMs per node, cores unpublished, PCIe 5. Not an HA master.</p>
 <p>For a published server, 24 cores and 48 GB is 24/6 + 48/12 = 8 CCU. No Colfax or ICC base platform on this bill publishes that configuration.</p>
 <p>Public-cloud rates, such as $0.07 and $0.20 per CCU, are a different meter and are not applied.</p>
 <p><a href="https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html">Cloudera Compute Unit</a></p>

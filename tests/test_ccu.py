@@ -3,6 +3,7 @@ from pathlib import Path
 from signals_hardware.catalog.acquire import OBJECTIVES
 from signals_hardware.catalog.budget import design_path, parse_path
 from signals_hardware.catalog.ccu import (
+    ABSENT,
     CLOUD_METER,
     CCU_SOURCES,
     EXAMPLE,
@@ -12,12 +13,23 @@ from signals_hardware.catalog.ccu import (
     detail,
     lines_for,
 )
+from signals_hardware.catalog.servers import EDGE, ICC_WORKER, WORKER, WORKER_LIST, active_cases, same_bin
 from signals_hardware.catalog.inspect import WATCHED
 
 
 def test_ccu_counts_only_server_grade_machines_with_cloudera() -> None:
     assert ccu_units(24, 48) == 8
+    assert same_bin(WORKER, WORKER_LIST)
+    assert not same_bin(WORKER, ICC_WORKER)
+    assert not same_bin(WORKER, EDGE)
+    assert [case.key for case in active_cases({"budget": 1, "data_science": True, "flow": True})] == [
+        "data-engineering",
+        "data-science",
+        "flow-management",
+    ]
     assert adjustment_cents({"budget": 5, "workstation_allowed": True}) == 0
+    assert "3 per million" in detail({"budget": 1})
+    assert "CCU pressure is absent" in detail({"budget": 5, "racks": 2, "flow": True})
     bare = {row.name: row for row in lines_for({"budget": 0, "racks": 2, "workstation_allowed": True})}
     assert bare["Masters"].counts is False
     assert bare["Worker chassis"].counts is False
@@ -50,7 +62,7 @@ def test_ccu_counts_only_server_grade_machines_with_cloudera() -> None:
     assert names <= {row[0] for row in WATCHED}
     page = Path("workers/zcfg/src/index.js").read_text()
     assert detail({"budget": 0}) in page
-    assert detail({"budget": 1}) in page
+    assert ABSENT in page
     assert VAST_NOTE in page
     assert EXAMPLE in page
     assert CLOUD_METER in page
