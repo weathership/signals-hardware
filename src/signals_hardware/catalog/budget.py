@@ -31,10 +31,11 @@ STEPS: tuple[BudgetStep, ...] = (
     BudgetStep(0, 0, False, "Self-support", "Open source still needs hardware. Weathership supports it."),
     BudgetStep(1, 1, False, "Supported", "One million USD in software. The same hardware."),
     BudgetStep(2, 1, True, "Inference", "One million USD in software, plus inference hardware."),
-    BudgetStep(3, 2, True, "Two million", "Two million USD in software, along with inference hardware."),
-    BudgetStep(4, 3, True, "Three million", "Three million USD in software, along with inference hardware."),
-    BudgetStep(5, 5, True, "Five million", "Five million USD in software, along with inference hardware."),
-    BudgetStep(6, 8, True, "Eight million", "Eight million USD in software, along with inference hardware."),
+    # Labels after Inference may change. The dollar amount stays on the stop.
+    BudgetStep(3, 2, True, "Performance", "Two million USD in software, along with inference hardware."),
+    BudgetStep(4, 3, True, "Collaboration", "Three million USD in software, along with inference hardware."),
+    BudgetStep(5, 5, True, "Scale", "Five million USD in software, along with inference hardware."),
+    BudgetStep(6, 8, True, "Enterprise", "Eight million USD in software, along with inference hardware."),
 )
 
 

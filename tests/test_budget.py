@@ -8,6 +8,10 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert "Open source still needs hardware" in text
     assert "Five million USD in software, along with inference hardware." in text
     assert "Eight million USD in software, along with inference hardware." in text
+    assert 'title: "Performance"' in text
+    assert 'title: "Collaboration"' in text
+    assert 'title: "Scale"' in text
+    assert 'title: "Enterprise"' in text
     assert '["1m", "inf"]' in text
     assert '["1m", "gpus"]' not in text
     assert '=== "gpus"' not in text
@@ -24,6 +28,9 @@ def test_the_phone_page_uses_the_same_stops() -> None:
 
 def test_the_schedule_is_fibonacci_millions() -> None:
     assert [step.millions for step in STEPS] == [0, 1, 1, 2, 3, 5, 8]
+    assert [step.title for step in STEPS] == [
+        "Self-support", "Supported", "Inference", "Performance", "Collaboration", "Scale", "Enterprise",
+    ]
     assert [step.inference for step in STEPS] == [False, False, True, True, True, True, True]
 
 

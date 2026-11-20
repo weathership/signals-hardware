@@ -6,10 +6,11 @@ const BUDGETS = [
   { millions: 0, inference: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it." },
   { millions: 1, inference: false, title: "Supported", story: "One million USD in software. The same hardware." },
   { millions: 1, inference: true, title: "Inference", story: "One million USD in software, plus inference hardware." },
-  { millions: 2, inference: true, title: "Two million", story: "Two million USD in software, along with inference hardware." },
-  { millions: 3, inference: true, title: "Three million", story: "Three million USD in software, along with inference hardware." },
-  { millions: 5, inference: true, title: "Five million", story: "Five million USD in software, along with inference hardware." },
-  { millions: 8, inference: true, title: "Eight million", story: "Eight million USD in software, along with inference hardware." },
+  // Labels after Inference may change. The number on the stop stays the dollar amount.
+  { millions: 2, inference: true, title: "Performance", story: "Two million USD in software, along with inference hardware." },
+  { millions: 3, inference: true, title: "Collaboration", story: "Three million USD in software, along with inference hardware." },
+  { millions: 5, inference: true, title: "Scale", story: "Five million USD in software, along with inference hardware." },
+  { millions: 8, inference: true, title: "Enterprise", story: "Eight million USD in software, along with inference hardware." },
 ];
 
 function budgetOf(index) {
