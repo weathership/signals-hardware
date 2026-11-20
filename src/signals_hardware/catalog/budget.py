@@ -241,7 +241,7 @@ def respond(
     allowed = []
     vast_fits = material == "2pb"
     if vast_allowed and not vast_fits:
-        notes.append("VAST fits at 2 PB and up.")
+        notes.append("VAST fits at Exabytes.")
     if vast_allowed and vast_fits:
         allowed.append(
             {

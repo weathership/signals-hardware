@@ -70,7 +70,8 @@ def test_worker_is_public_and_does_not_name_the_lab() -> None:
     assert "<form" not in text
     assert "Terabytes" in text
     assert "Petabytes" in text
-    assert "2 PB and up" in text
+    assert "Exabytes" in text
+    assert "2 PB and up" not in text
     assert text.index("Software budget") < text.index("How many racks")
     assert text.index("How many racks") < text.index(">Storage<")
     assert text.index(">Storage<") < text.index(">Capabilities<")

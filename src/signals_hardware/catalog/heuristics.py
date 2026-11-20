@@ -175,13 +175,13 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         ceph_sig = f"ceph:{fib_bucket((shelf.cents or 0) // 100)}"
     out.append(Firing("ceph_shelf", "storage", ceph_detail, ceph_evidence, ceph_sig))
     if snapshot.material != "2pb":
-        vast_detail = "VAST fits at 2 PB and up."
+        vast_detail = "VAST fits at Exabytes."
         vast_sig = "vast:below"
     elif snapshot.vast_allowed:
         vast_detail = "VAST is a step, not a slope. Its price is not in the schedule."
         vast_sig = "vast:step"
     else:
-        vast_detail = "Allow VAST when the store is 2 PB and up. It will need to be priced in."
+        vast_detail = "Allow VAST when the store is Exabytes. It will need to be priced in."
         vast_sig = "vast:closed"
     out.append(Firing("vast_step", "storage", vast_detail, {"allowed": snapshot.vast_allowed}, vast_sig))
     store = choose_storage(

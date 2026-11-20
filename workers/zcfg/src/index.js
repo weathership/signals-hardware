@@ -131,7 +131,7 @@ function racksFor(step, asked) {
 const STORE = [
   ["tb", "Terabytes"],
   ["pb", "Petabytes"],
-  ["2pb", "2 PB and up"],
+  ["2pb", "Exabytes"],
 ];
 
 export default {
@@ -532,10 +532,10 @@ function page(answer) {
   tradeoffs.push({
     heuristic: "vast_step",
     detail: material !== "2pb"
-      ? "VAST fits at 2 PB and up."
+      ? "VAST fits at Exabytes."
       : here.vastAllowed
         ? "VAST is a step, not a slope. Its price is not in the schedule."
-        : "Allow VAST when the store is 2 PB and up. It will need to be priced in.",
+        : "Allow VAST when the store is Exabytes. It will need to be priced in.",
   });
   const workstationDetail = enterprise && here.workstationAllowed
     ? "Enterprise inference is unlocked. The Liqid card is that system. Workstation inference is an additional step, not part of the published total. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
@@ -618,7 +618,7 @@ ${tradeoffLines}
 </section>
 <p>This selection's HVAC is ${hvac} kW. Ceph is the priced Colfax shelf. VAST heat is not in this figure.</p>
 <p>${rack.lines}. Equipment is a Colfax or ICC bill. The <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> is 0.5 kW. This selection adds ${rsl} kW from that load. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
-<p>HVAC is ${hvac} kW: the compute bill plus the Rack Unit load. Ceph or Ozone: Ceph is the shelf above, and Ozone stays on the workers. VAST is not in this schedule. When it is allowed, at 2 PB and up, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
+<p>HVAC is ${hvac} kW: the compute bill plus the Rack Unit load. Ceph or Ozone: Ceph is the shelf above, and Ozone stays on the workers. VAST is not in this schedule. When it is allowed, at Exabytes, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
 <p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if flow management is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
 <p>Open tables sit on Ceph. The 16-bay configure tab selects CX31612s-E1-JBOD and lists a Seagate Exos hard drive for each bay, from 8 TB to 24 TB, SAS 12Gb/s or SATA 6Gb/s. None is selected, and no drive price is published, so the line stays the enclosure. No solid-state drive is on that list. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Polaris needs server-grade compute for the Iceberg REST catalog. That compute is not a disk and is not part of the Cloudera CCU total. Colfax or ICC builds the same CPU bill. The other is not added.</p>
 <p>${billedFlow ? "Flow adds three 1U edge hosts, off the table-log disks. That is 15U of CPU hosts." : "Flow is off the CPU bill. Turn it on when data must be shaped before it lands."}</p>

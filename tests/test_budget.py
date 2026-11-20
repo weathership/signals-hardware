@@ -105,7 +105,7 @@ def test_vast_is_priced_in_only_at_2pb() -> None:
     below = respond(4, vast_allowed=True, material="tb")
     assert below["vast_allowed"] is False
     assert below["hbom"]["allowed"] == []
-    assert any("2 PB" in note for note in below["notes"])
+    assert any("Exabytes" in note for note in below["notes"])
     design = respond(6, vast_allowed=True, material="2pb")
     assert design["vast_allowed"] is True
     assert design["vast_required"] is False
