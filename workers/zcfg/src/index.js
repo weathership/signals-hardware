@@ -224,9 +224,9 @@ function storageChoice(step, racks, material, dataScience, graphAnalysis, postTr
   let detail = "";
   let sku = "";
   let prefer = "";
-  if (step.inference && step.millions >= 1) {
+  if (step.millions >= 1) {
     prefer = "storage-server"; sku = "CX4220LPs-S24-X9";
-    detail = "At one million plus inference, Ozone is the object store for ECS and Data Services. The layout is 3 masters, each 1U with 2x20 cores, 256 GB, and 2x4 TB NVMe, plus at least 9 DataNodes. CX4220LPs-S24-X9 is the closest captured DataNode: dual Xeon, 24 bays. S3 gateways sit on the DataNodes. A JBOD is not a DataNode, and Ceph is the store only below this threshold. Nine DataNodes is the published minimum for erasure coding RS(6,3). Cores on the captured server are not published, so this CCU is not published. Their price is not in the schedule.";
+    detail = "From the one million supported stop, Ozone is the object store for ECS and Data Services. The layout is 3 masters, each 1U with 2x20 cores, 256 GB, and 2x4 TB NVMe, plus at least 9 DataNodes. CX4220LPs-S24-X9 is the closest captured DataNode: dual Xeon, 24 bays. S3 gateways sit on the DataNodes. A JBOD is not a DataNode, and Ceph is the store only below this threshold. Nine DataNodes is the published minimum for erasure coding RS(6,3). Cores on the captured server are not published, so this CCU is not published. Their price is not in the schedule.";
   } else if (!installed && !operational && (material === "pb" || material === "2pb")) {
     prefer = "jbod"; sku = "CX46012s-P12-JBOD";
     detail = "Self-support uses Ceph. The priced shelf is the 60-bay JBOD. It adds no CCU.";
@@ -329,7 +329,7 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   if (installed && Number(billedRacks) >= 2) hosts += 4;
   if (flowOn) hosts += 3;
   const flash = here.dataScience || here.postTraining;
-  const ozone = step.inference && step.millions >= 1;
+  const ozone = step.millions >= 1;
   const operational = here.dataScience || here.graphAnalysis;
   const storageServer = installed && !ozone && (
     operational
@@ -443,7 +443,7 @@ function page(answer) {
   if (Number(billedRacks) >= 2) {
     priceRows.push(["Four-node chassis, base platform", 925650, "Colfax CX22865g-X6. Processors and memory are not included."]);
   }
-  if (!enterprise) {
+  if (step.millions === 0) {
     if (material === "tb") {
       priceRows.push(["Ceph shelf", 257433, "Colfax CX31612s-E1-JBOD, 16 bays, 3U. The configure tab lists a Seagate Exos hard drive for each bay, none selected, and publishes no drive price."]);
     } else {
@@ -485,7 +485,7 @@ function page(answer) {
   const tradeoffs = [];
   const softwareDetail = step.millions === 0
     ? "The software estimate is $0. Self-support does not buy a Cloudera subscription."
-    : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${enterprise ? "Ozone for ECS and Data Services" : "Ceph"}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
+    : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${step.millions >= 1 ? "Ozone for ECS and Data Services" : "Ceph"}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
   tradeoffs.push({ heuristic: "software_estimate", detail: softwareDetail });
   if (!gpus) {
     tradeoffs.push({ heuristic: "inference_card", detail: "This stop does not price a Liqid card." });
@@ -510,7 +510,7 @@ function page(answer) {
   }
   tradeoffs.push({
     heuristic: "ceph_shelf",
-    detail: enterprise
+    detail: step.millions >= 1
       ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
       : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
   });

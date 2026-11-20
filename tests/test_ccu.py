@@ -28,7 +28,7 @@ def test_ccu_counts_only_server_grade_machines_with_cloudera() -> None:
         "flow-management",
     ]
     assert adjustment_cents({"budget": 5, "workstation_allowed": True}) == 0
-    assert "4 per million" in detail({"budget": 1})
+    assert "12 per million" in detail({"budget": 1})
     assert "CCU pressure is absent" in detail({"budget": 5, "racks": 2, "flow": True})
     bare = {row.name: row for row in lines_for({"budget": 0, "racks": 2, "workstation_allowed": True})}
     assert bare["Masters"].counts is False

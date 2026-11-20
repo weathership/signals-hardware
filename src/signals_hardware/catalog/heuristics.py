@@ -74,7 +74,7 @@ def software_detail(snapshot: Snapshot) -> str:
         return "The software estimate is $0. Self-support does not buy a Cloudera subscription."
     racks, _note = racks_for(step, snapshot.racks)
     cents = step.millions * 100_000_000
-    stack = "Ozone for ECS and Data Services" if step.inference and step.millions >= 1 else "Ceph"
+    stack = "Ozone for ECS and Data Services" if step.millions >= 1 else "Ceph"
     return (
         f"The software estimate for this {racks}-rack build is {money(cents)}. "
         f"It covers {stack}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices."
@@ -164,7 +164,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             )
         )
     shelf = ceph_line(snapshot.material)
-    ozone = bool(step_for(snapshot.budget).inference and step_for(snapshot.budget).millions >= 1)
+    ozone = step_for(snapshot.budget).millions >= 1
     if ozone:
         ceph_detail = "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
         ceph_evidence = {"cents": 0, "material": snapshot.material}

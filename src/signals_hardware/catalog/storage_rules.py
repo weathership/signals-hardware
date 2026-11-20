@@ -65,7 +65,7 @@ RULES: tuple[StorageRule, ...] = (
         "CX4220LPs-S24-X9",
         True,
         False,
-        "At one million plus inference, Ozone is the object store for ECS and Data Services. "
+        "From the one million supported stop, Ozone is the object store for ECS and Data Services. "
         "The layout is 3 masters, each 1U with 2x20 cores, 256 GB, and 2x4 TB NVMe, plus at least 9 DataNodes. "
         "CX4220LPs-S24-X9 is the closest captured DataNode: dual Xeon, 24 bays. "
         "S3 gateways sit on the DataNodes. A JBOD is not a DataNode, and Ceph is the store only below this threshold. "
@@ -220,7 +220,7 @@ def _flags(state: dict) -> dict:
         "material": material,
         "flash": flash,
         "operational": operational,
-        "ozone": bool(step.inference and step.millions >= 1),
+        "ozone": step.millions >= 1,
         "vast": bool(state.get("vast_allowed")) and material == "2pb",
     }
 
