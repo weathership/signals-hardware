@@ -12,9 +12,11 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert 'title: "Collaboration"' in text
     assert 'title: "Scale"' in text
     assert 'title: "Enterprise"' in text
+    assert "const DARK_STOPS = [2, 3, 5, 8]" in text
+    assert "millions <= step.millions" in text
     assert 'fill="#090b0e"' in text
-    assert "Capacity not yet configured" in text
-    assert "step.millions >= 2" in text
+    assert "million not yet configured" in text
+    assert "One dark rack for each stop from 2 million through this one." in text
     assert '["1m", "inf"]' in text
     assert '["1m", "gpus"]' not in text
     assert '=== "gpus"' not in text

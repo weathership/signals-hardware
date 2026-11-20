@@ -18,6 +18,14 @@ function budgetOf(index) {
   return { index: at, ...BUDGETS[at] };
 }
 
+// One dark rack per stop from 2 million through the selected stop. These are
+// capacity the page does not configure, so they stay off the bill and the path.
+const DARK_STOPS = [2, 3, 5, 8];
+
+function darkStops(step) {
+  return DARK_STOPS.filter((millions) => millions <= step.millions);
+}
+
 function gpuCeiling(step) {
   if (!step.inference) return 0;
   return { 1: 4, 2: 10, 3: 30, 5: 30, 8: 30 }[step.millions];
@@ -540,6 +548,7 @@ function page(answer) {
   const tradeoffLines = tradeoffs.map((row) => `<p>${row.detail}</p>`).join("");
   if (answer.summary) return summaryDocument(step, here);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
+  const dark = darkStops(step);
   const bars = (origin, kind) =>
     [1, 2, 3]
       .map((count) => {
@@ -571,17 +580,17 @@ function page(answer) {
 <p class="choice">How many racks</p>
 <nav aria-label="Racks">${rackLinks}</nav>
 ${fit.note ? `<p>${fit.note}</p>` : ""}
-<svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks${step.millions >= 2 ? ", plus one dark rack for capacity not yet configured" : ""}">
+<svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}">
   <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
   ${[1, 2, 3].map((count) => `<rect x="${20 + (count - 1) * 36}" y="28" width="24" height="44" rx="2" fill="${count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"}"/>`).join("")}
-  ${step.millions >= 2 ? `<rect x="128" y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>Capacity not yet configured</title></rect>` : ""}
+  ${dark.map((millions, index) => `<rect x="${140 + index * 36}" y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>${millions} million not yet configured</title></rect>`).join("")}
   <text x="168" y="14" fill="#e5e8ec" font-size="12">Rack Unit</text>
   ${bars(16, "bill")}
   <text x="16" y="166" fill="#e5e8ec" font-size="12">Bill ${rack.hbom} kW</text>
   ${bars(180, "hvac")}
   <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
 </svg>
-${step.millions >= 2 ? `<p>The dark rack is capacity from 2 to 8 million that this stop does not configure yet.</p>` : ""}
+${dark.length ? `<p>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</p>` : ""}
 <p class="choice">Storage</p>
 <nav aria-label="Store size">${storeLinks}</nav>
 ${material === "2pb" ? vastLink : ""}
