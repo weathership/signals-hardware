@@ -571,15 +571,17 @@ function page(answer) {
 <p class="choice">How many racks</p>
 <nav aria-label="Racks">${rackLinks}</nav>
 ${fit.note ? `<p>${fit.note}</p>` : ""}
-<svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks">
+<svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks${step.millions >= 2 ? ", plus one dark rack for capacity not yet configured" : ""}">
   <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
   ${[1, 2, 3].map((count) => `<rect x="${20 + (count - 1) * 36}" y="28" width="24" height="44" rx="2" fill="${count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"}"/>`).join("")}
-  <text x="150" y="14" fill="#e5e8ec" font-size="12">Rack Unit</text>
+  ${step.millions >= 2 ? `<rect x="128" y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>Capacity not yet configured</title></rect>` : ""}
+  <text x="168" y="14" fill="#e5e8ec" font-size="12">Rack Unit</text>
   ${bars(16, "bill")}
   <text x="16" y="166" fill="#e5e8ec" font-size="12">Bill ${rack.hbom} kW</text>
   ${bars(180, "hvac")}
   <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
 </svg>
+${step.millions >= 2 ? `<p>The dark rack is capacity from 2 to 8 million that this stop does not configure yet.</p>` : ""}
 <p class="choice">Storage</p>
 <nav aria-label="Store size">${storeLinks}</nav>
 ${material === "2pb" ? vastLink : ""}
