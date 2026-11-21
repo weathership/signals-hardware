@@ -67,8 +67,9 @@ function shell(title, node) {
 </head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
 }
 
-function ChoiceLink({ href, on, children, title }) {
-  return <LinkButton href={href} variant={on ? "primary" : "secondary"} title={title} className="min-h-11 w-full justify-center">{children}</LinkButton>;
+function ChoiceLink({ href, on, children, title, fill = false }) {
+  const fit = fill ? "min-h-11 w-full justify-center" : "min-h-11 shrink-0 justify-center";
+  return <LinkButton href={href} variant={on ? "primary" : "secondary"} title={title} className={fit}>{children}</LinkButton>;
 }
 
 const BUDGETS = [
@@ -312,7 +313,7 @@ function summaryDocument(step, here) {
     <Text>{step.story}</Text>
     <LinkButton href={back} variant="secondary" className="w-full justify-center sm:w-auto">Design</LinkButton>
     <Text variant="secondary">These pages are the closest published targets. They are not a priced cart.</Text>
-    <div className="mt-6 grid items-start gap-4 md:grid-cols-2">
+    <div className="mt-6 grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
       {groups.map((group) => <LayerCard key={group.name} className="p-4">
         <Text as="h2" bold>{group.name}</Text>
         {group.items.map((item) => {
@@ -670,20 +671,31 @@ function page(answer) {
   });
   return shell(step.title, <>
     <Brand />
-    <div className="mt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
-      <div className="lg:col-span-7">
-        <Text variant="heading" size="lg" as="h1">{step.title}</Text>
+    <Text variant="heading" size="lg" as="h1">{step.title}</Text>
+    <div className="mt-4 grid grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-6">
+      <LayerCard className="p-4 md:col-span-2 lg:col-span-4">
         <Text as="h2" bold>Software budget</Text>
-        <div className="mb-3 grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Fibonacci software budget">
-          {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title}>{choice.label}</ChoiceLink>)}
+        <div className="grid grid-cols-7 gap-1" aria-label="Fibonacci software budget">
+          {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title} fill>{choice.label}</ChoiceLink>)}
         </div>
         <Text>{step.story}</Text>
+      </LayerCard>
+      <LayerCard className="p-4 lg:col-span-2">
         <Text as="h2" bold>How many racks</Text>
-        <div className="mb-3 grid grid-cols-3 gap-2" aria-label="Racks">
-          {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+        <div className="grid grid-cols-3 gap-1" aria-label="Racks">
+          {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} fill>{choice.label}</ChoiceLink>)}
         </div>
         {fit.note ? <Text>{fit.note}</Text> : null}
-        <svg className="mx-auto block h-auto w-full max-w-md md:max-w-lg" viewBox="0 0 320 180" role="img" aria-label={`Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
+      </LayerCard>
+      <LayerCard className="p-4 lg:col-span-2">
+        <Text as="h2" bold>Storage</Text>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Store size">
+          {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+          {material === "2pb" ? <ChoiceLink href={vastChoice.href} on={vastChoice.on}>{vastChoice.label}</ChoiceLink> : null}
+        </div>
+      </LayerCard>
+      <LayerCard className="p-4 md:col-span-2 lg:col-span-4">
+        <svg className="mx-auto block h-auto w-full max-w-lg" viewBox="0 0 320 180" role="img" aria-label={`Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
           <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
           {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}
           {dark.map((millions, index) => <rect key={millions} x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>)}
@@ -694,45 +706,46 @@ function page(answer) {
           <text x="180" y="166" fill="#e5e8ec" fontSize="12">HVAC {hvac} kW</text>
         </svg>
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
-        <Text as="h2" bold>Storage</Text>
-        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Store size">
-          {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-          {material === "2pb" ? <ChoiceLink href={vastChoice.href} on={vastChoice.on}>{vastChoice.label}</ChoiceLink> : null}
-        </div>
+      </LayerCard>
+      <LayerCard className="p-4 lg:col-span-3">
         <Text as="h2" bold>Workstation</Text>
-        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-2">
           <ChoiceLink href={workstationChoice.href} on={workstationChoice.on}>{workstationChoice.label}</ChoiceLink>
         </div>
         <Text as="h2" bold>Capabilities</Text>
-        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-2">
           {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
         </div>
         {flowNote ? <Text>{flowNote}</Text> : null}
         {enterprise ? <>
           <Text as="h2" bold>Extensions</Text>
-          <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="flex flex-wrap gap-2">
             <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
             <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on}>{galaxyChoice.label}</ChoiceLink>
           </div>
         </> : null}
-        <LinkButton href={summaryHref} variant="secondary" className="w-full justify-center sm:w-auto">Summary</LinkButton>
-      </div>
-      <div className="mt-8 lg:col-span-5 lg:mt-0">
+        <div className="mt-3">
+          <LinkButton href={summaryHref} variant="secondary" className="shrink-0">Summary</LinkButton>
+        </div>
+      </LayerCard>
+      <LayerCard className="p-4 lg:col-span-3">
         <Text as="h2" bold>Tradeoffs</Text>
         {tradeoffs.map((row) => <Text key={row.heuristic}>{row.detail}</Text>)}
-        <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-          <LayerCard className="p-4">
-            <Text as="h2" bold>Hardware</Text>
-            <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
-            {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
-          </LayerCard>
-          <LayerCard className="p-4">
-            <Text as="h2" bold>Software</Text>
-            <Text>Separate from the hardware. Annual subscription.</Text>
-            {softwareRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1]}. {row[2]}</Text>)}
-            <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary" className="mt-3 w-full justify-center">Software rates</LinkButton>
-          </LayerCard>
+      </LayerCard>
+      <LayerCard className="p-4 lg:col-span-3">
+        <Text as="h2" bold>Hardware</Text>
+        <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
+        {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
+      </LayerCard>
+      <LayerCard className="p-4 lg:col-span-3">
+        <Text as="h2" bold>Software</Text>
+        <Text>Separate from the hardware. Annual subscription.</Text>
+        {softwareRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1]}. {row[2]}</Text>)}
+        <div className="mt-3">
+          <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary" className="shrink-0">Software rates</LinkButton>
         </div>
+      </LayerCard>
+      <div className="md:col-span-2 lg:col-span-6">
         <Text>HVAC is {hvac} kW. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> adds {rsl} kW. The VAST enclosure maximum is 850 W, and that heat stays off this figure.</Text>
         <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
       </div>
