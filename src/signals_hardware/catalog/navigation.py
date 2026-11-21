@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from signals_hardware.catalog.budget import step_for
+from signals_hardware.catalog.extensions import CEREBRAS_LINK, CEREBRAS_URL, GALAXY_LINK, GALAXY_URL
 from signals_hardware.catalog.hbom import LIQID_SOURCE
 from signals_hardware.catalog.small_inference import Source, enterprise_unlocked
 from signals_hardware.catalog.storage import VAST_SOURCE
@@ -132,10 +133,14 @@ def links_for(state: dict) -> tuple[NavLink, ...]:
                 "Inference",
                 "Inference system",
                 LIQID_SOURCE,
-                "Published card for this stop. Tenstorrent and TPUs are the same class and are not listed here.",
+                "Published card for this stop. Galaxy and Cerebras are separate allowances. TPUs are the same class and are not listed here.",
                 False,
             )
         )
+    if enterprise and state.get("cerebras_allowed"):
+        rows.append(NavLink("Extensions", "Cerebras CS-3", CEREBRAS_URL, CEREBRAS_LINK, False))
+    if enterprise and state.get("galaxy_allowed"):
+        rows.append(NavLink("Extensions", "Tenstorrent Galaxy", GALAXY_URL, GALAXY_LINK, False))
     if not enterprise or workstation:
         if enterprise:
             tiny_note = "Additional step. The configurator does not publish a stable priced link."

@@ -33,6 +33,18 @@ function gpuCeiling(step) {
 
 const ML4_UNITS = 8;
 
+function galaxyDetail(allowed, unlocked) {
+  if (!unlocked) return "Galaxy is rarer than VAST. It is an extension past the inference card, so this stop does not offer it.";
+  if (!allowed) return "Allow Galaxy for Mistral Large 4. Five 6U systems are the calculated size. A Galaxy lists at $160,000, and that price stays off the bill.";
+  return "Five Tenstorrent Galaxy systems size Mistral Large 4. The model card lists 1.05 trillion parameters and 52 billion active, with a 1 million token context. The FP8 checkpoint is about 1,061 GB. One Galaxy has 1,024 GB of GDDR6, so one system does not hold the checkpoint and two systems hold the weights. The active parameters at 4 bits are 26 GB. One Galaxy has 6.2 GB of SRAM, so five systems hold that working set. Each system is 6U, so five systems are 30U. Tenstorrent's large-model configurations start at four systems. The published eight-Galaxy gpt-oss-120b result is a smaller model and is not this size. A Galaxy lists at $160,000. That price stays off the bill, and the 12 kW maximum stays off the HVAC figure.";
+}
+
+function cerebrasDetail(allowed, unlocked) {
+  if (!unlocked) return "Cerebras is rarer than VAST. It is an extension past the inference card, so this stop does not offer it.";
+  if (!allowed) return "Allow Cerebras to pair a CS-3 for decode with AMD Instinct GPUs from Colfax for prefill. The published result is GPT-OSS-120B, which is not the sizing model. The CS-3 count for Mistral Large 4 is not published, and the allowance stays off the bill.";
+  return "Cerebras disaggregated inference is allowed. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. The CS-3 count for the 1,061 GB checkpoint is not published. No Colfax Instinct price is in this schedule, and the allowance stays off the bill.";
+}
+
 function gpuCount(step) {
   const cap = gpuCeiling(step);
   if (!cap) return 0;
@@ -51,6 +63,10 @@ function pathFor(state) {
   const material = state.material || "tb";
   if (material === "pb" || material === "2pb") parts.push("store", material);
   if (state.vastAllowed && material === "2pb") parts.push("vast");
+  if (step.inference && step.millions >= 1) {
+    if (state.cerebrasAllowed) parts.push("cerebras");
+    if (state.galaxyAllowed) parts.push("galaxy");
+  }
   if (state.workstationAllowed) parts.push("workstation");
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
@@ -65,7 +81,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -88,6 +104,14 @@ function stateFromPath(pathname) {
   }
   if (parts[0] === "vast") {
     state.vastAllowed = true;
+    parts.shift();
+  }
+  if (parts[0] === "cerebras") {
+    state.cerebrasAllowed = true;
+    parts.shift();
+  }
+  if (parts[0] === "galaxy") {
+    state.galaxyAllowed = true;
     parts.shift();
   }
   if (parts[0] === "workstation") {
@@ -177,7 +201,13 @@ function summaryDocument(step, here) {
     rows.push(["Cluster", "VAST enclosure", "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md", "Allowance. The price is not in the schedule."]);
   }
   if (enterprise) {
-    rows.push(["Inference", "Inference system", "https://www.liqid.com/products/ultrastack-amd-mi350p", "Published card for this stop. Tenstorrent and TPUs are the same class and are not listed here."]);
+    rows.push(["Inference", "Inference system", "https://www.liqid.com/products/ultrastack-amd-mi350p", "Published card for this stop. Galaxy and Cerebras are separate allowances. TPUs are the same class and are not listed here."]);
+  }
+  if (enterprise && here.cerebrasAllowed) {
+    rows.push(["Extensions", "Cerebras CS-3", "https://www.cerebras.ai/blog/cerebras-launches-disaggregated-inference", "Allowance. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."]);
+  }
+  if (enterprise && here.galaxyAllowed) {
+    rows.push(["Extensions", "Tenstorrent Galaxy", "https://tenstorrent.com/hardware/galaxy", "Allowance. Five 6U systems size Mistral Large 4. The $160,000 list stays off the bill."]);
   }
   if (!enterprise || here.workstationAllowed) {
     const tinyNote = enterprise
@@ -401,6 +431,8 @@ function page(answer) {
     racks: askedRacks,
     vastAllowed: Boolean(answer.vastAllowed),
     workstationAllowed: Boolean(answer.workstationAllowed),
+    cerebrasAllowed: Boolean(answer.cerebrasAllowed),
+    galaxyAllowed: Boolean(answer.galaxyAllowed),
     summary: false,
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
@@ -423,6 +455,8 @@ function page(answer) {
     .map(([id, label]) => `<a class="${material === id ? "on" : ""}" href="${pathFor({ ...here, material: id })}">${label}</a>`)
     .join("");
   const vastLink = `<a class="${here.vastAllowed ? "on" : ""}" href="${pathFor({ ...here, vastAllowed: !here.vastAllowed })}">${here.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
+  const cerebrasLink = `<a class="${here.cerebrasAllowed ? "on" : ""}" href="${pathFor({ ...here, cerebrasAllowed: !here.cerebrasAllowed })}">${here.cerebrasAllowed ? "Cerebras allowed" : "Allow Cerebras"}</a>`;
+  const galaxyLink = `<a class="${here.galaxyAllowed ? "on" : ""}" href="${pathFor({ ...here, galaxyAllowed: !here.galaxyAllowed })}">${here.galaxyAllowed ? "Galaxy allowed" : "Allow Galaxy"}</a>`;
   const enterprise = step.inference && step.millions >= 1;
   const workstationLabel = !enterprise
     ? (here.workstationAllowed ? "Workstation on" : "Workstation, recommended")
@@ -461,7 +495,7 @@ function page(answer) {
   }
   const accelCents = gpus ? liqidCents(gpus) : null;
   if (accelCents != null) {
-    priceRows.push(["Inference system", accelCents, `Priced from the Liqid size card at ${gpus} units. Tenstorrent and TPU prices are not published. 3-year slot license, warranty, and install are included in the Liqid figure.`]);
+    priceRows.push(["Inference system", accelCents, `Priced from the Liqid size card at ${gpus} units. A Galaxy lists at $160,000 and stays off this bill. TPU prices are not published. 3-year slot license, warranty, and install are included in the Liqid figure.`]);
   }
   const publishedCents = priceRows.reduce((sum, row) => sum + (row[1] || 0), 0);
   const priceLines = priceRows
@@ -545,6 +579,10 @@ function page(answer) {
         ? "Workstation inference is the recommended path until enterprise inference is unlocked. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
         : "Workstation inference is the recommended path on this stop. It stays off the published total until you allow it.";
   tradeoffs.push({ heuristic: "workstation_step", detail: workstationDetail });
+  if (enterprise) {
+    tradeoffs.push({ heuristic: "cerebras_step", detail: cerebrasDetail(here.cerebrasAllowed, true) });
+    tradeoffs.push({ heuristic: "galaxy_step", detail: galaxyDetail(here.galaxyAllowed, true) });
+  }
   const tradeoffLines = tradeoffs.map((row) => `<p>${row.detail}</p>`).join("");
   if (answer.summary) return summaryDocument(step, here);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
@@ -602,6 +640,7 @@ ${graphLink}
 ${postLink}
 ${flowLink}
 ${flowNote ? `<p>${flowNote}</p>` : ""}
+${enterprise ? `<p class="choice">Extensions</p>${cerebrasLink}${galaxyLink}` : ""}
 ${summaryLink}
 <p class="choice">Tradeoffs</p>
 ${tradeoffLines}

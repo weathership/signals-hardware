@@ -23,6 +23,18 @@ from signals_hardware.catalog.finance import (
 from signals_hardware.catalog.prices import ceph_line, liqid_msrp_cents, money
 from signals_hardware.catalog.data_under_management import detail as data_under_management
 from signals_hardware.catalog.storage_rules import choose as choose_storage
+from signals_hardware.catalog.extensions import (
+    GALAXY_DRAM_GB,
+    GALAXY_LIST_CENTS,
+    GALAXY_MAX_KW,
+    GALAXY_U,
+    active_bf4_gb,
+    cerebras_detail,
+    dram_units,
+    galaxy_detail,
+    galaxy_units,
+    sram_units,
+)
 from signals_hardware.catalog.small_inference import (
     LIQID_ABSENT,
     MAC_STUDIO_MAX_CENTS,
@@ -51,6 +63,8 @@ class Snapshot:
     post_training: bool = False
     vast_allowed: bool = False
     workstation_allowed: bool = False
+    cerebras_allowed: bool = False
+    galaxy_allowed: bool = False
     racks: int = 1
 
 
@@ -245,6 +259,44 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
                 "mac_studio_ultra_cents": MAC_STUDIO_ULTRA_CENTS,
             },
             station_sig,
+        )
+    )
+    galaxy_on = bool(snapshot.galaxy_allowed) and unlocked
+    cerebras_on = bool(snapshot.cerebras_allowed) and unlocked
+    counted = galaxy_units() if unlocked else 0
+    if not unlocked:
+        galaxy_sig, cerebras_sig = "galaxy:below", "cerebras:below"
+    else:
+        galaxy_sig = "galaxy:open" if galaxy_on else "galaxy:closed"
+        cerebras_sig = "cerebras:open" if cerebras_on else "cerebras:closed"
+    out.append(
+        Firing(
+            "galaxy_step",
+            "inference",
+            galaxy_detail(galaxy_on, snapshot.budget),
+            {
+                "allowed": galaxy_on,
+                "units": counted,
+                "dram_units": dram_units(),
+                "sram_units": sram_units(),
+                "active_bf4_gb": active_bf4_gb(),
+                "dram_gb": GALAXY_DRAM_GB,
+                "checkpoint_gb": ML4_FP8_GB,
+                "u": counted * GALAXY_U,
+                "list_cents": GALAXY_LIST_CENTS,
+                "published_cents": 0,
+                "max_kw": GALAXY_MAX_KW,
+            },
+            galaxy_sig,
+        )
+    )
+    out.append(
+        Firing(
+            "cerebras_step",
+            "inference",
+            cerebras_detail(cerebras_on, snapshot.budget),
+            {"allowed": cerebras_on, "published_cents": 0, "units": 0},
+            cerebras_sig,
         )
     )
     return tuple(out)

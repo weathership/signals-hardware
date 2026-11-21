@@ -5,8 +5,8 @@ first one million buys support for the same hardware. Workstation inference is a
 total. It is the recommended inference path until software reaches seven
 figures and the inference card is unlocked.
 The second one million is that support plus the Liqid inference card. Later stops keep
-that card and raise the software budget. Tenstorrent and TPUs are the same
-class as the Liqid card, and this bill does not publish their prices.
+that card and raise the software budget. Galaxy and Cerebras are rarer allowances
+than VAST. A Galaxy lists at $160,000 and stays off this bill. TPU prices are not published.
 The path segment is ``inf``. There is no ``gpus`` path. VAST may be
 allowed. It is never required. A path we do not recognize is not rewritten.
 """
@@ -102,6 +102,11 @@ def design_path(state: dict) -> str:
         parts += ["store", material]
     if state.get("vast_allowed") and material == "2pb":
         parts.append("vast")
+    if step.inference and step.millions >= 1:
+        if state.get("cerebras_allowed"):
+            parts.append("cerebras")
+        if state.get("galaxy_allowed"):
+            parts.append("galaxy")
     if state.get("workstation_allowed"):
         parts.append("workstation")
     if state.get("flow"):
@@ -130,6 +135,8 @@ def _defaults() -> dict:
         "racks": 1,
         "vast_allowed": False,
         "workstation_allowed": False,
+        "cerebras_allowed": False,
+        "galaxy_allowed": False,
         "summary": False,
         "ccu": False,
         "flow": False,
@@ -167,6 +174,12 @@ def parse_path(path: str) -> dict | None:
         parts = parts[2:]
     if parts[:1] == ["vast"]:
         state["vast_allowed"] = True
+        parts = parts[1:]
+    if parts[:1] == ["cerebras"]:
+        state["cerebras_allowed"] = True
+        parts = parts[1:]
+    if parts[:1] == ["galaxy"]:
+        state["galaxy_allowed"] = True
         parts = parts[1:]
     if parts[:1] == ["workstation"]:
         state["workstation_allowed"] = True
@@ -234,7 +247,7 @@ def respond(
                 "required": True,
                 "note": (
                     f"Priced from the Liqid size card at {gpus} units. "
-                    "Tenstorrent and TPUs are the same class. Their prices are not published."
+                    "A Galaxy lists at $160,000 and stays off this bill. TPU prices are not published."
                 ),
             }
         )
