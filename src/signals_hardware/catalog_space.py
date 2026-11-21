@@ -1,0 +1,292 @@
+"""Selection space for the optimizer.
+
+The phone controls are a subset. This module records every captured Colfax,
+ICC, Liqid, Tenstorrent, and VAST option, including rows the controls do not
+offer. A missing price, rack height, or wattage stays unpublished. Zero is
+not a measurement and not a free line.
+
+Lattice entities carry ontology.template, platform_type, and specific_type
+(https://developer.anduril.com/guides/entities/overview). Each option repeats
+that triple and adds a hardware class so compute, inference, networking, and
+storage can travel on our wire. Networking has no captured SKU yet.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from google.protobuf import text_format
+
+from signals_hardware.catalog.extensions import GALAXY_LIST_CENTS, GALAXY_MAX_KW, GALAXY_U, galaxy_units
+from signals_hardware.catalog.prices import (
+    COLFAX_CEPH_16_CENTS,
+    COLFAX_CEPH_60_CENTS,
+    COLFAX_CX22865G_BASE_CENTS,
+    liqid_msrp_cents,
+    money,
+)
+from signals_hardware.hwpb import catalog_pb2
+
+CATALOG_PATH = Path(__file__).resolve().parents[2] / "catalog" / "selection.textproto"
+TEMPLATE = "TEMPLATE_ASSET"
+CLASSES_WITHOUT_CAPTURED_OPTIONS = ("networking",)
+
+
+def _option(
+    sku: str,
+    vendor: str,
+    hardware_class: int,
+    specific: str,
+    url: str,
+    note: str,
+    *,
+    price_cents: int | None = None,
+    rack_u: int | None = None,
+    power_w: int | None = None,
+    on_control_surface: bool = False,
+) -> catalog_pb2.Option:
+    return catalog_pb2.Option(
+        sku=sku,
+        vendor=vendor,
+        hardware_class=hardware_class,
+        ontology=catalog_pb2.OntologyExtension(
+            template=TEMPLATE,
+            platform_type=catalog_pb2.HardwareClass.Name(hardware_class).removeprefix("HARDWARE_CLASS_").lower(),
+            specific_type=specific,
+        ),
+        url=url,
+        price_cents=price_cents or 0,
+        price_published=price_cents is not None,
+        rack_u=rack_u or 0,
+        rack_published=rack_u is not None,
+        power_w=power_w or 0,
+        power_published=power_w is not None,
+        note=note,
+        on_control_surface=on_control_surface,
+    )
+
+
+def captured_options() -> list[catalog_pb2.Option]:
+    """Rows whose numbers come from a page we already captured. No invented dollars."""
+    compute = catalog_pb2.HARDWARE_CLASS_COMPUTE
+    inference = catalog_pb2.HARDWARE_CLASS_INFERENCE
+    storage = catalog_pb2.HARDWARE_CLASS_STORAGE
+    return [
+        _option(
+            "CX22865g-X6",
+            "colfax",
+            compute,
+            "worker-chassis",
+            "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx",
+            "Base platform. Processors and memory are not included.",
+            price_cents=COLFAX_CX22865G_BASE_CENTS,
+            rack_u=2,
+            power_w=3000,
+            on_control_surface=True,
+        ),
+        _option(
+            "CX22865g-NVMe4-X9",
+            "colfax",
+            compute,
+            "worker-chassis",
+            "https://www.colfax-intl.com/ServerList",
+            "Same physical bin as CX22865g-X6. A separate price is not published.",
+            rack_u=2,
+        ),
+        _option(
+            "CX1150s-S4-X6",
+            "colfax",
+            compute,
+            "edge",
+            "https://www.colfax-intl.com/Servers/CX1150s-S4-X6",
+            "1U single-socket page. Not an HA master. Supply price is not published.",
+            rack_u=1,
+            power_w=860,
+            on_control_surface=True,
+        ),
+        _option(
+            "ICC-2U-4N-LGA4710",
+            "icc",
+            compute,
+            "worker-chassis",
+            "https://www.icc-usa.com/collections/high-density-servers",
+            "Different physical bin from the Colfax chassis. Price, cores, and watts are not on the card.",
+            rack_u=2,
+        ),
+        _option(
+            "CX31612s-E1-JBOD",
+            "colfax",
+            storage,
+            "jbod-16",
+            "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx",
+            "Enclosure only. Bay drives are listed and not priced.",
+            price_cents=COLFAX_CEPH_16_CENTS,
+            rack_u=3,
+            on_control_surface=True,
+        ),
+        _option(
+            "CX46012s-P12-JBOD",
+            "colfax",
+            storage,
+            "jbod-60",
+            "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx",
+            "Enclosure only. Drives are not included.",
+            price_cents=COLFAX_CEPH_60_CENTS,
+            rack_u=4,
+            on_control_surface=True,
+        ),
+        _option(
+            "CX4220LPs-S24-X9",
+            "colfax",
+            storage,
+            "storage-server",
+            "https://www.colfax-intl.com/storage/storage-servers.aspx",
+            "Closest captured Ozone DataNode. Price, cores, and rack height are not published.",
+        ),
+        _option(
+            "LIQID-ULTRASTACK-MI350P",
+            "liqid",
+            inference,
+            "mi350p",
+            "https://www.liqid.com/products/ultrastack-amd-mi350p",
+            "Price is the published size-card formula, applied when a GPU count is selected.",
+            on_control_surface=True,
+        ),
+        _option(
+            "TENSTORRENT-GALAXY",
+            "tenstorrent",
+            inference,
+            "galaxy",
+            "https://tenstorrent.com/hardware/galaxy",
+            "Galaxy Blackhole list. The control is named Tenstorrent.",
+            price_cents=GALAXY_LIST_CENTS,
+            rack_u=GALAXY_U,
+            power_w=GALAXY_MAX_KW * 1000,
+            on_control_surface=True,
+        ),
+        _option(
+            "VAST-CERES",
+            "vast",
+            storage,
+            "ceres",
+            "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md",
+            "Allowance. The enclosure price is not in the schedule. Maximum draw is 850 W.",
+            rack_u=1,
+            power_w=850,
+            on_control_surface=True,
+        ),
+    ]
+
+
+def catalog_message() -> catalog_pb2.Catalog:
+    return catalog_pb2.Catalog(generated_at="captured", option=captured_options())
+
+
+def write_prototext(path: Path | None = None) -> Path:
+    target = Path(path) if path is not None else CATALOG_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text_format.MessageToString(catalog_message()))
+    return target
+
+
+def load_prototext(path: Path | None = None) -> catalog_pb2.Catalog:
+    override = os.environ.get("HARDWARE_CATALOG", "").strip()
+    target = Path(path) if path is not None else (Path(override) if override else CATALOG_PATH)
+    catalog = catalog_pb2.Catalog()
+    text_format.Parse(target.read_text(), catalog)
+    return catalog
+
+
+def _line(option: catalog_pb2.Option, quantity: int, *, price_cents: int | None = None, price_published: bool | None = None) -> dict:
+    published_price = option.price_published if price_published is None else price_published
+    cents = option.price_cents if price_cents is None else price_cents
+    return {
+        "sku": option.sku,
+        "quantity": quantity,
+        "price_cents": cents if published_price else 0,
+        "price_published": published_price,
+        "rack_u": option.rack_u if option.rack_published else 0,
+        "rack_published": option.rack_published,
+        "power_w": option.power_w if option.power_published else 0,
+        "power_published": option.power_published,
+        "note": option.note,
+        "on_control_surface": option.on_control_surface,
+    }
+
+
+def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
+    """Price, rack space, and power for one configuration, plus the unused spectrum.
+
+    ``extra_sku`` may name captured rows the phone controls do not select.
+    Unknown SKUs are reported and not priced.
+    """
+    book = catalog if catalog is not None else load_prototext()
+    by_sku = {row.sku: row for row in book.option}
+    selected: list[tuple[catalog_pb2.Option, int, int | None, bool | None]] = []
+
+    def add(sku: str, quantity: int, *, price_cents: int | None = None, price_published: bool | None = None) -> None:
+        option = by_sku.get(sku)
+        if option is None or quantity <= 0:
+            return
+        if any(row[0].sku == sku for row in selected):
+            return
+        selected.append((option, quantity, price_cents, price_published))
+
+    racks = int(request.get("racks") or 1)
+    material = str(request.get("material") or "tb")
+    millions = int(request.get("millions") or 0)
+    if racks >= 2:
+        add("CX22865g-X6", 1)
+    if request.get("flow"):
+        add("CX1150s-S4-X6", 3)
+    if millions == 0 and material == "tb":
+        add("CX31612s-E1-JBOD", 1)
+    elif millions == 0 and material in {"pb", "2pb"}:
+        add("CX46012s-P12-JBOD", 1)
+    gpus = int(request.get("gpu_units") or 0)
+    if request.get("inference"):
+        cents = liqid_msrp_cents(gpus)
+        if cents is not None:
+            add("LIQID-ULTRASTACK-MI350P", 1, price_cents=cents, price_published=True)
+    if request.get("tenstorrent"):
+        units = int(request.get("tenstorrent_units") or galaxy_units())
+        add("TENSTORRENT-GALAXY", units)
+    if request.get("vast") and material in {"pb", "2pb"}:
+        add("VAST-CERES", 1)
+    unknown = []
+    for sku in request.get("extra_sku") or []:
+        if sku not in by_sku:
+            unknown.append(sku)
+            continue
+        add(str(sku), 1)
+
+    lines = [_line(option, quantity, price_cents=cents, price_published=flag) for option, quantity, cents, flag in selected]
+    published_cents = sum(row["price_cents"] * row["quantity"] for row in lines if row["price_published"])
+    published_rack_u = sum(row["rack_u"] * row["quantity"] for row in lines if row["rack_published"])
+    published_power_w = sum(row["power_w"] * row["quantity"] for row in lines if row["power_published"])
+    chosen = {row["sku"] for row in lines}
+    spectrum = [row.sku for row in book.option if row.sku not in chosen]
+    summary = (
+        f"Published lines sum to {money(published_cents)}. "
+        f"Published rack height sums to {published_rack_u}U. "
+        f"Published power sums to {published_power_w} W."
+    )
+    if not lines:
+        summary += " No captured row is selected for this configuration."
+    elif any(not row["price_published"] for row in lines):
+        summary += " Some selected rows have no published price."
+    return {
+        "available": True,
+        "summary": summary,
+        "published_cents": published_cents,
+        "published_rack_u": published_rack_u,
+        "published_power_w": published_power_w,
+        "price_complete": bool(lines) and all(row["price_published"] for row in lines),
+        "rack_complete": bool(lines) and all(row["rack_published"] for row in lines),
+        "power_complete": bool(lines) and all(row["power_published"] for row in lines),
+        "lines": lines,
+        "unknown_sku": unknown,
+        "spectrum_sku": spectrum,
+        "classes_without_captured_options": list(CLASSES_WITHOUT_CAPTURED_OPTIONS),
+    }

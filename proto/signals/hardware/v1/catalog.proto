@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package signals.hardware.v1;
+
+// Selection-space catalog for the optimizer. This is a signals-hardware
+// extension, not the Anduril Lattice SDK.
+//
+// Lattice entities carry an ontology component with template, platform_type,
+// and specific_type (https://developer.anduril.com/guides/entities/overview).
+// OntologyExtension is that triple for hardware we publish on our own wire.
+// HardwareClass is the extension that distinguishes compute, inference,
+// networking, and storage. A zero price, rack height, or wattage is not a
+// measurement. The published flags say whether the number was captured.
+
+enum HardwareClass {
+  HARDWARE_CLASS_UNSPECIFIED = 0;
+  HARDWARE_CLASS_COMPUTE = 1;
+  HARDWARE_CLASS_INFERENCE = 2;
+  HARDWARE_CLASS_NETWORKING = 3;
+  HARDWARE_CLASS_STORAGE = 4;
+}
+
+message OntologyExtension {
+  string template = 1;
+  string platform_type = 2;
+  string specific_type = 3;
+}
+
+message Option {
+  string sku = 1;
+  string vendor = 2;
+  HardwareClass hardware_class = 3;
+  OntologyExtension ontology = 4;
+  string url = 5;
+  int64 price_cents = 6;
+  bool price_published = 7;
+  int32 rack_u = 8;
+  bool rack_published = 9;
+  int32 power_w = 10;
+  bool power_published = 11;
+  string note = 12;
+  bool on_control_surface = 13;
+}
+
+message Catalog {
+  string generated_at = 1;
+  repeated Option option = 2;
+}

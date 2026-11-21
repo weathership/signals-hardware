@@ -28,6 +28,21 @@ const NAV = `(function () {
     document.title = doc.title;
     if (push) history.pushState(null, "", url.pathname);
     window.scrollTo(0, y);
+    askEngine();
+  }
+  function askEngine() {
+    fetch("/estimate", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({pathname: location.pathname})}).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (body) {
+      if (!body || !body.summary) return;
+      var node = document.getElementById("engine-estimate");
+      if (!node) {
+        node = document.createElement("p");
+        node.id = "engine-estimate";
+        root.appendChild(node);
+      }
+      node.textContent = body.summary;
+    }).catch(function () {});
   }
   function go(url, push) {
     if (flight) flight.abort();
@@ -55,6 +70,7 @@ const NAV = `(function () {
   window.addEventListener("popstate", function () {
     go(new URL(location.href), false);
   });
+  askEngine();
 })();`;
 
 function shell(title, node) {
@@ -228,11 +244,58 @@ const STORE = [
   ["2pb", "Exabytes"],
 ];
 
+async function estimateResponse(request, env) {
+  let body = {};
+  try {
+    body = await request.json();
+  } catch (err) {
+    body = {};
+  }
+  const pathname = typeof body.pathname === "string" && body.pathname.startsWith("/") ? body.pathname : "/";
+  const answer = pathname === "/" ? stateFromPath("/self-support") : stateFromPath(pathname);
+  if (pathname !== "/" && pathFor(answer) !== pathname) {
+    return new Response(JSON.stringify({ available: false }), { status: 404, headers: { "content-type": "application/json" } });
+  }
+  const target = env && env.OPTIMIZER_URL;
+  if (!target) {
+    return new Response(JSON.stringify({ available: false }), { status: 503, headers: { "content-type": "application/json" } });
+  }
+  const step = budgetOf(answer.budget);
+  const fit = racksFor(step, answer.racks);
+  const payload = {
+    racks: Number(fit.racks),
+    material: answer.material || "tb",
+    millions: step.millions,
+    flow: step.millions > 0 && Boolean(answer.flow),
+    inference: Boolean(step.inference),
+    gpu_units: gpuCount(step),
+    vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb"),
+    tenstorrent: Boolean(answer.galaxyAllowed) && Boolean(step.inference) && step.millions >= 1,
+  };
+  const upstream = await fetch(String(target).replace(/\/$/, "") + "/estimate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const result = await upstream.json();
+  const publicResult = {
+    available: Boolean(result.available),
+    summary: result.summary || "",
+    published_cents: result.published_cents || 0,
+    published_rack_u: result.published_rack_u || 0,
+    published_power_w: result.published_power_w || 0,
+  };
+  return new Response(JSON.stringify(publicResult), { status: upstream.status, headers: { "content-type": "application/json" } });
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/kumo.css") {
       return new Response(kumoCss, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=86400" } });
+    }
+    if (url.pathname === "/estimate" && request.method === "POST") {
+      return estimateResponse(request, env);
     }
     if (url.search) {
       return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });

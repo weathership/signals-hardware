@@ -1,0 +1,160 @@
+generated_at: "captured"
+option {
+  sku: "CX22865g-X6"
+  vendor: "colfax"
+  hardware_class: HARDWARE_CLASS_COMPUTE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "compute"
+    specific_type: "worker-chassis"
+  }
+  url: "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"
+  price_cents: 925650
+  price_published: true
+  rack_u: 2
+  rack_published: true
+  power_w: 3000
+  power_published: true
+  note: "Base platform. Processors and memory are not included."
+  on_control_surface: true
+}
+option {
+  sku: "CX22865g-NVMe4-X9"
+  vendor: "colfax"
+  hardware_class: HARDWARE_CLASS_COMPUTE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "compute"
+    specific_type: "worker-chassis"
+  }
+  url: "https://www.colfax-intl.com/ServerList"
+  rack_u: 2
+  rack_published: true
+  note: "Same physical bin as CX22865g-X6. A separate price is not published."
+}
+option {
+  sku: "CX1150s-S4-X6"
+  vendor: "colfax"
+  hardware_class: HARDWARE_CLASS_COMPUTE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "compute"
+    specific_type: "edge"
+  }
+  url: "https://www.colfax-intl.com/Servers/CX1150s-S4-X6"
+  rack_u: 1
+  rack_published: true
+  power_w: 860
+  power_published: true
+  note: "1U single-socket page. Not an HA master. Supply price is not published."
+  on_control_surface: true
+}
+option {
+  sku: "ICC-2U-4N-LGA4710"
+  vendor: "icc"
+  hardware_class: HARDWARE_CLASS_COMPUTE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "compute"
+    specific_type: "worker-chassis"
+  }
+  url: "https://www.icc-usa.com/collections/high-density-servers"
+  rack_u: 2
+  rack_published: true
+  note: "Different physical bin from the Colfax chassis. Price, cores, and watts are not on the card."
+}
+option {
+  sku: "CX31612s-E1-JBOD"
+  vendor: "colfax"
+  hardware_class: HARDWARE_CLASS_STORAGE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "storage"
+    specific_type: "jbod-16"
+  }
+  url: "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx"
+  price_cents: 257433
+  price_published: true
+  rack_u: 3
+  rack_published: true
+  note: "Enclosure only. Bay drives are listed and not priced."
+  on_control_surface: true
+}
+option {
+  sku: "CX46012s-P12-JBOD"
+  vendor: "colfax"
+  hardware_class: HARDWARE_CLASS_STORAGE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "storage"
+    specific_type: "jbod-60"
+  }
+  url: "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx"
+  price_cents: 938929
+  price_published: true
+  rack_u: 4
+  rack_published: true
+  note: "Enclosure only. Drives are not included."
+  on_control_surface: true
+}
+option {
+  sku: "CX4220LPs-S24-X9"
+  vendor: "colfax"
+  hardware_class: HARDWARE_CLASS_STORAGE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "storage"
+    specific_type: "storage-server"
+  }
+  url: "https://www.colfax-intl.com/storage/storage-servers.aspx"
+  note: "Closest captured Ozone DataNode. Price, cores, and rack height are not published."
+}
+option {
+  sku: "LIQID-ULTRASTACK-MI350P"
+  vendor: "liqid"
+  hardware_class: HARDWARE_CLASS_INFERENCE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "inference"
+    specific_type: "mi350p"
+  }
+  url: "https://www.liqid.com/products/ultrastack-amd-mi350p"
+  note: "Price is the published size-card formula, applied when a GPU count is selected."
+  on_control_surface: true
+}
+option {
+  sku: "TENSTORRENT-GALAXY"
+  vendor: "tenstorrent"
+  hardware_class: HARDWARE_CLASS_INFERENCE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "inference"
+    specific_type: "galaxy"
+  }
+  url: "https://tenstorrent.com/hardware/galaxy"
+  price_cents: 16000000
+  price_published: true
+  rack_u: 6
+  rack_published: true
+  power_w: 12000
+  power_published: true
+  note: "Galaxy Blackhole list. The control is named Tenstorrent."
+  on_control_surface: true
+}
+option {
+  sku: "VAST-CERES"
+  vendor: "vast"
+  hardware_class: HARDWARE_CLASS_STORAGE
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "storage"
+    specific_type: "ceres"
+  }
+  url: "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md"
+  rack_u: 1
+  rack_published: true
+  power_w: 850
+  power_published: true
+  note: "Allowance. The enclosure price is not in the schedule. Maximum draw is 850 W."
+  on_control_surface: true
+}
