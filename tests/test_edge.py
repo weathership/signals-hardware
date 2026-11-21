@@ -82,6 +82,12 @@ def test_worker_is_public_and_does_not_name_the_lab() -> None:
     assert text.count("<Brand />") == 3
     assert "@cloudflare/kumo" in text
     assert 'data-mode="dark"' in text
+    assert "max-w-lg" in text
+    assert "md:max-w-3xl" in text
+    assert "lg:max-w-6xl" in text
+    assert "lg:grid-cols-12" in text
+    assert "sm:grid-cols-7" in text
+    assert "md:grid-cols-2" in text
     assert 'count === 1 ? "rack" : "racks"' in text
     assert "HVAC" in text
     assert "VAST" in text

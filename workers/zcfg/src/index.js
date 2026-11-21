@@ -17,11 +17,11 @@ function shell(title, node) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="/kumo.css">
-</head><body class="isolate bg-kumo-canvas text-kumo-default"><main class="mx-auto max-w-xl px-4 pb-16 pt-4">${body}</main></body></html>`;
+</head><body class="isolate bg-kumo-canvas text-kumo-default"><main class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main></body></html>`;
 }
 
 function ChoiceLink({ href, on, children, title }) {
-  return <LinkButton href={href} variant={on ? "primary" : "secondary"} title={title}>{children}</LinkButton>;
+  return <LinkButton href={href} variant={on ? "primary" : "secondary"} title={title} className="min-h-11 w-full justify-center">{children}</LinkButton>;
 }
 
 const BUDGETS = [
@@ -253,30 +253,32 @@ function summaryDocument(step, here) {
   if (here.postTraining) {
     rows.push(["Capabilities", "Post-training", "", "Reuses the inference system above."]);
   }
-  const blocks = [];
-  let group = "";
+  const groups = [];
   for (const [name, label, url, note] of rows) {
-    if (name !== group) {
-      blocks.push(<Text key={name} as="h2" bold>{name}</Text>);
-      group = name;
-    }
-    const external = url.startsWith("http");
-    blocks.push(
-      <div key={label}>
-        {url
-          ? <Link href={url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>{label}{external ? <> <Link.ExternalIcon /></> : null}</Link>
-          : <Text as="strong">{label}</Text>}
-        <Text variant="secondary">{note}</Text>
-      </div>,
-    );
+    const current = groups[groups.length - 1];
+    if (!current || current.name !== name) groups.push({ name, items: [{ label, url, note }] });
+    else current.items.push({ label, url, note });
   }
   return shell(`${step.title} summary`, <>
     <Brand />
     <Text variant="heading" size="lg" as="h1">{step.title}</Text>
     <Text>{step.story}</Text>
-    <LinkButton href={back} variant="secondary">Design</LinkButton>
+    <LinkButton href={back} variant="secondary" className="w-full justify-center sm:w-auto">Design</LinkButton>
     <Text variant="secondary">These pages are the closest published targets. They are not a priced cart.</Text>
-    {blocks}
+    <div className="mt-6 grid items-start gap-4 md:grid-cols-2">
+      {groups.map((group) => <LayerCard key={group.name} className="p-4">
+        <Text as="h2" bold>{group.name}</Text>
+        {group.items.map((item) => {
+          const external = Boolean(item.url) && item.url.startsWith("http");
+          return <div key={item.label} className="mt-3">
+            {item.url
+              ? <Link href={item.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>{item.label}{external ? <> <Link.ExternalIcon /></> : null}</Link>
+              : <Text as="strong">{item.label}</Text>}
+            <Text variant="secondary">{item.note}</Text>
+          </div>;
+        })}
+      </LayerCard>)}
+    </div>
   </>);
 }
 
@@ -413,21 +415,27 @@ function ccuDocument(step, here, billedRacks, flowOn) {
     <Brand />
     <Text variant="heading" size="lg" as="h1">Software rates</Text>
     <Text>{step.story}</Text>
-    <LinkButton href={back} variant="secondary">Design</LinkButton>
+    <LinkButton href={back} variant="secondary" className="w-full justify-center sm:w-auto">Design</LinkButton>
     <Text>{lead}</Text>
     <Text>{dumDetail(step, storageChoice(step, Number(billedRacks), here.material, here.dataScience, here.graphAnalysis, here.postTraining, vast), vast)}</Text>
-    <Text as="h2" bold>Use cases</Text>
-    <Text>{installed ? "Data engineering is active. " : ""}{here.dataScience ? "Data science is active. " : "Data science uses the worker bin when it is selected. "}{flowOn ? "Flow management is active." : "Flow management uses the edge bin when it is selected."}</Text>
-    <Text as="h2" bold>Worker bin</Text>
-    <Text>CX22865g-X6 and CX22865g-NVMe4-X9. 4 nodes, 2 sockets, 16 DIMMs per node, cores unpublished, PCIe 5.</Text>
-    <Text>ICC-2U-4N-LGA4710. 4 nodes, 1 socket, 16 DIMMs per node, cores unpublished, PCIe unpublished. A different physical bin, and it is not added on top of the Colfax chassis.</Text>
-    <Text as="h2" bold>Edge bin</Text>
-    <Text>CX1150s-S4-X6. 1 node, 1 socket, 8 DIMMs per node, cores unpublished, PCIe 5. Not an HA master.</Text>
-    <Text>For a published server, 24 cores and 48 GB is 24/6 + 48/12 = 8 CCU. No Colfax or ICC base platform on this bill publishes that configuration.</Text>
-    <Text>Public-cloud rates, such as $0.07 and $0.20 per CCU, are a different meter and are not applied.</Text>
-    <Text><Link href="https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html" target="_blank" rel="noopener noreferrer">Cloudera Compute Unit <Link.ExternalIcon /></Link></Text>
-    {vast ? <Text><Link href="https://www.cloudera.com/about/news-and-blogs/press-releases/2026-07-14-cloudera-and-vast-data-announce-strategic-partnership-to-deliver-ai-data-platform-anywhere.html" target="_blank" rel="noopener noreferrer">Cloudera and VAST partnership <Link.ExternalIcon /></Link></Text> : null}
-    {hostLines}
+    <div className="mt-6 grid items-start gap-4 md:grid-cols-2">
+      <LayerCard className="p-4">
+        <Text as="h2" bold>Use cases</Text>
+        <Text>{installed ? "Data engineering is active. " : ""}{here.dataScience ? "Data science is active. " : "Data science uses the worker bin when it is selected. "}{flowOn ? "Flow management is active." : "Flow management uses the edge bin when it is selected."}</Text>
+        <Text as="h2" bold>Worker bin</Text>
+        <Text>CX22865g-X6 and CX22865g-NVMe4-X9. 4 nodes, 2 sockets, 16 DIMMs per node, cores unpublished, PCIe 5.</Text>
+        <Text>ICC-2U-4N-LGA4710. 4 nodes, 1 socket, 16 DIMMs per node, cores unpublished, PCIe unpublished. A different physical bin, and it is not added on top of the Colfax chassis.</Text>
+      </LayerCard>
+      <LayerCard className="p-4">
+        <Text as="h2" bold>Edge bin</Text>
+        <Text>CX1150s-S4-X6. 1 node, 1 socket, 8 DIMMs per node, cores unpublished, PCIe 5. Not an HA master.</Text>
+        <Text>For a published server, 24 cores and 48 GB is 24/6 + 48/12 = 8 CCU. No Colfax or ICC base platform on this bill publishes that configuration.</Text>
+        <Text>Public-cloud rates, such as $0.07 and $0.20 per CCU, are a different meter and are not applied.</Text>
+        <Text><Link href="https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html" target="_blank" rel="noopener noreferrer">Cloudera Compute Unit <Link.ExternalIcon /></Link></Text>
+        {vast ? <Text><Link href="https://www.cloudera.com/about/news-and-blogs/press-releases/2026-07-14-cloudera-and-vast-data-announce-strategic-partnership-to-deliver-ai-data-platform-anywhere.html" target="_blank" rel="noopener noreferrer">Cloudera and VAST partnership <Link.ExternalIcon /></Link></Text> : null}
+        {hostLines}
+      </LayerCard>
+    </div>
   </>);
 }
 
@@ -615,64 +623,72 @@ function page(answer) {
   });
   return shell(step.title, <>
     <Brand />
-    <Text variant="heading" size="lg" as="h1">{step.title}</Text>
-    <Text as="h2" bold>Software budget</Text>
-    <div className="mb-3 flex flex-wrap gap-2" aria-label="Fibonacci software budget">
-      {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title}>{choice.label}</ChoiceLink>)}
-    </div>
-    <Text>{step.story}</Text>
-    <Text as="h2" bold>How many racks</Text>
-    <div className="mb-3 flex flex-wrap gap-2" aria-label="Racks">
-      {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-    </div>
-    {fit.note ? <Text>{fit.note}</Text> : null}
-    <svg className="block h-auto w-full" viewBox="0 0 320 180" role="img" aria-label={`Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
-      <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
-      {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}
-      {dark.map((millions, index) => <rect key={millions} x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>)}
-      <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
-      {powerBars(16, "bill")}
-      <text x="16" y="166" fill="#e5e8ec" fontSize="12">Bill {rack.hbom} kW</text>
-      {powerBars(180, "hvac")}
-      <text x="180" y="166" fill="#e5e8ec" fontSize="12">HVAC {hvac} kW</text>
-    </svg>
-    {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
-    <Text as="h2" bold>Storage</Text>
-    <div className="mb-3 flex flex-wrap gap-2" aria-label="Store size">
-      {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-      {material === "2pb" ? <ChoiceLink href={vastChoice.href} on={vastChoice.on}>{vastChoice.label}</ChoiceLink> : null}
-    </div>
-    <Text as="h2" bold>Workstation</Text>
-    <div className="mb-3 flex flex-wrap gap-2">
-      <ChoiceLink href={workstationChoice.href} on={workstationChoice.on}>{workstationChoice.label}</ChoiceLink>
-    </div>
-    <Text as="h2" bold>Capabilities</Text>
-    <div className="mb-3 flex flex-wrap gap-2">
-      {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-    </div>
-    {flowNote ? <Text>{flowNote}</Text> : null}
-    {enterprise ? <>
-      <Text as="h2" bold>Extensions</Text>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
-        <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on}>{galaxyChoice.label}</ChoiceLink>
+    <div className="mt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
+      <div className="lg:col-span-7">
+        <Text variant="heading" size="lg" as="h1">{step.title}</Text>
+        <Text as="h2" bold>Software budget</Text>
+        <div className="mb-3 grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Fibonacci software budget">
+          {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title}>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text>{step.story}</Text>
+        <Text as="h2" bold>How many racks</Text>
+        <div className="mb-3 grid grid-cols-3 gap-2" aria-label="Racks">
+          {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+        </div>
+        {fit.note ? <Text>{fit.note}</Text> : null}
+        <svg className="mx-auto block h-auto w-full max-w-md md:max-w-lg" viewBox="0 0 320 180" role="img" aria-label={`Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
+          <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
+          {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}
+          {dark.map((millions, index) => <rect key={millions} x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>)}
+          <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
+          {powerBars(16, "bill")}
+          <text x="16" y="166" fill="#e5e8ec" fontSize="12">Bill {rack.hbom} kW</text>
+          {powerBars(180, "hvac")}
+          <text x="180" y="166" fill="#e5e8ec" fontSize="12">HVAC {hvac} kW</text>
+        </svg>
+        {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
+        <Text as="h2" bold>Storage</Text>
+        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Store size">
+          {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+          {material === "2pb" ? <ChoiceLink href={vastChoice.href} on={vastChoice.on}>{vastChoice.label}</ChoiceLink> : null}
+        </div>
+        <Text as="h2" bold>Workstation</Text>
+        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ChoiceLink href={workstationChoice.href} on={workstationChoice.on}>{workstationChoice.label}</ChoiceLink>
+        </div>
+        <Text as="h2" bold>Capabilities</Text>
+        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+        </div>
+        {flowNote ? <Text>{flowNote}</Text> : null}
+        {enterprise ? <>
+          <Text as="h2" bold>Extensions</Text>
+          <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
+            <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on}>{galaxyChoice.label}</ChoiceLink>
+          </div>
+        </> : null}
+        <LinkButton href={summaryHref} variant="secondary" className="w-full justify-center sm:w-auto">Summary</LinkButton>
       </div>
-    </> : null}
-    <LinkButton href={summaryHref} variant="secondary">Summary</LinkButton>
-    <Text as="h2" bold>Tradeoffs</Text>
-    {tradeoffs.map((row) => <Text key={row.heuristic}>{row.detail}</Text>)}
-    <LayerCard className="mt-4 p-4">
-      <Text as="h2" bold>Hardware</Text>
-      <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
-      {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
-    </LayerCard>
-    <LayerCard className="mt-4 p-4">
-      <Text as="h2" bold>Software</Text>
-      <Text>Separate from the hardware. Annual subscription.</Text>
-      {softwareRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1]}. {row[2]}</Text>)}
-      <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary">Software rates</LinkButton>
-    </LayerCard>
-    <Text>HVAC is {hvac} kW. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> adds {rsl} kW. The VAST enclosure maximum is 850 W, and that heat stays off this figure.</Text>
-    <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
+      <div className="mt-8 lg:col-span-5 lg:mt-0">
+        <Text as="h2" bold>Tradeoffs</Text>
+        {tradeoffs.map((row) => <Text key={row.heuristic}>{row.detail}</Text>)}
+        <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-1">
+          <LayerCard className="p-4">
+            <Text as="h2" bold>Hardware</Text>
+            <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
+            {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
+          </LayerCard>
+          <LayerCard className="p-4">
+            <Text as="h2" bold>Software</Text>
+            <Text>Separate from the hardware. Annual subscription.</Text>
+            {softwareRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1]}. {row[2]}</Text>)}
+            <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary" className="mt-3 w-full justify-center">Software rates</LinkButton>
+          </LayerCard>
+        </div>
+        <Text>HVAC is {hvac} kW. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> adds {rsl} kW. The VAST enclosure maximum is 850 W, and that heat stays off this figure.</Text>
+        <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
+      </div>
+    </div>
   </>);
 }
