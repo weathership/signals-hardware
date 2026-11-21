@@ -10,6 +10,53 @@ function Brand() {
   return <Link href="/">zcfg</Link>;
 }
 
+// Same-origin choices swap the main column and the address bar. The document,
+// stylesheet, and scroll position stay. Modified clicks and external links still navigate.
+const NAV = `(function () {
+  var root = document.getElementById("app");
+  var flight = null;
+  function internal(url) {
+    return url.origin === location.origin && url.pathname !== "/kumo.css";
+  }
+  function show(html, url, push) {
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    var next = doc.getElementById("app");
+    if (!next) { location.assign(url.pathname); return; }
+    var y = window.scrollY;
+    root.replaceWith(next);
+    root = next;
+    document.title = doc.title;
+    if (push) history.pushState(null, "", url.pathname);
+    window.scrollTo(0, y);
+  }
+  function go(url, push) {
+    if (flight) flight.abort();
+    flight = new AbortController();
+    root.setAttribute("aria-busy", "true");
+    fetch(url.pathname, { signal: flight.signal, headers: { accept: "text/html" } }).then(function (res) {
+      if (!res.ok) { location.assign(url.pathname); return ""; }
+      return res.text();
+    }).then(function (html) {
+      if (html) show(html, url, push);
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") return;
+      location.assign(url.pathname);
+    });
+  }
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest && event.target.closest("a[href]");
+    if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+    var url = new URL(link.href, location.href);
+    if (!internal(url) || url.pathname === location.pathname) return;
+    event.preventDefault();
+    go(url, true);
+  });
+  window.addEventListener("popstate", function () {
+    go(new URL(location.href), false);
+  });
+})();`;
+
 function shell(title, node) {
   const body = renderToString(node);
   return `<!DOCTYPE html><html lang="en" data-theme="kumo" data-mode="dark"><head>
@@ -17,7 +64,7 @@ function shell(title, node) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="/kumo.css">
-</head><body class="isolate bg-kumo-canvas text-kumo-default"><main class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main></body></html>`;
+</head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
 }
 
 function ChoiceLink({ href, on, children, title }) {

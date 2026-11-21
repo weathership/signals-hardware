@@ -78,6 +78,9 @@ def test_worker_is_public_and_does_not_name_the_lab() -> None:
     assert text.index(">Capabilities<") < text.index(">Tradeoffs<")
     assert text.index(">Tradeoffs<") < text.index(">Hardware<")
     assert 'name="viewport"' in text
+    assert 'id="app"' in text
+    assert "history.pushState" in text
+    assert 'url.pathname === location.pathname' in text
     assert ">zcfg<" in text
     assert text.count("<Brand />") == 3
     assert "@cloudflare/kumo" in text
