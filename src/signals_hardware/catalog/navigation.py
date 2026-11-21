@@ -133,14 +133,14 @@ def links_for(state: dict) -> tuple[NavLink, ...]:
                 "Inference",
                 "Inference system",
                 LIQID_SOURCE,
-                "Published card for this stop. Galaxy and Cerebras are separate allowances. TPUs are the same class and are not listed here.",
+                "Published card for this stop. Tenstorrent and Cerebras are separate allowances. TPUs are the same class and are not listed here.",
                 False,
             )
         )
     if enterprise and state.get("cerebras_allowed"):
         rows.append(NavLink("Extensions", "Cerebras CS-3", CEREBRAS_URL, CEREBRAS_LINK, False))
     if enterprise and state.get("galaxy_allowed"):
-        rows.append(NavLink("Extensions", "Tenstorrent Galaxy", GALAXY_URL, GALAXY_LINK, False))
+        rows.append(NavLink("Extensions", "Tenstorrent", GALAXY_URL, GALAXY_LINK, False))
     if not enterprise or workstation:
         if enterprise:
             tiny_note = "Additional step. The configurator does not publish a stable priced link."

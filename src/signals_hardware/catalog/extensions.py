@@ -75,14 +75,14 @@ def galaxy_units() -> int:
 
 
 GALAXY_BELOW = (
-    "Galaxy is rarer than VAST. It is an extension past the inference card, so this stop does not offer it."
+    "Tenstorrent is rarer than VAST. It is an extension past the inference card, so this stop does not offer it."
 )
 GALAXY_CLOSED = (
-    "Allow Galaxy for Mistral Large 4. Five 6U systems are the calculated size. "
+    "Allow Tenstorrent for Mistral Large 4. Five 6U Galaxy systems are the calculated size. "
     "A Galaxy lists at $160,000, and that price stays off the bill."
 )
 GALAXY_OPEN = (
-    "Five Tenstorrent Galaxy systems size Mistral Large 4. The model card lists 1.05 trillion parameters "
+    "Tenstorrent is allowed. Five Galaxy systems size Mistral Large 4. The model card lists 1.05 trillion parameters "
     "and 52 billion active, with a 1 million token context. The FP8 checkpoint is about 1,061 GB. "
     "One Galaxy has 1,024 GB of GDDR6, so one system does not hold the checkpoint and two systems hold the weights. "
     "The active parameters at 4 bits are 26 GB. One Galaxy has 6.2 GB of SRAM, so five systems hold that working set. "
@@ -90,7 +90,7 @@ GALAXY_OPEN = (
     "The published eight-Galaxy gpt-oss-120b result is a smaller model and is not this size. "
     "A Galaxy lists at $160,000. That price stays off the bill, and the 12 kW maximum stays off the HVAC figure."
 )
-GALAXY_LINK = "Allowance. Five 6U systems size Mistral Large 4. The $160,000 list stays off the bill."
+GALAXY_LINK = "Allowance. Five 6U Galaxy systems size Mistral Large 4. The $160,000 list stays off the bill."
 
 CEREBRAS_BELOW = (
     "Cerebras is rarer than VAST. It is an extension past the inference card, so this stop does not offer it."

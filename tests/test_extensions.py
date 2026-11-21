@@ -59,14 +59,14 @@ def test_the_phone_page_uses_the_same_extension_sentences() -> None:
             assert galaxy_detail(allowed, index) in page
             assert cerebras_detail(allowed, index) in page
     assert "Allow Cerebras" in page
-    assert "Allow Galaxy" in page
+    assert "Allow Tenstorrent" in page
     assert 'heuristic: "galaxy_step"' in page
     assert 'heuristic: "cerebras_step"' in page
     rows = links_for({"budget": 2, "galaxy_allowed": True, "cerebras_allowed": True})
-    assert any(row.label == "Tenstorrent Galaxy" and row.note == GALAXY_LINK for row in rows)
+    assert any(row.label == "Tenstorrent" and row.note == GALAXY_LINK for row in rows)
     assert any(row.label == "Cerebras CS-3" and row.note == CEREBRAS_LINK for row in rows)
     for row in rows:
-        if row.label in {"Tenstorrent Galaxy", "Cerebras CS-3"}:
+        if row.label in {"Tenstorrent", "Cerebras CS-3"}:
             assert row.note in page
             assert row.url in page
-    assert all(row.label != "Tenstorrent Galaxy" for row in links_for({"budget": 0, "galaxy_allowed": True}))
+    assert all(row.label != "Tenstorrent" for row in links_for({"budget": 0, "galaxy_allowed": True}))

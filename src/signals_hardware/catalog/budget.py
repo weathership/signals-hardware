@@ -5,8 +5,8 @@ first one million buys support for the same hardware. Workstation inference is a
 total. It is the recommended inference path until software reaches seven
 figures and the inference card is unlocked.
 The second one million is that support plus the Liqid inference card. Later stops keep
-that card and raise the software budget. Galaxy and Cerebras are rarer allowances
-than VAST. A Galaxy lists at $160,000 and stays off this bill. TPU prices are not published.
+that card and raise the software budget. Tenstorrent and Cerebras are rarer allowances
+than VAST. Tenstorrent lists at $160,000 and stays off this bill. TPU prices are not published.
 The path segment is ``inf``. There is no ``gpus`` path. VAST may be
 allowed. It is never required. A path we do not recognize is not rewritten.
 """
@@ -111,7 +111,7 @@ def design_path(state: dict) -> str:
         if state.get("cerebras_allowed"):
             parts.append("cerebras")
         if state.get("galaxy_allowed"):
-            parts.append("galaxy")
+            parts.append("tenstorrent")
     if state.get("workstation_allowed"):
         parts.append("workstation")
     if state.get("flow"):
@@ -183,7 +183,7 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["cerebras"]:
         state["cerebras_allowed"] = True
         parts = parts[1:]
-    if parts[:1] == ["galaxy"]:
+    if parts[:1] == ["tenstorrent"]:
         state["galaxy_allowed"] = True
         parts = parts[1:]
     if parts[:1] == ["workstation"]:
@@ -252,7 +252,7 @@ def respond(
                 "required": True,
                 "note": (
                     f"Priced from the Liqid size card at {gpus} units. "
-                    "A Galaxy lists at $160,000 and stays off this bill. TPU prices are not published."
+                    "Tenstorrent lists at $160,000 and stays off this bill. TPU prices are not published."
                 ),
             }
         )
