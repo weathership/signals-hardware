@@ -685,7 +685,6 @@ function page(answer) {
         <div className="grid grid-cols-3 gap-1" aria-label="Racks">
           {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} fill>{choice.label}</ChoiceLink>)}
         </div>
-        {fit.note ? <Text>{fit.note}</Text> : null}
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
         <Text as="h2" bold>Storage</Text>
@@ -705,6 +704,7 @@ function page(answer) {
           {powerBars(180, "hvac")}
           <text x="180" y="166" fill="#e5e8ec" fontSize="12">HVAC {hvac} kW</text>
         </svg>
+        {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-3">
