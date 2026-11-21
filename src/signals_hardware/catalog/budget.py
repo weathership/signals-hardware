@@ -114,6 +114,9 @@ def design_path(state: dict) -> str:
             parts.append("tenstorrent")
     if state.get("workstation_allowed"):
         parts.append("workstation")
+    massed = str(state.get("massed") or "")
+    if massed:
+        parts += ["massed", massed]
     if state.get("flow"):
         parts.append("flow")
     if state.get("data_science"):
@@ -142,6 +145,7 @@ def _defaults() -> dict:
         "workstation_allowed": False,
         "cerebras_allowed": False,
         "galaxy_allowed": False,
+        "massed": "",
         "summary": False,
         "ccu": False,
         "flow": False,
@@ -189,6 +193,13 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["workstation"]:
         state["workstation_allowed"] = True
         parts = parts[1:]
+    if len(parts) >= 2 and parts[0] == "massed":
+        from signals_hardware.catalog.massed_offers import SLUGS
+
+        if parts[1] not in SLUGS:
+            return None
+        state["massed"] = parts[1]
+        parts = parts[2:]
     if parts[:1] == ["flow"]:
         state["flow"] = True
         parts = parts[1:]

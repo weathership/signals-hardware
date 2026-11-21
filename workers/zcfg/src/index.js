@@ -131,6 +131,20 @@ function cerebrasDetail(allowed, unlocked) {
   return "Cerebras disaggregated inference is allowed. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. The CS-3 count for the 1,061 GB checkpoint is not published. No Colfax Instinct price is in this schedule, and the allowance stays off the bill.";
 }
 
+const MASSED = [
+  ["a6000", "1× A6000 48GB", 57],
+  ["l40s", "1× L40S 48GB", 97],
+  ["a100", "1× A100 80GB", 135],
+  ["pro6000", "1× PRO 6000 96GB", 219],
+  ["h100", "1× H100 80GB", 273],
+];
+
+function massedHourly(cents) {
+  const dollars = Math.floor(cents / 100);
+  const rem = String(cents % 100).padStart(2, "0");
+  return `$${dollars}.${rem}/h`;
+}
+
 function gpuCount(step) {
   const cap = gpuCeiling(step);
   if (!cap) return 0;
@@ -154,6 +168,7 @@ function pathFor(state) {
     if (state.galaxyAllowed) parts.push("tenstorrent");
   }
   if (state.workstationAllowed) parts.push("workstation");
+  if (MASSED.some((row) => row[0] === state.massed)) parts.push("massed", state.massed);
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
@@ -167,7 +182,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -203,6 +218,10 @@ function stateFromPath(pathname) {
   if (parts[0] === "workstation") {
     state.workstationAllowed = true;
     parts.shift();
+  }
+  if (parts[0] === "massed" && MASSED.some((row) => row[0] === parts[1])) {
+    state.massed = parts[1];
+    parts.splice(0, 2);
   }
   if (parts[0] === "flow") {
     state.flow = true;
@@ -567,6 +586,7 @@ function page(answer) {
     workstationAllowed: Boolean(answer.workstationAllowed),
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
     galaxyAllowed: Boolean(answer.galaxyAllowed),
+    massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
     summary: false,
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
@@ -789,6 +809,13 @@ function page(answer) {
         </> : null}
         <div className="mt-3">
           <LinkButton href={summaryHref} variant="secondary" className="shrink-0">Summary</LinkButton>
+        </div>
+      </LayerCard>
+      <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
+        <Text as="h2" bold>Massed Compute</Text>
+        <Text>Hourly capacity with machines free at the last read. One GPU at a time. The monthly total does not include it yet.</Text>
+        <div className="flex flex-wrap gap-2">
+          {MASSED.map(([slug, label, cents]) => <ChoiceLink key={slug} href={pathFor({ ...here, massed: here.massed === slug ? "" : slug })} on={here.massed === slug}>{label} {massedHourly(cents)}</ChoiceLink>)}
         </div>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-3">

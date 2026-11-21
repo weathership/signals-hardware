@@ -46,8 +46,7 @@ def call_tool(name: str, arguments: dict | None = None, transport=None) -> dict:
     if not key:
         raise RuntimeError("MASSEDCOMPUTE_READ_ONLY is unset")
     send = transport or _post
-    _rpc(send, key, "initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "signals-hardware", "version": "1"}})
-    _rpc(send, key, "notifications/initialized", {})
+    # tools/call is accepted on its own. An initialize at protocol 2025-03-26 is refused.
     return _rpc(send, key, "tools/call", {"name": name, "arguments": arguments or {}})
 
 

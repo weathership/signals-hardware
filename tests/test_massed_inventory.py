@@ -59,13 +59,25 @@ def test_inventory_keeps_offers_and_drops_the_key(monkeypatch, tmp_path: Path) -
         )
 
     record = read_inventory(transport)
-    assert [method for method, _key in seen] == ["initialize", "notifications/initialized", "tools/call"]
+    assert [method for method, _key in seen] == ["tools/call"]
     assert seen[0][1] == "read-only-key"
     assert record["offer_count"] == 1
     assert record["offers"][0]["password"] == "[redacted]"
     assert "read-only-key" not in json.dumps(record)
     path = write_snapshot(record, tmp_path / "massed-latest.json")
     assert "read-only-key" not in path.read_text()
+
+
+def test_the_control_surface_uses_the_targeted_hourly_gpus() -> None:
+    from signals_hardware.catalog.massed_offers import OFFERS
+
+    page = Path("workers/zcfg/src/index.js").read_text()
+    assert "Massed Compute" in page
+    assert "The monthly total does not include it yet." in page
+    for row in OFFERS:
+        assert row["slug"] in page
+        assert row["label"] in page
+        assert str(row["cents_per_hour"]) in page
 
 
 def test_the_airflow_dag_follows_the_signals_rke2_pattern() -> None:
