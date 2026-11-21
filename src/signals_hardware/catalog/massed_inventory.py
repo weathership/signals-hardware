@@ -1,0 +1,154 @@
+"""Live Massed Compute inventory. Read-only.
+
+The hourly flow calls ``gpu_inventory_list`` on
+https://vm.massedcompute.com/api/mcp with the bearer token in
+``MASSEDCOMPUTE_READ_ONLY``. That key is a secretspec secret. A full-access
+key is the wrong credential: launch, restart, and terminate are refused
+here before any request is sent.
+
+The snapshot is rental availability for that hour. It is not a line on the
+hardware capital bill.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+MCP_ENDPOINT = "https://vm.massedcompute.com/api/mcp"
+READ_TOOL = "gpu_inventory_list"
+ALLOWED_TOOLS = frozenset({READ_TOOL})
+FORBIDDEN_TOOLS = frozenset(
+    {
+        "instances_launch",
+        "instances_restart",
+        "instances_terminate",
+        "ssh_keys_create",
+        "ssh_keys_delete",
+    }
+)
+SNAPSHOT = Path(__file__).resolve().parent / "inspections" / "massed-latest.json"
+_SECRET_KEYS = {"password", "passwd", "token", "secret", "api_key", "authorization", "bearer"}
+
+
+def _secret() -> str:
+    return os.environ.get("MASSEDCOMPUTE_READ_ONLY", "").strip()
+
+
+def call_tool(name: str, arguments: dict | None = None, transport=None) -> dict:
+    """Call one allowlisted tool. Any other name raises before the network."""
+    if name in FORBIDDEN_TOOLS or name not in ALLOWED_TOOLS:
+        raise RuntimeError(f"{name} is not a read-only inventory tool")
+    key = _secret()
+    if not key:
+        raise RuntimeError("MASSEDCOMPUTE_READ_ONLY is unset")
+    send = transport or _post
+    _rpc(send, key, "initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "signals-hardware", "version": "1"}})
+    _rpc(send, key, "notifications/initialized", {})
+    return _rpc(send, key, "tools/call", {"name": name, "arguments": arguments or {}})
+
+
+def read_inventory(transport=None) -> dict:
+    """One inventory read. The bearer token is not part of the result."""
+    captured_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    key = _secret()
+    if not key:
+        return {"status": "unavailable", "reason": "MASSEDCOMPUTE_READ_ONLY is unset", "captured_at": captured_at, "tool": READ_TOOL, "offers": []}
+    message = call_tool(READ_TOOL, {}, transport)
+    if message.get("error"):
+        raise RuntimeError("gpu_inventory_list failed")
+    result = message.get("result") or {}
+    if result.get("isError"):
+        raise RuntimeError("gpu_inventory_list failed")
+    payload = redact(_payload(result), key)
+    offers = payload if isinstance(payload, list) else payload.get("offers") or payload.get("inventory") or payload.get("gpus") or []
+    if not isinstance(offers, list):
+        offers = []
+    return {
+        "status": "ok",
+        "captured_at": captured_at,
+        "tool": READ_TOOL,
+        "endpoint": MCP_ENDPOINT,
+        "offer_count": len(offers),
+        "offers": offers,
+    }
+
+
+def write_snapshot(record: dict, path: Path | None = None) -> Path:
+    target = Path(path) if path is not None else SNAPSHOT
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
+def redact(value, secret: str = ""):
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in value.items():
+            if str(key).lower() in _SECRET_KEYS:
+                cleaned[key] = "[redacted]"
+            else:
+                cleaned[key] = redact(item, secret)
+        return cleaned
+    if isinstance(value, list):
+        return [redact(item, secret) for item in value]
+    if isinstance(value, str) and secret and secret in value:
+        return value.replace(secret, "[redacted]")
+    return value
+
+
+def _payload(result: dict):
+    content = result.get("content")
+    if isinstance(content, list):
+        texts = [item.get("text", "") for item in content if isinstance(item, dict) and item.get("type") == "text"]
+        joined = "\n".join(text for text in texts if text)
+        if joined:
+            try:
+                return json.loads(joined)
+            except json.JSONDecodeError:
+                return {"text": joined}
+    if "structuredContent" in result:
+        return result["structuredContent"]
+    return result
+
+
+def _rpc(send, key: str, method: str, params: dict) -> dict:
+    body = {"jsonrpc": "2.0", "method": method, "params": params}
+    if not method.startswith("notifications/"):
+        body["id"] = 1
+    raw = send(body, key)
+    if method.startswith("notifications/"):
+        return {}
+    parsed = _parse(raw)
+    return parsed
+
+
+def _parse(raw: str) -> dict:
+    text = raw.strip()
+    if text.startswith("{"):
+        return json.loads(text)
+    for line in text.splitlines():
+        if line.startswith("data:"):
+            payload = line[5:].strip()
+            if payload and payload != "[DONE]":
+                return json.loads(payload)
+    raise RuntimeError("Massed Compute returned an unreadable MCP response")
+
+
+def _post(body: dict, key: str) -> str:
+    data = json.dumps(body).encode()
+    request = urllib.request.Request(
+        MCP_ENDPOINT,
+        data=data,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read().decode()

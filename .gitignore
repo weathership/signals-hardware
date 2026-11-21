@@ -11,6 +11,7 @@ devenv.local.yaml
 
 # Secrets
 .env
+src/signals_hardware/catalog/inspections/massed-latest.json
 
 # Metaflow local datastore
 .metaflow/
