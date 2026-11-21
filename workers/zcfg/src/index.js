@@ -13,6 +13,8 @@ const BUDGETS = [
   { millions: 8, inference: true, title: "Enterprise", story: "Eight million USD in software, along with inference hardware." },
 ];
 
+const BRAND = `<a class="brand" href="/">zcfg</a>`;
+
 function budgetOf(index) {
   const at = Math.max(0, Math.min(BUDGETS.length - 1, Number(index) || 0));
   return { index: at, ...BUDGETS[at] };
@@ -247,7 +249,9 @@ function summaryDocument(step, here) {
   h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
   p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
   a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
+  a.brand { display: inline; min-height: 0; margin: 0 0 0.4rem; padding: 0; border-radius: 0; background: transparent; color: #96a2fc; text-decoration: underline; font-size: 1rem; }
 </style></head><body><main>
+${BRAND}
 <h1>${step.title}</h1>
 <p>${step.story}</p>
 <a href="${back}">Design</a>
@@ -395,7 +399,9 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
   p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
   a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
+  a.brand { display: inline; min-height: 0; margin: 0 0 0.4rem; padding: 0; border-radius: 0; background: transparent; color: #96a2fc; text-decoration: underline; font-size: 1rem; }
 </style></head><body><main>
+${BRAND}
 <h1>Software rates</h1>
 <p>${step.story}</p>
 <a href="${back}">Design</a>
@@ -609,8 +615,10 @@ function page(answer) {
   nav a { flex: 1; text-align: center; margin: 0.4rem 0; padding: 0.7rem 0.2rem; }
   a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
   a.on { background: #96a2fc; color: #090b0e; }
+  a.brand { display: inline; min-height: 0; margin: 0 0 0.4rem; padding: 0; border-radius: 0; background: transparent; color: #96a2fc; text-decoration: underline; font-size: 1rem; }
   svg { width: 100%; height: auto; display: block; }
 </style></head><body><main>
+${BRAND}
 <h1>${step.title}</h1>
 <p class="choice">Software budget</p>
 <nav class="stops" aria-label="Fibonacci software budget">${budgetLinks}</nav>
