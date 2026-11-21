@@ -142,7 +142,7 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
             POLARIS_COMPUTE + " The host count is not published, so nothing is added here.",
         )
     )
-    if state.get("vast_allowed") and (state.get("material") or "tb") == "2pb":
+    if state.get("vast_allowed") and (state.get("material") or "tb") in {"pb", "2pb"}:
         rows.append(
             CcuLine(
                 "VAST",
@@ -157,7 +157,7 @@ def lines_for(state: dict) -> tuple[CcuLine, ...]:
 def detail(state: dict) -> str:
     """One sentence for the dedicated page. It does not change the software stop."""
     step = step_for(int(state.get("budget", 0)))
-    vast = bool(state.get("vast_allowed")) and (state.get("material") or "tb") == "2pb"
+    vast = bool(state.get("vast_allowed")) and (state.get("material") or "tb") in {"pb", "2pb"}
     if step.millions == 0:
         text = (
             "Cloudera is not installed on this stop, so the CCU total is 0. "

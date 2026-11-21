@@ -85,6 +85,11 @@ def racks_for(step: BudgetStep, asked: int) -> tuple[int, str]:
     return asked, ""
 
 
+def vast_fits(material: str) -> bool:
+    """VAST is selectable from Petabytes up. Terabytes leaves the control disabled."""
+    return material in {"pb", "2pb"}
+
+
 def design_path(state: dict) -> str:
     """Canonical path. A capability does not change the budget slug."""
     step = step_for(int(state.get("budget", 0)))
@@ -100,7 +105,7 @@ def design_path(state: dict) -> str:
     material = state.get("material") or "tb"
     if material in {"pb", "2pb"}:
         parts += ["store", material]
-    if state.get("vast_allowed") and material == "2pb":
+    if state.get("vast_allowed") and vast_fits(material):
         parts.append("vast")
     if step.inference and step.millions >= 1:
         if state.get("cerebras_allowed"):
@@ -202,7 +207,7 @@ def parse_path(path: str) -> dict | None:
     elif parts[:1] == ["ccu"]:
         state["ccu"] = True
         parts = parts[1:]
-    if state.get("vast_allowed") and state.get("material") != "2pb":
+    if state.get("vast_allowed") and not vast_fits(state.get("material") or "tb"):
         return None
     if parts:
         return None
@@ -252,10 +257,10 @@ def respond(
             }
         )
     allowed = []
-    vast_fits = material == "2pb"
-    if vast_allowed and not vast_fits:
-        notes.append("VAST fits at Exabytes.")
-    if vast_allowed and vast_fits:
+    fits_vast = vast_fits(material)
+    if vast_allowed and not fits_vast:
+        notes.append("VAST fits at Petabytes.")
+    if vast_allowed and fits_vast:
         allowed.append(
             {
                 "role": "assembly",
@@ -285,13 +290,13 @@ def respond(
         "gpus": gpus,
         "racks": used_racks,
         "flow": flow_on,
-        "vast_allowed": bool(vast_allowed and vast_fits),
+        "vast_allowed": bool(vast_allowed and fits_vast),
         "vast_required": False,
         "vast_included": False,
         "workstation_allowed": bool(workstation_allowed),
         "workstation_required": False,
         "workstation_included": False,
-        "discontinuity": "vast" if vast_allowed and vast_fits else None,
+        "discontinuity": "vast" if vast_allowed and fits_vast else None,
         "ml4_fits": gpus >= ML4_UNITS,
         "notes": notes,
         "hbom": {

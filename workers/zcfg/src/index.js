@@ -67,9 +67,9 @@ function shell(title, node) {
 </head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
 }
 
-function ChoiceLink({ href, on, children, title, fill = false }) {
+function ChoiceLink({ href, on, children, title, fill = false, disabled = false }) {
   const fit = fill ? "min-h-11 w-full justify-center" : "min-h-11 shrink-0 justify-center";
-  return <LinkButton href={href} variant={on ? "primary" : "secondary"} title={title} className={fit}>{children}</LinkButton>;
+  return <LinkButton href={href} variant={on ? "primary" : "secondary"} title={title} className={fit} disabled={disabled}>{children}</LinkButton>;
 }
 
 const BUDGETS = [
@@ -132,7 +132,7 @@ function pathFor(state) {
   if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
   const material = state.material || "tb";
   if (material === "pb" || material === "2pb") parts.push("store", material);
-  if (state.vastAllowed && material === "2pb") parts.push("vast");
+  if (state.vastAllowed && (material === "pb" || material === "2pb")) parts.push("vast");
   if (step.inference && step.millions >= 1) {
     if (state.cerebrasAllowed) parts.push("cerebras");
     if (state.galaxyAllowed) parts.push("galaxy");
@@ -270,7 +270,7 @@ function summaryDocument(step, here) {
   } else {
     rows.push(["Cluster", "60-bay shelf", "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx", "The priced Colfax shelf is the enclosure. Drives are not included, and the shelf is empty until the bays have disks."]);
   }
-  if (here.material === "2pb" && here.vastAllowed) {
+  if ((here.material === "pb" || here.material === "2pb") && here.vastAllowed) {
     rows.push(["Cluster", "VAST enclosure", "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md", "Allowance. The price is not in the schedule."]);
   }
   if (enterprise) {
@@ -406,7 +406,7 @@ function dumDetail(step, choice, vast) {
 
 function ccuDocument(step, here, billedRacks, flowOn) {
   const installed = step.millions > 0;
-  const vast = here.material === "2pb" && here.vastAllowed;
+  const vast = (here.material === "pb" || here.material === "2pb") && here.vastAllowed;
   const rows = [[
     "Masters",
     "3",
@@ -635,19 +635,19 @@ function page(answer) {
       ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
       : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
   });
-  const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, here.vastAllowed && material === "2pb");
+  const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, here.vastAllowed && (material === "pb" || material === "2pb"));
   tradeoffs.push({ heuristic: "storage_class", detail: storeChoice.detail });
   tradeoffs.push({
     heuristic: "data_under_management",
-    detail: dumDetail(step, storeChoice, here.vastAllowed && material === "2pb"),
+    detail: dumDetail(step, storeChoice, here.vastAllowed && (material === "pb" || material === "2pb")),
   });
   tradeoffs.push({
     heuristic: "vast_step",
-    detail: material !== "2pb"
-      ? "VAST fits at Exabytes."
+    detail: material !== "pb" && material !== "2pb"
+      ? "VAST fits at Petabytes."
       : here.vastAllowed
         ? "VAST is a step, not a slope. Its price is not in the schedule."
-        : "Allow VAST when the store is Exabytes. It will need to be priced in.",
+        : "Allow VAST when the store is Petabytes. It will need to be priced in.",
   });
   const workstationDetail = enterprise && here.workstationAllowed
     ? "Enterprise inference is unlocked. The Liqid card is that system. Workstation inference is an additional step, not part of the published total. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
@@ -691,7 +691,7 @@ function page(answer) {
         <Text as="h2" bold>Storage</Text>
         <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Store size">
           {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-          {material === "2pb" ? <ChoiceLink href={vastChoice.href} on={vastChoice.on}>{vastChoice.label}</ChoiceLink> : null}
+          <ChoiceLink href={vastChoice.href} on={vastChoice.on} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>{vastChoice.label}</ChoiceLink>
         </div>
       </LayerCard>
       <LayerCard className="p-4 md:col-span-2 lg:col-span-4">

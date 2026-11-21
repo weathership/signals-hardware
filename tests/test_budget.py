@@ -22,6 +22,8 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert '=== "gpus"' not in text
     assert "Response.redirect" not in text
     assert "Allow VAST" in text
+    assert 'disabled={material === "tb"}' in text
+    assert "VAST fits at Petabytes." in text
     assert "priced in" in text
     assert "not in the schedule" in text
     assert 'type="range"' not in text
@@ -56,6 +58,9 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 5, "racks": 2, "vast_allowed": True, "material": "2pb"}) == (
         "/5m/racks/2/store/2pb/vast"
     )
+    assert design_path({"budget": 5, "vast_allowed": True, "material": "pb"}) == "/5m/store/pb/vast"
+    assert parse_path("/5m/store/pb/vast")["vast_allowed"] is True
+    assert parse_path("/self-support/vast") is None
     assert parse_path("/5m/vast") is None
     assert design_path({"budget": 2, "cerebras_allowed": True, "galaxy_allowed": True}) == "/1m/inf/cerebras/galaxy"
     assert parse_path("/1m/inf/cerebras/galaxy")["galaxy_allowed"] is True
@@ -111,7 +116,9 @@ def test_vast_is_priced_in_only_at_2pb() -> None:
     below = respond(4, vast_allowed=True, material="tb")
     assert below["vast_allowed"] is False
     assert below["hbom"]["allowed"] == []
-    assert any("Exabytes" in note for note in below["notes"])
+    assert any("Petabytes" in note for note in below["notes"])
+    petabytes = respond(4, vast_allowed=True, material="pb")
+    assert petabytes["vast_allowed"] is True
     design = respond(6, vast_allowed=True, material="2pb")
     assert design["vast_allowed"] is True
     assert design["vast_required"] is False

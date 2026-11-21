@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from signals_hardware.catalog.budget import ML4_FP8_GB, ML4_UNITS, MI350P_GB, gpu_count, racks_for, step_for
+from signals_hardware.catalog.budget import ML4_FP8_GB, ML4_UNITS, MI350P_GB, gpu_count, racks_for, step_for, vast_fits
 from signals_hardware.catalog.finance import (
     FIVE_MILLION_CENTS,
     full_post_train_fits,
@@ -188,14 +188,14 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         ceph_evidence = {"cents": shelf.cents, "material": snapshot.material}
         ceph_sig = f"ceph:{fib_bucket((shelf.cents or 0) // 100)}"
     out.append(Firing("ceph_shelf", "storage", ceph_detail, ceph_evidence, ceph_sig))
-    if snapshot.material != "2pb":
-        vast_detail = "VAST fits at Exabytes."
+    if not vast_fits(snapshot.material):
+        vast_detail = "VAST fits at Petabytes."
         vast_sig = "vast:below"
     elif snapshot.vast_allowed:
         vast_detail = "VAST is a step, not a slope. Its price is not in the schedule."
         vast_sig = "vast:step"
     else:
-        vast_detail = "Allow VAST when the store is Exabytes. It will need to be priced in."
+        vast_detail = "Allow VAST when the store is Petabytes. It will need to be priced in."
         vast_sig = "vast:closed"
     out.append(Firing("vast_step", "storage", vast_detail, {"allowed": snapshot.vast_allowed}, vast_sig))
     store = choose_storage(
@@ -232,7 +232,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             "data_under_management",
             "storage",
             data_under_management(dum_state),
-            {"adjustment_cents": 0, "prefer": store.prefer, "vast": bool(snapshot.vast_allowed and snapshot.material == "2pb")},
+            {"adjustment_cents": 0, "prefer": store.prefer, "vast": bool(snapshot.vast_allowed and vast_fits(snapshot.material))},
             "dum:0" if step_for(snapshot.budget).millions == 0 else "dum:unpublished",
         )
     )

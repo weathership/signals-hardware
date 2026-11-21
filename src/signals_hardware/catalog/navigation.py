@@ -117,7 +117,7 @@ def links_for(state: dict) -> tuple[NavLink, ...]:
                 False,
             )
         )
-    if material == "2pb" and state.get("vast_allowed"):
+    if material in {"pb", "2pb"} and state.get("vast_allowed"):
         rows.append(
             NavLink(
                 "Cluster",

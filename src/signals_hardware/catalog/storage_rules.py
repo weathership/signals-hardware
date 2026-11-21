@@ -221,7 +221,7 @@ def _flags(state: dict) -> dict:
         "flash": flash,
         "operational": operational,
         "ozone": step.millions >= 1,
-        "vast": bool(state.get("vast_allowed")) and material == "2pb",
+        "vast": bool(state.get("vast_allowed")) and material in {"pb", "2pb"},
     }
 
 

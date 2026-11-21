@@ -45,7 +45,7 @@ def detail(state: dict) -> str:
         "Cloudera Base on premises prices compute and data under management together. "
         f"{RATE}"
     )
-    vast = bool(state.get("vast_allowed")) and (state.get("material") or "tb") == "2pb"
+    vast = bool(state.get("vast_allowed")) and (state.get("material") or "tb") in {"pb", "2pb"}
     if vast:
         text = f"{text} {VAST_CLAUSE}"
     return text
