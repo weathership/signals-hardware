@@ -17,9 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from signals_hardware.catalog.agent_segment import plan, run_segment
-from signals_hardware.catalog.ccu import CCU_SOURCES
-from signals_hardware.catalog.navigation import NAV_SOURCES
-from signals_hardware.catalog.small_inference import SOURCES
+from signals_hardware.catalog.recon import sources as recon_sources
 
 _FLOW = Path(__file__).resolve().parents[1] / "flows" / "catalog_acquisition_flow.py"
 _SRC = Path(__file__).resolve().parents[2]
@@ -31,20 +29,8 @@ class Objective:
     focus: str
 
 
-OBJECTIVES: tuple[Objective, ...] = (
-    Objective(
-        "cx22865g-3000w",
-        "Acquire the published supply watts and rack units of the four-node chassis.",
-    ),
-    Objective(
-        "cx1150s-860w",
-        "Acquire the published supply of the 1U single-socket page. It is not an HA master.",
-    ),
-    Objective(
-        "vast-ceres-max-850w",
-        "Acquire the published maximum draw and rack units of one Ceres enclosure.",
-    ),
-    *(Objective(source.name, source.focus) for source in (*SOURCES, *NAV_SOURCES, *CCU_SOURCES)),
+OBJECTIVES: tuple[Objective, ...] = tuple(
+    Objective(source.name, source.focus) for source in recon_sources()
 )
 
 
