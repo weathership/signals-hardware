@@ -78,8 +78,10 @@ def test_worker_is_public_and_does_not_name_the_lab() -> None:
     assert text.index(">Capabilities<") < text.index(">Tradeoffs<")
     assert text.index(">Tradeoffs<") < text.index(">Hardware<")
     assert 'name="viewport"' in text
-    assert '<a class="brand" href="/">zcfg</a>' in text
-    assert text.count("${BRAND}") == 3
+    assert ">zcfg<" in text
+    assert text.count("<Brand />") == 3
+    assert "@cloudflare/kumo" in text
+    assert 'data-mode="dark"' in text
     assert 'count === 1 ? "rack" : "racks"' in text
     assert "HVAC" in text
     assert "VAST" in text

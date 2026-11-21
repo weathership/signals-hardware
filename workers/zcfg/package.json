@@ -1,0 +1,17 @@
+{
+  "name": "zcfg",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/index.js --loader:.js=jsx --loader:.css=text --define:process.env.NODE_ENV=\\\"production\\\""
+  },
+  "dependencies": {
+    "@cloudflare/kumo": "2.19.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

@@ -15,6 +15,10 @@ devenv.local.yaml
 # Metaflow local datastore
 .metaflow/
 
+# Node
+node_modules/
+workers/zcfg/dist/
+
 # Python
 .venv/
 __pycache__/

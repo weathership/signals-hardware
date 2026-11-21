@@ -1,6 +1,28 @@
 // The page is public. It shows published hardware figures and says when a Cloudera rate is not published.
 // The page is the software stops, the racks, the store, and the capabilities.
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
+import React from "react";
+import { renderToString } from "react-dom/server.edge";
+import { Badge, LayerCard, Link, LinkButton, Text } from "@cloudflare/kumo";
+import kumoCss from "@cloudflare/kumo/styles/standalone";
+
+function Brand() {
+  return <Link href="/">zcfg</Link>;
+}
+
+function shell(title, node) {
+  const body = renderToString(node);
+  return `<!DOCTYPE html><html lang="en" data-theme="kumo" data-mode="dark"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<link rel="stylesheet" href="/kumo.css">
+</head><body class="isolate bg-kumo-canvas text-kumo-default"><main class="mx-auto max-w-xl px-4 pb-16 pt-4">${body}</main></body></html>`;
+}
+
+function ChoiceLink({ href, on, children, title }) {
+  return <LinkButton href={href} variant={on ? "primary" : "secondary"} title={title}>{children}</LinkButton>;
+}
 
 const BUDGETS = [
   { millions: 0, inference: false, title: "Self-support", story: "Open source still needs hardware. Weathership supports it." },
@@ -12,8 +34,6 @@ const BUDGETS = [
   { millions: 5, inference: true, title: "Scale", story: "Five million USD in software, along with inference hardware." },
   { millions: 8, inference: true, title: "Enterprise", story: "Eight million USD in software, along with inference hardware." },
 ];
-
-const BRAND = `<a class="brand" href="/">zcfg</a>`;
 
 function budgetOf(index) {
   const at = Math.max(0, Math.min(BUDGETS.length - 1, Number(index) || 0));
@@ -163,6 +183,9 @@ const STORE = [
 export default {
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/kumo.css") {
+      return new Response(kumoCss, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=86400" } });
+    }
     if (url.search) {
       return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
@@ -230,34 +253,31 @@ function summaryDocument(step, here) {
   if (here.postTraining) {
     rows.push(["Capabilities", "Post-training", "", "Reuses the inference system above."]);
   }
-  let body = "";
+  const blocks = [];
   let group = "";
   for (const [name, label, url, note] of rows) {
     if (name !== group) {
-      body += `<p class="choice">${name}</p>`;
+      blocks.push(<Text key={name} as="h2" bold>{name}</Text>);
       group = name;
     }
-    body += url ? `<a href="${url}">${label}</a><p>${note}</p>` : `<p><strong>${label}</strong>. ${note}</p>`;
+    const external = url.startsWith("http");
+    blocks.push(
+      <div key={label}>
+        {url
+          ? <Link href={url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>{label}{external ? <> <Link.ExternalIcon /></> : null}</Link>
+          : <Text as="strong">{label}</Text>}
+        <Text variant="secondary">{note}</Text>
+      </div>,
+    );
   }
-  return `<!DOCTYPE html><html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${step.title} summary</title>
-<style>
-  body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
-  main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
-  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
-  p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
-  a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
-  a.brand { display: inline; min-height: 0; margin: 0 0 0.4rem; padding: 0; border-radius: 0; background: transparent; color: #96a2fc; text-decoration: underline; font-size: 1rem; }
-</style></head><body><main>
-${BRAND}
-<h1>${step.title}</h1>
-<p>${step.story}</p>
-<a href="${back}">Design</a>
-<p>These pages are the closest published targets. They are not a priced cart.</p>
-${body}
-</main></body></html>`;
+  return shell(`${step.title} summary`, <>
+    <Brand />
+    <Text variant="heading" size="lg" as="h1">{step.title}</Text>
+    <Text>{step.story}</Text>
+    <LinkButton href={back} variant="secondary">Design</LinkButton>
+    <Text variant="secondary">These pages are the closest published targets. They are not a priced cart.</Text>
+    {blocks}
+  </>);
 }
 
 function storageChoice(step, racks, material, dataScience, graphAnalysis, postTraining, vast) {
@@ -387,39 +407,28 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   if (vast) {
     lead += " VAST is a Cloudera partnership for the AI data platform. It does not add CCUs, and its price is not in this schedule.";
   }
-  const body = rows.map((row) => `<p><strong>${row[0]}</strong>, ${row[1]}. ${row[2]}. ${row[3]}</p>`).join("");
+  const hostLines = rows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong>, {row[1]}. {row[2]}. {row[3]}</Text>);
   const back = pathFor({ ...here, ccu: false });
-  return `<!DOCTYPE html><html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${step.title} software rates</title>
-<style>
-  body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
-  main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
-  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
-  p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
-  a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
-  a.brand { display: inline; min-height: 0; margin: 0 0 0.4rem; padding: 0; border-radius: 0; background: transparent; color: #96a2fc; text-decoration: underline; font-size: 1rem; }
-</style></head><body><main>
-${BRAND}
-<h1>Software rates</h1>
-<p>${step.story}</p>
-<a href="${back}">Design</a>
-<p>${lead}</p>
-<p>${dumDetail(step, storageChoice(step, Number(billedRacks), here.material, here.dataScience, here.graphAnalysis, here.postTraining, vast), vast)}</p>
-<p class="choice">Use cases</p>
-<p>${installed ? "Data engineering is active. " : ""}${here.dataScience ? "Data science is active. " : "Data science uses the worker bin when it is selected. "}${flowOn ? "Flow management is active." : "Flow management uses the edge bin when it is selected."}</p>
-<p class="choice">Worker bin</p>
-<p>CX22865g-X6 and CX22865g-NVMe4-X9. 4 nodes, 2 sockets, 16 DIMMs per node, cores unpublished, PCIe 5.</p>
-<p>ICC-2U-4N-LGA4710. 4 nodes, 1 socket, 16 DIMMs per node, cores unpublished, PCIe unpublished. A different physical bin, and it is not added on top of the Colfax chassis.</p>
-<p class="choice">Edge bin</p>
-<p>CX1150s-S4-X6. 1 node, 1 socket, 8 DIMMs per node, cores unpublished, PCIe 5. Not an HA master.</p>
-<p>For a published server, 24 cores and 48 GB is 24/6 + 48/12 = 8 CCU. No Colfax or ICC base platform on this bill publishes that configuration.</p>
-<p>Public-cloud rates, such as $0.07 and $0.20 per CCU, are a different meter and are not applied.</p>
-<p><a href="https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html">Cloudera Compute Unit</a></p>
-${vast ? `<p><a href="https://www.cloudera.com/about/news-and-blogs/press-releases/2026-07-14-cloudera-and-vast-data-announce-strategic-partnership-to-deliver-ai-data-platform-anywhere.html">Cloudera and VAST partnership</a></p>` : ""}
-${body}
-</main></body></html>`;
+  return shell(`${step.title} software rates`, <>
+    <Brand />
+    <Text variant="heading" size="lg" as="h1">Software rates</Text>
+    <Text>{step.story}</Text>
+    <LinkButton href={back} variant="secondary">Design</LinkButton>
+    <Text>{lead}</Text>
+    <Text>{dumDetail(step, storageChoice(step, Number(billedRacks), here.material, here.dataScience, here.graphAnalysis, here.postTraining, vast), vast)}</Text>
+    <Text as="h2" bold>Use cases</Text>
+    <Text>{installed ? "Data engineering is active. " : ""}{here.dataScience ? "Data science is active. " : "Data science uses the worker bin when it is selected. "}{flowOn ? "Flow management is active." : "Flow management uses the edge bin when it is selected."}</Text>
+    <Text as="h2" bold>Worker bin</Text>
+    <Text>CX22865g-X6 and CX22865g-NVMe4-X9. 4 nodes, 2 sockets, 16 DIMMs per node, cores unpublished, PCIe 5.</Text>
+    <Text>ICC-2U-4N-LGA4710. 4 nodes, 1 socket, 16 DIMMs per node, cores unpublished, PCIe unpublished. A different physical bin, and it is not added on top of the Colfax chassis.</Text>
+    <Text as="h2" bold>Edge bin</Text>
+    <Text>CX1150s-S4-X6. 1 node, 1 socket, 8 DIMMs per node, cores unpublished, PCIe 5. Not an HA master.</Text>
+    <Text>For a published server, 24 cores and 48 GB is 24/6 + 48/12 = 8 CCU. No Colfax or ICC base platform on this bill publishes that configuration.</Text>
+    <Text>Public-cloud rates, such as $0.07 and $0.20 per CCU, are a different meter and are not applied.</Text>
+    <Text><Link href="https://www.cloudera.com/legal/commercial-terms-and-conditions/cloudera-licensed-metrics.html" target="_blank" rel="noopener noreferrer">Cloudera Compute Unit <Link.ExternalIcon /></Link></Text>
+    {vast ? <Text><Link href="https://www.cloudera.com/about/news-and-blogs/press-releases/2026-07-14-cloudera-and-vast-data-announce-strategic-partnership-to-deliver-ai-data-platform-anywhere.html" target="_blank" rel="noopener noreferrer">Cloudera and VAST partnership <Link.ExternalIcon /></Link></Text> : null}
+    {hostLines}
+  </>);
 }
 
 function page(answer) {
@@ -454,26 +463,37 @@ function page(answer) {
   const rack = Number(billedRacks) >= 2 ? racks[2] : racks[1];
   const rsl = 0.5 * Number(billedRacks);
   const hvac = Math.round((rack.hbom + rsl) * 100) / 100;
-  const rackLinks = [1, 2, 3]
-    .map((count) => `<a class="${String(count) === askedRacks ? "on" : ""}" href="${pathFor({ ...here, racks: String(count) })}">${count} ${count === 1 ? "rack" : "racks"}</a>`)
-    .join("");
-  const storeLinks = STORE
-    .map(([id, label]) => `<a class="${material === id ? "on" : ""}" href="${pathFor({ ...here, material: id })}">${label}</a>`)
-    .join("");
-  const vastLink = `<a class="${here.vastAllowed ? "on" : ""}" href="${pathFor({ ...here, vastAllowed: !here.vastAllowed })}">${here.vastAllowed ? "VAST allowed" : "Allow VAST"}</a>`;
-  const cerebrasLink = `<a class="${here.cerebrasAllowed ? "on" : ""}" href="${pathFor({ ...here, cerebrasAllowed: !here.cerebrasAllowed })}">${here.cerebrasAllowed ? "Cerebras allowed" : "Allow Cerebras"}</a>`;
-  const galaxyLink = `<a class="${here.galaxyAllowed ? "on" : ""}" href="${pathFor({ ...here, galaxyAllowed: !here.galaxyAllowed })}">${here.galaxyAllowed ? "Galaxy allowed" : "Allow Galaxy"}</a>`;
+  const rackChoices = [1, 2, 3].map((count) => ({
+    href: pathFor({ ...here, racks: String(count) }),
+    on: String(count) === askedRacks,
+    label: `${count} ${count === 1 ? "rack" : "racks"}`,
+  }));
+  const storeChoices = STORE.map(([id, label]) => ({
+    href: pathFor({ ...here, material: id }),
+    on: material === id,
+    label,
+  }));
+  const vastChoice = { href: pathFor({ ...here, vastAllowed: !here.vastAllowed }), on: here.vastAllowed, label: here.vastAllowed ? "VAST allowed" : "Allow VAST" };
+  const cerebrasChoice = { href: pathFor({ ...here, cerebrasAllowed: !here.cerebrasAllowed }), on: here.cerebrasAllowed, label: here.cerebrasAllowed ? "Cerebras allowed" : "Allow Cerebras" };
+  const galaxyChoice = { href: pathFor({ ...here, galaxyAllowed: !here.galaxyAllowed }), on: here.galaxyAllowed, label: here.galaxyAllowed ? "Galaxy allowed" : "Allow Galaxy" };
   const enterprise = step.inference && step.millions >= 1;
   const workstationLabel = !enterprise
     ? (here.workstationAllowed ? "Workstation on" : "Workstation, recommended")
     : (here.workstationAllowed ? "Workstation allowed" : "Allow workstation");
-  const workstationLink = `<a class="${here.workstationAllowed ? "on" : ""}" href="${pathFor({ ...here, workstationAllowed: !here.workstationAllowed })}">${workstationLabel}</a>`;
-  const summaryLink = `<a href="${pathFor({ ...here, summary: true })}">Summary</a>`;
-  const dataScienceLink = `<a class="${here.dataScience ? "on" : ""}" href="${pathFor({ ...here, dataScience: !here.dataScience })}">${here.dataScience ? "Data science on" : "Data science"}</a>`;
-  const graphLink = `<a class="${here.graphAnalysis ? "on" : ""}" href="${pathFor({ ...here, graphAnalysis: !here.graphAnalysis })}">${here.graphAnalysis ? "Graph analysis on" : "Graph analysis"}</a>`;
-  const postLink = `<a class="${here.postTraining ? "on" : ""}" href="${pathFor({ ...here, postTraining: !here.postTraining })}">${here.postTraining ? "Post-training on" : "Post-training"}</a>`;
-  const flowLink = `<a class="${askedFlow ? "on" : ""}" href="${pathFor({ ...here, flow: !askedFlow })}">${askedFlow ? "Flow management on" : "Add flow management"}</a>`;
-  const budgetLinks = BUDGETS.map((row, index) => `<a class="${index === step.index ? "on" : ""}" title="${row.title}" href="${pathFor({ ...here, budget: index })}">${row.millions}</a>`).join("");
+  const workstationChoice = { href: pathFor({ ...here, workstationAllowed: !here.workstationAllowed }), on: here.workstationAllowed, label: workstationLabel };
+  const summaryHref = pathFor({ ...here, summary: true });
+  const capabilityChoices = [
+    { href: pathFor({ ...here, dataScience: !here.dataScience }), on: here.dataScience, label: here.dataScience ? "Data science on" : "Data science" },
+    { href: pathFor({ ...here, graphAnalysis: !here.graphAnalysis }), on: here.graphAnalysis, label: here.graphAnalysis ? "Graph analysis on" : "Graph analysis" },
+    { href: pathFor({ ...here, postTraining: !here.postTraining }), on: here.postTraining, label: here.postTraining ? "Post-training on" : "Post-training" },
+    { href: pathFor({ ...here, flow: !askedFlow }), on: askedFlow, label: askedFlow ? "Flow management on" : "Add flow management" },
+  ];
+  const budgetChoices = BUDGETS.map((row, index) => ({
+    href: pathFor({ ...here, budget: index }),
+    on: index === step.index,
+    label: String(row.millions),
+    title: row.title,
+  }));
   // Liqid size card, 14 Oct 2026: base + per GPU + per chassis + memory bundles.
   const liqid = { base: 7625000, perGpu: 3700000, perChassis: 5670000, perMem: 1993200 };
   const liqidCents = (units) => {
@@ -504,9 +524,7 @@ function page(answer) {
     priceRows.push(["Inference system", accelCents, `Priced from the Liqid size card at ${gpus} units. A Galaxy lists at $160,000 and stays off this bill. TPU prices are not published. 3-year slot license, warranty, and install are included in the Liqid figure.`]);
   }
   const publishedCents = priceRows.reduce((sum, row) => sum + (row[1] || 0), 0);
-  const priceLines = priceRows
-    .map((row) => `<p>${row[0]} <strong>${row[1] == null ? "not published" : money(row[1])}</strong>. ${row[2]}</p>`)
-    .join("");
+
   const budgetCents = step.millions * 100000000;
   const softwareRows = step.millions === 0
     ? [["Self-support", "$0", "Weathership. Open source, no Cloudera subscription."]]
@@ -523,9 +541,7 @@ function page(answer) {
   if (gpus) {
     softwareRows.push(["GPU acceleration", "not applied", "Published at $7,500 per CGU per year. This GPU is not on the CGU table."]);
   }
-  const softwareLines = softwareRows
-    .map((row) => `<p>${row[0]} <strong>${row[1]}</strong>. ${row[2]}</p>`)
-    .join("");
+
   const shelf = material === "tb"
     ? { cents: 257433, note: "Colfax CX31612s-E1-JBOD, 16 bays, 3U. The configure tab lists a Seagate Exos hard drive for each bay, none selected, and publishes no drive price." }
     : { cents: 938929, note: "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks." };
@@ -589,85 +605,74 @@ function page(answer) {
     tradeoffs.push({ heuristic: "cerebras_step", detail: cerebrasDetail(here.cerebrasAllowed, true) });
     tradeoffs.push({ heuristic: "galaxy_step", detail: galaxyDetail(here.galaxyAllowed, true) });
   }
-  const tradeoffLines = tradeoffs.map((row) => `<p>${row.detail}</p>`).join("");
   if (answer.summary) return summaryDocument(step, here);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
-  const bars = (origin, kind) =>
-    [1, 2, 3]
-      .map((count) => {
-        const extra = kind === "hvac" ? 0.5 * count : 0;
-        const height = (racks[count].hbom + extra) * 3;
-        return `<rect x="${origin + (count - 1) * 22}" y="${148 - height}" width="16" height="${height}" fill="${String(count) === billedRacks ? "#96a2fc" : "#3d4658"}"/>`;
-      })
-      .join("");
-  return `<!DOCTYPE html><html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${step.title}</title>
-<style>
-  body { margin: 0; background: #090b0e; color: #e5e8ec; font: 1.25rem/1.4 sans-serif; }
-  main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
-  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.4rem 0; }
-  p.choice { margin: 1.2rem 0 0.2rem; font-weight: 650; }
-  section { background: #191d22; padding: 1rem; border-radius: 16px; margin: 1rem 0; }
-  nav { display: flex; gap: 0.4rem; }
-  nav a { flex: 1; text-align: center; margin: 0.4rem 0; padding: 0.7rem 0.2rem; }
-  a { display: block; min-height: 3.4rem; margin: 0.6rem 0; padding: 0.8rem 1rem; border-radius: 14px; background: #2a3140; color: #e5e8ec; text-decoration: none; font: inherit; box-sizing: border-box; }
-  a.on { background: #96a2fc; color: #090b0e; }
-  a.brand { display: inline; min-height: 0; margin: 0 0 0.4rem; padding: 0; border-radius: 0; background: transparent; color: #96a2fc; text-decoration: underline; font-size: 1rem; }
-  svg { width: 100%; height: auto; display: block; }
-</style></head><body><main>
-${BRAND}
-<h1>${step.title}</h1>
-<p class="choice">Software budget</p>
-<nav class="stops" aria-label="Fibonacci software budget">${budgetLinks}</nav>
-<p>${step.story}</p>
-<p class="choice">How many racks</p>
-<nav aria-label="Racks">${rackLinks}</nav>
-${fit.note ? `<p>${fit.note}</p>` : ""}
-<svg viewBox="0 0 320 180" role="img" aria-label="Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}">
-  <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" stroke-width="3"/>
-  ${[1, 2, 3].map((count) => `<rect x="${20 + (count - 1) * 36}" y="28" width="24" height="44" rx="2" fill="${count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"}"/>`).join("")}
-  ${dark.map((millions, index) => `<rect x="${140 + index * 36}" y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>${millions} million not yet configured</title></rect>`).join("")}
-  <text x="168" y="14" fill="#e5e8ec" font-size="12">Rack Unit</text>
-  ${bars(16, "bill")}
-  <text x="16" y="166" fill="#e5e8ec" font-size="12">Bill ${rack.hbom} kW</text>
-  ${bars(180, "hvac")}
-  <text x="180" y="166" fill="#e5e8ec" font-size="12">HVAC ${hvac} kW</text>
-</svg>
-${dark.length ? `<p>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</p>` : ""}
-<p class="choice">Storage</p>
-<nav aria-label="Store size">${storeLinks}</nav>
-${material === "2pb" ? vastLink : ""}
-<p class="choice">Workstation</p>
-${workstationLink}
-<p class="choice">Capabilities</p>
-${dataScienceLink}
-${graphLink}
-${postLink}
-${flowLink}
-${flowNote ? `<p>${flowNote}</p>` : ""}
-${enterprise ? `<p class="choice">Extensions</p>${cerebrasLink}${galaxyLink}` : ""}
-${summaryLink}
-<p class="choice">Tradeoffs</p>
-${tradeoffLines}
-<section>
-  <p class="choice">Hardware</p>
-  <p><strong>${money(publishedCents)}</strong> published. CPU cluster, ${billedRacks} ${billedRacks === "1" ? "rack" : "racks"}.${gpus ? " Inference system." : " The Liqid card is not on this stop."}</p>
-  ${priceLines}
-</section>
-<section>
-  <p class="choice">Software</p>
-  <p>Separate from the hardware. Annual subscription.</p>
-  ${softwareLines}
-  <a href="${pathFor({ ...here, ccu: true })}">Software rates</a>
-</section>
-<p>This selection's HVAC is ${hvac} kW. Ceph is the priced Colfax shelf. VAST heat is not in this figure.</p>
-<p>${rack.lines}. Equipment is a Colfax or ICC bill. The <a href="https://rsl-website-dev.b-cdn.net/products/rsru/">Rack Unit</a> is 0.5 kW. This selection adds ${rsl} kW from that load. A regular inspection still finds the 3000 W four-node chassis and an 860 W 1U single-socket page. That 1U page is not the HA master. The 800 W line is the older list class.</p>
-<p>HVAC is ${hvac} kW: the compute bill plus the Rack Unit load. Ceph or Ozone: Ceph is the shelf above, and Ozone stays on the workers. VAST is not in this schedule. When it is allowed, at Exabytes, it will need to be priced in. The published enclosure maximum is 850 W, and that heat stays off this figure until then.</p>
-<p>A 30-GPU accelerator is 14U. The CPU bill is the same shape from Colfax or from ICC: 12U without flow management, 15U with it. Three 2U masters, two 1U utility hosts, and eight workers. Together with the accelerator that is 26U, or 29U if flow management is on. Standard storage adds no rack units. VAST adds 1U only if it is on the bill. Still one 42U rack. The Ceres enclosure prefers a 1200 mm rack.</p>
-<p>Open tables sit on Ceph. The 16-bay configure tab selects CX31612s-E1-JBOD and lists a Seagate Exos hard drive for each bay, from 8 TB to 24 TB, SAS 12Gb/s or SATA 6Gb/s. None is selected, and no drive price is published, so the line stays the enclosure. No solid-state drive is on that list. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Polaris needs server-grade compute for the Iceberg REST catalog. That compute is not a disk and is not part of the Cloudera CCU total. Colfax or ICC builds the same CPU bill. The other is not added.</p>
-<p>${billedFlow ? "Flow adds three 1U edge hosts, off the table-log disks. That is 15U of CPU hosts." : "Flow is off the CPU bill. Turn it on when data must be shaped before it lands."}</p>
-</main></body></html>`;
+  const powerBars = (origin, kind) => [1, 2, 3].map((count) => {
+    const extra = kind === "hvac" ? 0.5 * count : 0;
+    const height = (racks[count].hbom + extra) * 3;
+    return <rect key={`${kind}-${count}`} x={origin + (count - 1) * 22} y={148 - height} width="16" height={height} fill={String(count) === billedRacks ? "#96a2fc" : "#3d4658"} />;
+  });
+  return shell(step.title, <>
+    <Brand />
+    <Text variant="heading" size="lg" as="h1">{step.title}</Text>
+    <Text as="h2" bold>Software budget</Text>
+    <div className="mb-3 flex flex-wrap gap-2" aria-label="Fibonacci software budget">
+      {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title}>{choice.label}</ChoiceLink>)}
+    </div>
+    <Text>{step.story}</Text>
+    <Text as="h2" bold>How many racks</Text>
+    <div className="mb-3 flex flex-wrap gap-2" aria-label="Racks">
+      {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+    </div>
+    {fit.note ? <Text>{fit.note}</Text> : null}
+    <svg className="block h-auto w-full" viewBox="0 0 320 180" role="img" aria-label={`Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
+      <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
+      {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}
+      {dark.map((millions, index) => <rect key={millions} x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>)}
+      <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
+      {powerBars(16, "bill")}
+      <text x="16" y="166" fill="#e5e8ec" fontSize="12">Bill {rack.hbom} kW</text>
+      {powerBars(180, "hvac")}
+      <text x="180" y="166" fill="#e5e8ec" fontSize="12">HVAC {hvac} kW</text>
+    </svg>
+    {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
+    <Text as="h2" bold>Storage</Text>
+    <div className="mb-3 flex flex-wrap gap-2" aria-label="Store size">
+      {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+      {material === "2pb" ? <ChoiceLink href={vastChoice.href} on={vastChoice.on}>{vastChoice.label}</ChoiceLink> : null}
+    </div>
+    <Text as="h2" bold>Workstation</Text>
+    <div className="mb-3 flex flex-wrap gap-2">
+      <ChoiceLink href={workstationChoice.href} on={workstationChoice.on}>{workstationChoice.label}</ChoiceLink>
+    </div>
+    <Text as="h2" bold>Capabilities</Text>
+    <div className="mb-3 flex flex-wrap gap-2">
+      {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+    </div>
+    {flowNote ? <Text>{flowNote}</Text> : null}
+    {enterprise ? <>
+      <Text as="h2" bold>Extensions</Text>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
+        <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on}>{galaxyChoice.label}</ChoiceLink>
+      </div>
+    </> : null}
+    <LinkButton href={summaryHref} variant="secondary">Summary</LinkButton>
+    <Text as="h2" bold>Tradeoffs</Text>
+    {tradeoffs.map((row) => <Text key={row.heuristic}>{row.detail}</Text>)}
+    <LayerCard className="mt-4 p-4">
+      <Text as="h2" bold>Hardware</Text>
+      <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
+      {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
+    </LayerCard>
+    <LayerCard className="mt-4 p-4">
+      <Text as="h2" bold>Software</Text>
+      <Text>Separate from the hardware. Annual subscription.</Text>
+      {softwareRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1]}. {row[2]}</Text>)}
+      <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary">Software rates</LinkButton>
+    </LayerCard>
+    <Text>HVAC is {hvac} kW. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> adds {rsl} kW. The VAST enclosure maximum is 850 W, and that heat stays off this figure.</Text>
+    <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
+  </>);
 }
