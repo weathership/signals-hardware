@@ -21,9 +21,9 @@ catalog-space:
 optimizer:
     python -m signals_hardware.optimize_http
 
-# Hourly in Airflow. This recipe is the same flow, on this machine, under secretspec.
+# Same flow the Airflow pod runs. secretspec injects MASSEDCOMPUTE_READ_ONLY.
 massed-inventory:
-    METAFLOW_DEFAULT_DATASTORE=local METAFLOW_DEFAULT_METADATA=local uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/massed_inventory_flow.py --datastore local run
+    secretspec run -- uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/massed_inventory_flow.py --datastore local run
 
 # Local Metaflow run of the flow Airflow schedules.
 profile-ready PROFILE:

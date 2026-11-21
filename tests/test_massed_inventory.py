@@ -68,14 +68,21 @@ def test_inventory_keeps_offers_and_drops_the_key(monkeypatch, tmp_path: Path) -
     assert "read-only-key" not in path.read_text()
 
 
-def test_the_airflow_dag_is_hourly_on_rke2_and_has_no_key() -> None:
+def test_the_airflow_dag_follows_the_signals_rke2_pattern() -> None:
     text = Path("flows/hardware_massed_inventory_dag.py").read_text()
+    flow = Path("src/signals_hardware/flows/massed_inventory_flow.py").read_text()
+    host = Path("scripts/massed_inventory_host.sh").read_text()
     spec = Path("secretspec.toml").read_text()
-    assert 'schedule="0 * * * *"' in text
+    assert 'schedule="@hourly"' in text
     assert "KubernetesPodOperator" in text
-    assert "/etc/rancher/rke2/rke2.yaml" in text
-    assert "MassedInventoryFlow" in Path("src/signals_hardware/flows/massed_inventory_flow.py").read_text()
+    assert 'namespace="metaflow"' in text
+    assert 'service_account_name="metaflow-task"' in text
+    assert "in_cluster=True" in text
+    assert "root.platform" in text
+    assert "secretspec run" in host
+    assert "@schedule(hourly=True)" in flow
     assert "MASSEDCOMPUTE_READ_ONLY" in spec
     assert "read-only" in spec.lower()
+    assert "secret_key_ref" not in text
     assert "MC_" not in text
     assert "Bearer " not in text

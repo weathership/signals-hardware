@@ -1,17 +1,19 @@
-"""MassedInventoryFlow. Airflow runs this hourly on local RKE2.
+"""MassedInventoryFlow. Signals Airflow schedules the hourly run.
 
+``@schedule(hourly=True)`` is the time trigger ``airflow create`` reads.
+The DAG hardware_massed_inventory runs that schedule as a pod on RKE2.
 The step reads gpu_inventory_list. It does not launch a virtual machine.
-A local run uses METAFLOW_DEFAULT_DATASTORE=local. Run it under secretspec
-so MASSEDCOMPUTE_READ_ONLY is set.
+Run it under secretspec so MASSEDCOMPUTE_READ_ONLY is set.
 """
 
 from __future__ import annotations
 
-from metaflow import FlowSpec, step
+from metaflow import FlowSpec, schedule, step
 
 from signals_hardware.catalog.massed_inventory import read_inventory, write_snapshot
 
 
+@schedule(hourly=True)
 class MassedInventoryFlow(FlowSpec):
     @step
     def start(self):
