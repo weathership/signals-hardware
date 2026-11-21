@@ -24,19 +24,19 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\rcatalog.proto\x12\x13signals.hardware.v1\"S\n\x11OntologyExtension\x12\x10\n\x08template\x18\x01 \x01(\t\x12\x15\n\rplatform_type\x18\x02 \x01(\t\x12\x15\n\rspecific_type\x18\x03 \x01(\t\"\xd2\x02\n\x06Option\x12\x0b\n\x03sku\x18\x01 \x01(\t\x12\x0e\n\x06vendor\x18\x02 \x01(\t\x12:\n\x0ehardware_class\x18\x03 \x01(\x0e\x32\".signals.hardware.v1.HardwareClass\x12\x38\n\x08ontology\x18\x04 \x01(\x0b\x32&.signals.hardware.v1.OntologyExtension\x12\x0b\n\x03url\x18\x05 \x01(\t\x12\x13\n\x0bprice_cents\x18\x06 \x01(\x03\x12\x17\n\x0fprice_published\x18\x07 \x01(\x08\x12\x0e\n\x06rack_u\x18\x08 \x01(\x05\x12\x16\n\x0erack_published\x18\t \x01(\x08\x12\x0f\n\x07power_w\x18\n \x01(\x05\x12\x17\n\x0fpower_published\x18\x0b \x01(\x08\x12\x0c\n\x04note\x18\x0c \x01(\t\x12\x1a\n\x12on_control_surface\x18\r \x01(\x08\"L\n\x07\x43\x61talog\x12\x14\n\x0cgenerated_at\x18\x01 \x01(\t\x12+\n\x06option\x18\x02 \x03(\x0b\x32\x1b.signals.hardware.v1.Option*\xa4\x01\n\rHardwareClass\x12\x1e\n\x1aHARDWARE_CLASS_UNSPECIFIED\x10\x00\x12\x1a\n\x16HARDWARE_CLASS_COMPUTE\x10\x01\x12\x1c\n\x18HARDWARE_CLASS_INFERENCE\x10\x02\x12\x1d\n\x19HARDWARE_CLASS_NETWORKING\x10\x03\x12\x1a\n\x16HARDWARE_CLASS_STORAGE\x10\x04\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\rcatalog.proto\x12\x13signals.hardware.v1\"S\n\x11OntologyExtension\x12\x10\n\x08template\x18\x01 \x01(\t\x12\x15\n\rplatform_type\x18\x02 \x01(\t\x12\x15\n\rspecific_type\x18\x03 \x01(\t\"\xca\x03\n\x06Option\x12\x0b\n\x03sku\x18\x01 \x01(\t\x12\x0e\n\x06vendor\x18\x02 \x01(\t\x12:\n\x0ehardware_class\x18\x03 \x01(\x0e\x32\".signals.hardware.v1.HardwareClass\x12\x38\n\x08ontology\x18\x04 \x01(\x0b\x32&.signals.hardware.v1.OntologyExtension\x12\x0b\n\x03url\x18\x05 \x01(\t\x12\x13\n\x0bprice_cents\x18\x06 \x01(\x03\x12\x17\n\x0fprice_published\x18\x07 \x01(\x08\x12\x0e\n\x06rack_u\x18\x08 \x01(\x05\x12\x16\n\x0erack_published\x18\t \x01(\x08\x12\x0f\n\x07power_w\x18\n \x01(\x05\x12\x17\n\x0fpower_published\x18\x0b \x01(\x08\x12\x0c\n\x04note\x18\x0c \x01(\t\x12\x1a\n\x12on_control_surface\x18\r \x01(\x08\x12\r\n\x05\x63pu_w\x18\x0e \x01(\x05\x12\x15\n\rcpu_published\x18\x0f \x01(\x08\x12\x10\n\x08memory_w\x18\x10 \x01(\x05\x12\x18\n\x10memory_published\x18\x11 \x01(\x08\x12\r\n\x05gpu_w\x18\x12 \x01(\x05\x12\x15\n\rgpu_published\x18\x13 \x01(\x08\"L\n\x07\x43\x61talog\x12\x14\n\x0cgenerated_at\x18\x01 \x01(\t\x12+\n\x06option\x18\x02 \x03(\x0b\x32\x1b.signals.hardware.v1.Option*\xa4\x01\n\rHardwareClass\x12\x1e\n\x1aHARDWARE_CLASS_UNSPECIFIED\x10\x00\x12\x1a\n\x16HARDWARE_CLASS_COMPUTE\x10\x01\x12\x1c\n\x18HARDWARE_CLASS_INFERENCE\x10\x02\x12\x1d\n\x19HARDWARE_CLASS_NETWORKING\x10\x03\x12\x1a\n\x16HARDWARE_CLASS_STORAGE\x10\x04\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'catalog_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_HARDWARECLASS']._serialized_start=543
-  _globals['_HARDWARECLASS']._serialized_end=707
+  _globals['_HARDWARECLASS']._serialized_start=663
+  _globals['_HARDWARECLASS']._serialized_end=827
   _globals['_ONTOLOGYEXTENSION']._serialized_start=38
   _globals['_ONTOLOGYEXTENSION']._serialized_end=121
   _globals['_OPTION']._serialized_start=124
-  _globals['_OPTION']._serialized_end=462
-  _globals['_CATALOG']._serialized_start=464
-  _globals['_CATALOG']._serialized_end=540
+  _globals['_OPTION']._serialized_end=582
+  _globals['_CATALOG']._serialized_start=584
+  _globals['_CATALOG']._serialized_end=660
 # @@protoc_insertion_point(module_scope)

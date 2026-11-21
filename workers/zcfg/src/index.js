@@ -3,7 +3,8 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
-import { Badge, LayerCard, Link, LinkButton, Text } from "@cloudflare/kumo";
+import { Badge, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
+import rackPowerTable from "./rack-power.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -138,6 +139,19 @@ const MASSED = [
   ["pro6000", "1× PRO 6000 96GB", 219],
   ["h100", "1× H100 80GB", 273],
 ];
+
+function formatWatts(watts) {
+  if (watts >= 1000 && watts % 1000 === 0) return `${watts / 1000} kW`;
+  if (watts >= 1000) return `${(watts / 1000).toFixed(1)} kW`;
+  return `${watts} W`;
+}
+
+function rackPowerKey(here, step, fit) {
+  const vast = here.vastAllowed && (here.material === "pb" || here.material === "2pb") ? "1" : "0";
+  const tenstorrent = here.galaxyAllowed && step.inference && step.millions >= 1 ? "1" : "0";
+  const flow = here.flow && step.millions > 0 ? "1" : "0";
+  return [fit.racks, here.material || "tb", step.millions === 0 ? "0" : "1", flow, step.inference ? "1" : "0", tenstorrent, vast].join("|");
+}
 
 function massedHourly(cents) {
   const dollars = Math.floor(cents / 100);
@@ -303,6 +317,7 @@ async function estimateResponse(request, env) {
     published_cents: result.published_cents || 0,
     published_rack_u: result.published_rack_u || 0,
     published_power_w: result.published_power_w || 0,
+    power_graph: result.power_graph || [],
   };
   return new Response(JSON.stringify(publicResult), { status: upstream.status, headers: { "content-type": "application/json" } });
 }
@@ -747,11 +762,15 @@ function page(answer) {
   if (answer.summary) return summaryDocument(step, here);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
-  const powerBars = (origin, kind) => [1, 2, 3].map((count) => {
-    const extra = kind === "hvac" ? 0.5 * count : 0;
-    const height = (racks[count].hbom + extra) * 3;
-    return <rect key={`${kind}-${count}`} x={origin + (count - 1) * 22} y={148 - height} width="16" height={height} fill={String(count) === billedRacks ? "#96a2fc" : "#3d4658"} />;
-  });
+  const power = rackPowerTable[rackPowerKey(here, step, fit)] || {
+    watts: 0,
+    graph: [
+      { label: "CPU", watts: 0, published: false },
+      { label: "Memory", watts: 0, published: false },
+      { label: "GPU", watts: 0, published: false },
+      { label: "Supply", watts: 0, published: false },
+    ],
+  };
   return shell(step.title, <>
     <Brand />
     <Text variant="heading" size="lg" as="h1">{step.title}</Text>
@@ -777,16 +796,15 @@ function page(answer) {
         </div>
       </LayerCard>
       <LayerCard className="p-4 md:col-span-2 lg:col-span-4">
-        <svg className="mx-auto block h-auto w-full max-w-lg" viewBox="0 0 320 180" role="img" aria-label={`Container, power, and HVAC for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
+        <svg className="mx-auto block h-auto w-full max-w-lg" viewBox="0 0 320 96" role="img" aria-label={`Container for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
           <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
           {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}
           {dark.map((millions, index) => <rect key={millions} x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>)}
           <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
-          {powerBars(16, "bill")}
-          <text x="16" y="166" fill="#e5e8ec" fontSize="12">Bill {rack.hbom} kW</text>
-          {powerBars(180, "hvac")}
-          <text x="180" y="166" fill="#e5e8ec" fontSize="12">HVAC {hvac} kW</text>
         </svg>
+        <Text id="rack-power-total" as="h2" bold>{power.watts ? `Racks ${formatWatts(power.watts)}` : "Racks"}</Text>
+        {power.graph.map((row) => <Meter key={row.label} label={row.label} value={row.published && power.watts ? Math.round((100 * row.watts) / power.watts) : 0} customValue={row.published ? formatWatts(row.watts) : "not published"} showValue={false} />)}
+        <Text>CPU and memory watts are not published on the captured platforms, so a chassis or accelerator supply is not split.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
       </LayerCard>

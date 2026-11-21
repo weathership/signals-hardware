@@ -18,6 +18,17 @@ def test_prototext_round_trip_matches_the_checked_in_catalog(tmp_path: Path) -> 
     assert icc.ontology.template == "TEMPLATE_ASSET"
 
 
+def test_power_graph_keeps_cpu_and_memory_unpublished() -> None:
+    bill = estimate({"racks": 2, "material": "tb", "millions": 1})
+    graph = {row["label"]: row for row in bill["power_graph"]}
+    assert graph["Supply"] == {"label": "Supply", "watts": 3000, "published": True}
+    assert graph["CPU"]["published"] is False
+    assert graph["Memory"]["published"] is False
+    assert graph["GPU"]["published"] is False
+    armed = estimate({"racks": 2, "material": "tb", "millions": 1, "tenstorrent": True, "tenstorrent_units": 5})
+    assert {row["label"]: row["watts"] for row in armed["power_graph"] if row["published"]}["Supply"] == 3000 + 5 * 12000
+
+
 def test_estimate_prices_only_published_rows_and_keeps_the_spectrum() -> None:
     bill = estimate(
         {
@@ -48,6 +59,19 @@ def test_estimate_prices_only_published_rows_and_keeps_the_spectrum() -> None:
     assert "networking" in bill["classes_without_captured_options"]
     paid = estimate({"racks": 1, "material": "tb", "millions": 1})
     assert all(row["sku"] != "CX31612s-E1-JBOD" for row in paid["lines"])
+
+
+def test_the_phone_power_table_matches_the_engine() -> None:
+    import json
+    from pathlib import Path
+
+    table = json.loads(Path("workers/zcfg/src/rack-power.json").read_text())
+    page = Path("workers/zcfg/src/index.js").read_text()
+    bill = estimate({"racks": 2, "material": "tb", "millions": 1})
+    assert table["2|tb|1|0|0|0|0"]["watts"] == bill["published_power_w"]
+    assert "Racks" in page
+    assert "Bill " not in page
+    assert '"CPU"' in page and '"Memory"' in page and '"GPU"' in page and '"Supply"' in page
 
 
 def test_the_phone_worker_does_not_embed_the_catalog() -> None:

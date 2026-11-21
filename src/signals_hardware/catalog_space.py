@@ -210,9 +210,37 @@ def _line(option: catalog_pb2.Option, quantity: int, *, price_cents: int | None 
         "rack_published": option.rack_published,
         "power_w": option.power_w if option.power_published else 0,
         "power_published": option.power_published,
+        "cpu_w": option.cpu_w if option.cpu_published else 0,
+        "cpu_published": option.cpu_published,
+        "memory_w": option.memory_w if option.memory_published else 0,
+        "memory_published": option.memory_published,
+        "gpu_w": option.gpu_w if option.gpu_published else 0,
+        "gpu_published": option.gpu_published,
         "note": option.note,
         "on_control_surface": option.on_control_surface,
     }
+
+
+def _power_graph(lines: list[dict]) -> list[dict]:
+    """CPU, memory, GPU, and unsplit supply. A chassis wattage is not divided."""
+    totals = {"CPU": 0, "Memory": 0, "GPU": 0, "Supply": 0}
+    seen = {label: False for label in totals}
+    for row in lines:
+        quantity = row["quantity"]
+        split = False
+        for label, watts_key, flag_key in (
+            ("CPU", "cpu_w", "cpu_published"),
+            ("Memory", "memory_w", "memory_published"),
+            ("GPU", "gpu_w", "gpu_published"),
+        ):
+            if row.get(flag_key):
+                totals[label] += row[watts_key] * quantity
+                seen[label] = True
+                split = True
+        if row.get("power_published") and not split:
+            totals["Supply"] += row["power_w"] * quantity
+            seen["Supply"] = True
+    return [{"label": label, "watts": totals[label], "published": seen[label]} for label in totals]
 
 
 def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
@@ -265,6 +293,7 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     published_cents = sum(row["price_cents"] * row["quantity"] for row in lines if row["price_published"])
     published_rack_u = sum(row["rack_u"] * row["quantity"] for row in lines if row["rack_published"])
     published_power_w = sum(row["power_w"] * row["quantity"] for row in lines if row["power_published"])
+    power_graph = _power_graph(lines)
     chosen = {row["sku"] for row in lines}
     spectrum = [row.sku for row in book.option if row.sku not in chosen]
     summary = (
@@ -282,6 +311,7 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
         "published_cents": published_cents,
         "published_rack_u": published_rack_u,
         "published_power_w": published_power_w,
+        "power_graph": power_graph,
         "price_complete": bool(lines) and all(row["price_published"] for row in lines),
         "rack_complete": bool(lines) and all(row["rack_published"] for row in lines),
         "power_complete": bool(lines) and all(row["power_published"] for row in lines),

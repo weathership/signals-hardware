@@ -40,6 +40,12 @@ message Option {
   bool power_published = 11;
   string note = 12;
   bool on_control_surface = 13;
+  int32 cpu_w = 14;
+  bool cpu_published = 15;
+  int32 memory_w = 16;
+  bool memory_published = 17;
+  int32 gpu_w = 18;
+  bool gpu_published = 19;
 }
 
 message Catalog {
