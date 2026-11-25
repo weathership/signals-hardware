@@ -154,6 +154,44 @@ function rlcTitle(slug) {
   return undefined;
 }
 
+const CLOUDERA = [
+  ["weathership", "Weathership"],
+  ["awc", "AWC"],
+  ["base", "CDP Base"],
+  ["cai", "CAI"],
+  ["efm", "EFM"],
+  ["cfm", "CFM"],
+  ["csa", "CSA"],
+  ["csm", "CSM operator"],
+];
+
+function baseRequired(step) {
+  return Boolean(step.inference) && step.millions >= 1;
+}
+
+function clouderaEnabled(slug, step, base) {
+  if (slug === "weathership") return true;
+  if (slug === "awc" || slug === "base") return step.millions >= 1;
+  const covered = Boolean(base);
+  if (slug === "cai") return Boolean(step.inference) && step.millions >= 1 && covered;
+  if (slug === "efm") return step.millions > 2 && covered;
+  if (slug === "cfm") return step.millions >= 3 && covered;
+  if (slug === "csa") return step.millions >= 5 && covered;
+  if (slug === "csm") return step.millions >= 8 && covered;
+  return false;
+}
+
+function clouderaTitle(slug, step) {
+  if (slug === "base" && baseRequired(step)) return "CDP Base stays selected once inference is selected.";
+  if (slug === "awc" || slug === "base") return "Available from the one million supported stop.";
+  if (slug === "cai") return "Available when one million inference is selected.";
+  if (slug === "efm") return "Available above two million.";
+  if (slug === "cfm") return "Available from the three million stop.";
+  if (slug === "csa") return "Available from the five million stop.";
+  if (slug === "csm") return "Available at eight million.";
+  return undefined;
+}
+
 const MASSED = [
   ["a6000", "1× A6000 48GB", 57],
   ["l40s", "1× L40S 48GB", 97],
@@ -194,6 +232,10 @@ function pathFor(state) {
   if (step.index === 1) parts = ["1m"];
   else if (step.index === 2) parts = ["1m", "inf"];
   else if (step.index > 2) parts = [`${step.millions}m`];
+  const covered = Boolean(state.base) || baseRequired(step);
+  for (const [slug] of CLOUDERA) {
+    if (state[slug] && clouderaEnabled(slug, step, covered)) parts.push(slug);
+  }
   if (RLC.some((row) => row[0] === state.rlc) && rlcEnabled(state.rlc, step)) parts.push("rlc", state.rlc);
   const racks = Number(state.racks) || 1;
   if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
@@ -219,7 +261,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -232,6 +274,13 @@ function stateFromPath(pathname) {
     if (found < 0) return state;
     state.budget = found;
   } else return state;
+  while (parts[0] && CLOUDERA.some((row) => row[0] === parts[0])) {
+    const slug = parts[0];
+    const covered = Boolean(state.base) || baseRequired(budgetOf(state.budget));
+    if (!clouderaEnabled(slug, budgetOf(state.budget), covered)) break;
+    state[slug] = true;
+    parts.shift();
+  }
   if (parts[0] === "rlc" && RLC.some((row) => row[0] === parts[1]) && rlcEnabled(parts[1], budgetOf(state.budget))) {
     state.rlc = parts[1];
     parts.splice(0, 2);
@@ -332,6 +381,14 @@ async function estimateResponse(request, env) {
     vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb"),
     tenstorrent: Boolean(answer.galaxyAllowed) && Boolean(step.inference) && step.millions >= 1,
     rlc: answer.rlc || "",
+    weathership: Boolean(answer.weathership),
+    awc: Boolean(answer.awc),
+    base: Boolean(answer.base) || baseRequired(step),
+    cai: Boolean(answer.cai),
+    efm: Boolean(answer.efm),
+    cfm: Boolean(answer.cfm),
+    csa: Boolean(answer.csa),
+    csm: Boolean(answer.csm),
   };
   const upstream = await fetch(String(target).replace(/\/$/, "") + "/estimate", {
     method: "POST",
@@ -631,6 +688,14 @@ function page(answer) {
     galaxyAllowed: Boolean(answer.galaxyAllowed),
     massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
     rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
+    weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base) || baseRequired(step)),
+    awc: Boolean(answer.awc) && clouderaEnabled("awc", step, Boolean(answer.base) || baseRequired(step)),
+    base: Boolean(answer.base) && clouderaEnabled("base", step, true),
+    cai: Boolean(answer.cai) && clouderaEnabled("cai", step, Boolean(answer.base) || baseRequired(step)),
+    efm: Boolean(answer.efm) && clouderaEnabled("efm", step, Boolean(answer.base) || baseRequired(step)),
+    cfm: Boolean(answer.cfm) && clouderaEnabled("cfm", step, Boolean(answer.base) || baseRequired(step)),
+    csa: Boolean(answer.csa) && clouderaEnabled("csa", step, Boolean(answer.base) || baseRequired(step)),
+    csm: Boolean(answer.csm) && clouderaEnabled("csm", step, Boolean(answer.base) || baseRequired(step)),
     summary: false,
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
@@ -712,6 +777,10 @@ function page(answer) {
   const softwareRows = step.millions === 0
     ? [["Self-support", "$0", "Weathership. Open source, no Cloudera subscription."]]
     : [["Street value", money(budgetCents), "Planning estimate for this build. On-premises list rates are not published."]];
+  const clouderaPicked = CLOUDERA.filter(([slug]) => (slug === "base" ? here.base || baseRequired(step) : here[slug]));
+  if (clouderaPicked.length) {
+    softwareRows.push(["Cloudera", clouderaPicked.map((row) => row[1]).join(", "), "Selected for this stop. On-premises rates are not published."]);
+  }
   if (here.dataScience) {
     softwareRows.push(["Data science", "in the ask", "Platform, operational tables, analytic warehouse, open tables, and machine learning."]);
   }
@@ -810,6 +879,32 @@ function page(answer) {
           {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title} fill>{choice.label}</ChoiceLink>)}
         </div>
         <Text>{step.story}</Text>
+        <Text as="h2" bold>Cloudera</Text>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto">
+          {["weathership", "awc"].map((slug) => {
+            const label = CLOUDERA.find((row) => row[0] === slug)[1];
+            const on = slug === "base" ? here.base || baseRequired(step) : here[slug];
+            const enabled = clouderaEnabled(slug, step, here.base || baseRequired(step));
+            return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={on} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
+          })}
+        </div>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto">
+          {["base", "cai"].map((slug) => {
+            const label = CLOUDERA.find((row) => row[0] === slug)[1];
+            const required = slug === "base" && baseRequired(step);
+            const on = required || here[slug];
+            const enabled = clouderaEnabled(slug, step, here.base || baseRequired(step)) && !required;
+            return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={on} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
+          })}
+        </div>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto">
+          {["efm", "cfm", "csa", "csm"].map((slug) => {
+            const label = CLOUDERA.find((row) => row[0] === slug)[1];
+            const enabled = clouderaEnabled(slug, step, here.base || baseRequired(step));
+            return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
+          })}
+        </div>
+        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. Inference keeps CDP Base selected, and CAI can toggle there. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million, CFM at three million, CSA (Cloudera Streaming Analytics) at five million, and the CSM operator at eight million. Those operators require CDP Base. On-premises rates are not published.</Text>
         <Text as="h2" bold>CIQ Rocky Linux</Text>
         <div className="flex flex-wrap gap-2">
           {RLC.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, rlc: here.rlc === slug ? "" : slug })} on={here.rlc === slug} disabled={!rlcEnabled(slug, step)} title={rlcEnabled(slug, step) ? undefined : rlcTitle(slug)}>{label}</ChoiceLink>)}

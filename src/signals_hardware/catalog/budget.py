@@ -91,6 +91,23 @@ def _rlc_allowed(slug: str, step) -> bool:
     return allowed(slug, millions=step.millions, inference=bool(step.inference))
 
 
+def _cloudera_covered(state: dict, step) -> bool:
+    from signals_hardware.catalog.cloudera import base_required
+
+    return bool(state.get("base")) or base_required(millions=step.millions, inference=bool(step.inference))
+
+
+def _cloudera_keep(state: dict, step) -> list[str]:
+    from signals_hardware.catalog.cloudera import ORDER, allowed
+
+    covered = _cloudera_covered(state, step)
+    return [
+        slug
+        for slug in ORDER
+        if state.get(slug) and allowed(slug, millions=step.millions, inference=bool(step.inference), base=covered)
+    ]
+
+
 def vast_fits(material: str) -> bool:
     """VAST is selectable from Petabytes up. Terabytes leaves the control disabled."""
     return material in {"pb", "2pb"}
@@ -105,6 +122,7 @@ def design_path(state: dict) -> str:
         parts = ["1m", "inf"]
     else:
         parts = [f"{step.millions}m"]
+    parts += _cloudera_keep(state, step)
     rlc = str(state.get("rlc") or "")
     if rlc and _rlc_allowed(rlc, step):
         parts += ["rlc", rlc]
@@ -156,6 +174,14 @@ def _defaults() -> dict:
         "galaxy_allowed": False,
         "massed": "",
         "rlc": "",
+        "weathership": False,
+        "awc": False,
+        "base": False,
+        "cai": False,
+        "efm": False,
+        "cfm": False,
+        "csa": False,
+        "csm": False,
         "summary": False,
         "ccu": False,
         "flow": False,
@@ -184,6 +210,20 @@ def parse_path(path: str) -> dict | None:
             return None
         state["budget"] = found
     else:
+        return None
+    from signals_hardware.catalog.cloudera import ORDER, allowed
+
+    step = step_for(state["budget"])
+    seen: list[str] = []
+    while parts and parts[0] in ORDER:
+        slug = parts[0]
+        covered = _cloudera_covered(state, step)
+        if slug in seen or not allowed(slug, millions=step.millions, inference=bool(step.inference), base=covered):
+            return None
+        seen.append(slug)
+        state[slug] = True
+        parts = parts[1:]
+    if seen != [slug for slug in ORDER if slug in seen]:
         return None
     if len(parts) >= 2 and parts[0] == "rlc":
         from signals_hardware.catalog.rlc import SLUGS

@@ -69,6 +69,23 @@ def _option(
     )
 
 
+def _cloudera_options() -> list[catalog_pb2.Option]:
+    from signals_hardware.catalog.cloudera import PRODUCTS
+
+    return [
+        _option(
+            row["sku"],
+            row["vendor"],
+            catalog_pb2.HARDWARE_CLASS_UNSPECIFIED,
+            row["slug"],
+            row["url"],
+            row["note"],
+            on_control_surface=True,
+        )
+        for row in PRODUCTS
+    ]
+
+
 def _rlc_options() -> list[catalog_pb2.Option]:
     from signals_hardware.catalog.rlc import EDITIONS
 
@@ -190,6 +207,7 @@ def captured_options() -> list[catalog_pb2.Option]:
             power_w=GALAXY_MAX_KW * 1000,
             on_control_surface=True,
         ),
+        *_cloudera_options(),
         *_rlc_options(),
         _option(
             "VAST-CERES",
@@ -309,6 +327,20 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     if request.get("vast") and material in {"pb", "2pb"}:
         add("VAST-CERES", 1)
     unknown = []
+    from signals_hardware.catalog.cloudera import ORDER, PRODUCTS, allowed, base_required
+
+    inference_on = bool(request.get("inference"))
+    covered = bool(request.get("base")) or base_required(millions=millions, inference=inference_on)
+    sku_for = {row["slug"]: row["sku"] for row in PRODUCTS}
+    for slug in ORDER:
+        sku = sku_for[slug]
+        wanted = covered if slug == "base" else bool(request.get(slug))
+        if not wanted:
+            continue
+        if sku in by_sku and allowed(slug, millions=millions, inference=inference_on, base=covered):
+            add(sku, 1)
+        else:
+            unknown.append(sku)
     rlc = str(request.get("rlc") or "")
     if rlc:
         from signals_hardware.catalog.rlc import allowed

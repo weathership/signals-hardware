@@ -142,6 +142,102 @@ option {
   on_control_surface: true
 }
 option {
+  sku: "WEATHERSHIP"
+  vendor: "weathership"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "weathership"
+  }
+  url: "https://www.cloudera.com/products/pricing.html"
+  note: "Support toggle at every stop. Not a Cloudera subscription and not on the hardware bill."
+  on_control_surface: true
+}
+option {
+  sku: "AWC"
+  vendor: "cloudera"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "awc"
+  }
+  url: "https://www.cloudera.com/products/pricing.html"
+  note: "Opens at the one million supported stop. On-premises rate is not published."
+  on_control_surface: true
+}
+option {
+  sku: "CDP-BASE"
+  vendor: "cloudera"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "base"
+  }
+  url: "https://www.cloudera.com/products/pricing.html"
+  note: "Opens at the one million supported stop and stays selected once inference is selected. On-premises rate is not published."
+  on_control_surface: true
+}
+option {
+  sku: "CAI"
+  vendor: "cloudera"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "cai"
+  }
+  url: "https://www.cloudera.com/products/enterprise-ai/ai.html"
+  note: "Toggles when inference is available. Requires CDP Base. On-premises rate is not published."
+  on_control_surface: true
+}
+option {
+  sku: "EFM"
+  vendor: "cloudera"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "efm"
+  }
+  url: "https://www.cloudera.com/products/data-in-motion/edge-management.html"
+  note: "Edge Management operator. Opens above two million and requires CDP Base. On-premises rate is not published."
+  on_control_surface: true
+}
+option {
+  sku: "CFM"
+  vendor: "cloudera"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "cfm"
+  }
+  url: "https://docs.cloudera.com/cfm/2.0.1/index.html"
+  note: "Cloudera Flow Management operator. Opens at three million and requires CDP Base. On-premises rate is not published."
+  on_control_surface: true
+}
+option {
+  sku: "CSA"
+  vendor: "cloudera"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "csa"
+  }
+  url: "https://docs.cloudera.com/csa/latest/index.html"
+  note: "Cloudera Streaming Analytics operator. Opens at five million and requires CDP Base. On-premises rate is not published."
+  on_control_surface: true
+}
+option {
+  sku: "CSM"
+  vendor: "cloudera"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "csm"
+  }
+  url: "https://docs.cloudera.com/csm-operator/1.0/index.html"
+  note: "Cloudera Streams Messaging operator. Opens at eight million and requires CDP Base. On-premises rate is not published."
+  on_control_surface: true
+}
+option {
   sku: "RLC-PLUS"
   vendor: "ciq"
   ontology {

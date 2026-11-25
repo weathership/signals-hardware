@@ -220,6 +220,20 @@ OTHER = Family(
             "Record the prefill and decode roles. Do not record a CS-3 count or a price.",
         ),
         _source(
+            "cloudera-edge-management",
+            "https://www.cloudera.com/products/data-in-motion/edge-management.html",
+            "Cloudera Edge Management",
+            "EFM is the Edge Management operator. It requires CDP Base.",
+            "Record the product name. Do not record a price.",
+        ),
+        _source(
+            "cloudera-streaming-analytics",
+            "https://docs.cloudera.com/csa/latest/index.html",
+            "Cloudera Streaming Analytics",
+            "CSA is the streaming analytics operator. It requires CDP Base.",
+            "Record the product name. Do not record a price.",
+        ),
+        _source(
             "ciq-rlc-pricing",
             "https://ciq.com/pricing",
             "RLC+",

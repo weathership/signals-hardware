@@ -72,8 +72,16 @@ def test_worker_is_public_and_does_not_name_the_lab() -> None:
     assert "Petabytes" in text
     assert "Exabytes" in text
     assert "2 PB and up" not in text
-    assert text.index("Software budget") < text.index("CIQ Rocky Linux")
+    assert text.index("Software budget") < text.index(">Cloudera<")
+    assert text.index(">Cloudera<") < text.index("CIQ Rocky Linux")
     assert text.index("CIQ Rocky Linux") < text.index("How many racks")
+    assert "CDP Base" in text
+    assert "CSM operator" in text
+    assert "Cloudera Streaming Analytics" in text
+    assert "edge-management.html" in text
+    assert "Available above two million." in text
+    assert "step.millions > 2" in text
+    assert "baseRequired(step)" in text
     assert "RLC+" in text
     assert "RLC Pro" in text
     assert "RLC Pro AI" in text
