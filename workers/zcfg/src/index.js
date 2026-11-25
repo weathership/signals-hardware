@@ -777,7 +777,10 @@ function page(answer) {
   const softwareRows = step.millions === 0
     ? [["Self-support", "$0", "Weathership. Open source, no Cloudera subscription."]]
     : [["Street value", money(budgetCents), "Planning estimate for this build. On-premises list rates are not published."]];
-  const clouderaPicked = CLOUDERA.filter(([slug]) => (slug === "base" ? here.base || baseRequired(step) : here[slug]));
+  if (here.weathership && step.millions > 0) {
+    softwareRows.push(["Weathership", "in the ask", "Support for this deployment. Not a Cloudera subscription."]);
+  }
+  const clouderaPicked = CLOUDERA.filter(([slug]) => slug !== "weathership" && (slug === "base" ? here.base || baseRequired(step) : here[slug]));
   if (clouderaPicked.length) {
     softwareRows.push(["Cloudera", clouderaPicked.map((row) => row[1]).join(", "), "Selected for this stop. On-premises rates are not published."]);
   }
