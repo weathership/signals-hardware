@@ -1,10 +1,14 @@
 """Recon families for the catalog inspection and the acquisition flow.
 
-Colfax, ICC, Rolling Stock, and Massed Compute are read the same way as the
-other cited pages. None of them is a product JSON API. A watch records that
-a published needle is still on the page. It does not store a price. The
-acquisition step may record a price only when that page publishes one, and
-it must keep a monthly rate off the capital bill.
+These workflows run on the tinybox. They refresh the prototext the
+Cloudflare container uses for UI calculations. A design session keeps
+working from that snapshot when the tinybox is unavailable.
+
+Colfax, ICC, Rolling Stock, Massed Compute, and CIQ are read the same way.
+None of them is a product JSON API. A watch records that a published needle
+is still on the page. It does not store a price. The acquisition step may
+record a price only when that page publishes one, and it must keep a
+subscription rate off the capital bill.
 """
 
 from __future__ import annotations
@@ -214,6 +218,13 @@ OTHER = Family(
             "CS-3",
             "Cerebras disaggregated inference. The published result is not the sizing model.",
             "Record the prefill and decode roles. Do not record a CS-3 count or a price.",
+        ),
+        _source(
+            "ciq-rlc-pricing",
+            "https://ciq.com/pricing",
+            "RLC+",
+            "RLC+ is free. RLC Pro, RLC Pro AI, and RLC Pro Hardened list per node per year.",
+            "Record the free tier and the published per-node annual columns. Do not choose a support tier. Do not multiply by a node count.",
         ),
         _source(
             "recon-mistral-large-4",

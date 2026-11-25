@@ -85,6 +85,12 @@ def racks_for(step: BudgetStep, asked: int) -> tuple[int, str]:
     return asked, ""
 
 
+def _rlc_allowed(slug: str, step) -> bool:
+    from signals_hardware.catalog.rlc import allowed
+
+    return allowed(slug, millions=step.millions, inference=bool(step.inference))
+
+
 def vast_fits(material: str) -> bool:
     """VAST is selectable from Petabytes up. Terabytes leaves the control disabled."""
     return material in {"pb", "2pb"}
@@ -99,6 +105,9 @@ def design_path(state: dict) -> str:
         parts = ["1m", "inf"]
     else:
         parts = [f"{step.millions}m"]
+    rlc = str(state.get("rlc") or "")
+    if rlc and _rlc_allowed(rlc, step):
+        parts += ["rlc", rlc]
     racks = int(state.get("racks") or 1)
     if racks != 1:
         parts += ["racks", str(min(3, max(2, racks)))]
@@ -146,6 +155,7 @@ def _defaults() -> dict:
         "cerebras_allowed": False,
         "galaxy_allowed": False,
         "massed": "",
+        "rlc": "",
         "summary": False,
         "ccu": False,
         "flow": False,
@@ -175,6 +185,13 @@ def parse_path(path: str) -> dict | None:
         state["budget"] = found
     else:
         return None
+    if len(parts) >= 2 and parts[0] == "rlc":
+        from signals_hardware.catalog.rlc import SLUGS
+
+        if parts[1] not in SLUGS or not _rlc_allowed(parts[1], step_for(state["budget"])):
+            return None
+        state["rlc"] = parts[1]
+        parts = parts[2:]
     if len(parts) >= 2 and parts[0] == "racks" and parts[1] in {"1", "2", "3"}:
         state["racks"] = int(parts[1])
         parts = parts[2:]

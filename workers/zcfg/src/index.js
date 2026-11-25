@@ -132,6 +132,28 @@ function cerebrasDetail(allowed, unlocked) {
   return "Cerebras disaggregated inference is allowed. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. The CS-3 count for the 1,061 GB checkpoint is not published. No Colfax Instinct price is in this schedule, and the allowance stays off the bill.";
 }
 
+const RLC = [
+  ["plus", "RLC+"],
+  ["pro", "RLC Pro"],
+  ["ai", "RLC Pro AI"],
+  ["hardened", "RLC Pro Hardened"],
+];
+
+function rlcEnabled(slug, step) {
+  if (slug === "plus") return true;
+  if (slug === "pro") return step.millions >= 1;
+  if (slug === "ai") return Boolean(step.inference) && step.millions >= 1;
+  if (slug === "hardened") return step.millions > 3;
+  return false;
+}
+
+function rlcTitle(slug) {
+  if (slug === "pro") return "Available from the one million supported stop.";
+  if (slug === "ai") return "Available when one million inference is selected.";
+  if (slug === "hardened") return "Available above three million.";
+  return undefined;
+}
+
 const MASSED = [
   ["a6000", "1× A6000 48GB", 57],
   ["l40s", "1× L40S 48GB", 97],
@@ -172,6 +194,7 @@ function pathFor(state) {
   if (step.index === 1) parts = ["1m"];
   else if (step.index === 2) parts = ["1m", "inf"];
   else if (step.index > 2) parts = [`${step.millions}m`];
+  if (RLC.some((row) => row[0] === state.rlc) && rlcEnabled(state.rlc, step)) parts.push("rlc", state.rlc);
   const racks = Number(state.racks) || 1;
   if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
   const material = state.material || "tb";
@@ -196,7 +219,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -209,6 +232,10 @@ function stateFromPath(pathname) {
     if (found < 0) return state;
     state.budget = found;
   } else return state;
+  if (parts[0] === "rlc" && RLC.some((row) => row[0] === parts[1]) && rlcEnabled(parts[1], budgetOf(state.budget))) {
+    state.rlc = parts[1];
+    parts.splice(0, 2);
+  }
   if (parts[0] === "racks" && ["1", "2", "3"].includes(parts[1])) {
     state.racks = parts[1];
     parts.splice(0, 2);
@@ -304,6 +331,7 @@ async function estimateResponse(request, env) {
     gpu_units: gpuCount(step),
     vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb"),
     tenstorrent: Boolean(answer.galaxyAllowed) && Boolean(step.inference) && step.millions >= 1,
+    rlc: answer.rlc || "",
   };
   const upstream = await fetch(String(target).replace(/\/$/, "") + "/estimate", {
     method: "POST",
@@ -602,6 +630,7 @@ function page(answer) {
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
     galaxyAllowed: Boolean(answer.galaxyAllowed),
     massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
+    rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
     summary: false,
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
@@ -781,6 +810,11 @@ function page(answer) {
           {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title} fill>{choice.label}</ChoiceLink>)}
         </div>
         <Text>{step.story}</Text>
+        <Text as="h2" bold>CIQ Rocky Linux</Text>
+        <div className="flex flex-wrap gap-2">
+          {RLC.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, rlc: here.rlc === slug ? "" : slug })} on={here.rlc === slug} disabled={!rlcEnabled(slug, step)} title={rlcEnabled(slug, step) ? undefined : rlcTitle(slug)}>{label}</ChoiceLink>)}
+        </div>
+        <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
         <Text as="h2" bold>How many racks</Text>

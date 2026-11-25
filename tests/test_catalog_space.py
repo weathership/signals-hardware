@@ -80,3 +80,4 @@ def test_the_phone_worker_does_not_embed_the_catalog() -> None:
     assert "spectrum_sku" not in text
     assert "/estimate" in text
     assert "OPTIMIZER_URL" in text
+    assert "rlc: answer.rlc" in text

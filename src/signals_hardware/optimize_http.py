@@ -1,10 +1,11 @@
 """HTTP face for the optimizer. The phone bundle does not contain the catalog.
 
-Cloudflare Containers run this module. A local process is the same program:
-``python -m signals_hardware.optimize_http``. POST /estimate reads prototext
-and returns one configuration. The spectrum of unused SKUs stays on this
-response for an agent. The public worker strips that list before the browser
-sees it.
+Cloudflare Containers run this module for UI sessions. The tinybox runs the
+recon workflows that refresh the prototext. POST /estimate reads that
+snapshot, so a session continues when the tinybox is down. A local process
+is the same program: ``python -m signals_hardware.optimize_http``. The
+spectrum of unused SKUs stays on this response for an agent. The public
+worker strips that list before the browser sees it.
 """
 
 from __future__ import annotations

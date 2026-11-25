@@ -1,9 +1,11 @@
 """Selection space for the optimizer.
 
-The phone controls are a subset. This module records every captured Colfax,
-ICC, Liqid, Tenstorrent, and VAST option, including rows the controls do not
-offer. A missing price, rack height, or wattage stays unpublished. Zero is
-not a measurement and not a free line.
+Local recon on the tinybox writes this catalog. The Cloudflare container
+serves estimates from the latest prototext, so a design session continues
+when the tinybox is down. The phone does not carry the catalog.
+
+A missing price, rack height, or wattage stays unpublished. A published zero
+is a free line, which is how RLC+ is recorded.
 
 Lattice entities carry ontology.template, platform_type, and specific_type
 (https://developer.anduril.com/guides/entities/overview). Each option repeats
@@ -65,6 +67,29 @@ def _option(
         note=note,
         on_control_surface=on_control_surface,
     )
+
+
+def _rlc_options() -> list[catalog_pb2.Option]:
+    from signals_hardware.catalog.rlc import EDITIONS
+
+    rows = []
+    for edition in EDITIONS:
+        free = edition["slug"] == "plus"
+        rows.append(
+            _option(
+                f"RLC-{edition['slug'].upper()}",
+                "ciq",
+                catalog_pb2.HARDWARE_CLASS_UNSPECIFIED,
+                edition["slug"],
+                "https://ciq.com/pricing",
+                "Free Rocky Linux from CIQ."
+                if free
+                else "Annual per node. The support column is not selected and the node count is not applied.",
+                price_cents=0 if free else None,
+                on_control_surface=True,
+            )
+        )
+    return rows
 
 
 def captured_options() -> list[catalog_pb2.Option]:
@@ -165,6 +190,7 @@ def captured_options() -> list[catalog_pb2.Option]:
             power_w=GALAXY_MAX_KW * 1000,
             on_control_surface=True,
         ),
+        *_rlc_options(),
         _option(
             "VAST-CERES",
             "vast",
@@ -283,6 +309,17 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     if request.get("vast") and material in {"pb", "2pb"}:
         add("VAST-CERES", 1)
     unknown = []
+    rlc = str(request.get("rlc") or "")
+    if rlc:
+        from signals_hardware.catalog.rlc import allowed
+
+        sku = f"RLC-{rlc.upper()}"
+        # The container applies the same budget gate as the phone. A disabled
+        # edition stays off the estimate instead of becoming a node total.
+        if sku in by_sku and allowed(rlc, millions=millions, inference=bool(request.get("inference"))):
+            add(sku, 1)
+        else:
+            unknown.append(sku)
     for sku in request.get("extra_sku") or []:
         if sku not in by_sku:
             unknown.append(sku)

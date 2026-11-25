@@ -142,6 +142,55 @@ option {
   on_control_surface: true
 }
 option {
+  sku: "RLC-PLUS"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "plus"
+  }
+  url: "https://ciq.com/pricing"
+  price_published: true
+  note: "Free Rocky Linux from CIQ."
+  on_control_surface: true
+}
+option {
+  sku: "RLC-PRO"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "pro"
+  }
+  url: "https://ciq.com/pricing"
+  note: "Annual per node. The support column is not selected and the node count is not applied."
+  on_control_surface: true
+}
+option {
+  sku: "RLC-AI"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "ai"
+  }
+  url: "https://ciq.com/pricing"
+  note: "Annual per node. The support column is not selected and the node count is not applied."
+  on_control_surface: true
+}
+option {
+  sku: "RLC-HARDENED"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "hardened"
+  }
+  url: "https://ciq.com/pricing"
+  note: "Annual per node. The support column is not selected and the node count is not applied."
+  on_control_surface: true
+}
+option {
   sku: "VAST-CERES"
   vendor: "vast"
   hardware_class: HARDWARE_CLASS_STORAGE

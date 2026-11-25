@@ -17,3 +17,4 @@ def test_recon_families_cover_the_hardware_sources() -> None:
     assert "massed-mcp-docs" in endpoints
     assert "colfax-api-servers" in endpoints
     assert "icc-products-json" in endpoints
+    assert "ciq-rlc-pricing" in watched

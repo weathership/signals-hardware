@@ -72,7 +72,18 @@ def test_worker_is_public_and_does_not_name_the_lab() -> None:
     assert "Petabytes" in text
     assert "Exabytes" in text
     assert "2 PB and up" not in text
-    assert text.index("Software budget") < text.index("How many racks")
+    assert text.index("Software budget") < text.index("CIQ Rocky Linux")
+    assert text.index("CIQ Rocky Linux") < text.index("How many racks")
+    assert "RLC+" in text
+    assert "RLC Pro" in text
+    assert "RLC Pro AI" in text
+    assert "RLC Pro Hardened" in text
+    assert "Available from the one million supported stop." in text
+    assert "Available when one million inference is selected." in text
+    assert "Available above three million." in text
+    assert "not on this bill" in text
+    assert "step.millions > 3" in text
+    assert "rlc: answer.rlc" in text
     assert text.index("How many racks") < text.index(">Storage<")
     assert text.index(">Storage<") < text.index(">Capabilities<")
     assert text.index(">Capabilities<") < text.index(">Tradeoffs<")
