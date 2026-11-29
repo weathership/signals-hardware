@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+// Field numbers match anduril.entitymanager.v1.Entity in
+// lattice-sdk-javascript commit 5d703d1251dfce9bddd04a03c65b5dc82a8bfc9c
+// (entity.pub.proto, ontology.pub.proto, relationship.pub.proto,
+// types.pub.proto, anduril/ontology/v1/type.pub.proto).
+// This file is the subset we serialize. It does not add fields.
+// no_expiry is not in that proto. location (field 6) and expiry_time
+// (field 5) stay unset until a site and a publish clock exist.
+
+package anduril.entitymanager.v1;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+enum Template {
+  TEMPLATE_INVALID = 0;
+  TEMPLATE_TRACK = 1;
+  TEMPLATE_SENSOR_POINT_OF_INTEREST = 2;
+  TEMPLATE_ASSET = 3;
+  TEMPLATE_GEO = 4;
+  TEMPLATE_SIGNAL_OF_INTEREST = 5;
+}
+
+enum Disposition {
+  DISPOSITION_UNKNOWN = 0;
+  DISPOSITION_FRIENDLY = 1;
+  DISPOSITION_HOSTILE = 2;
+  DISPOSITION_SUSPICIOUS = 3;
+  DISPOSITION_ASSUMED_FRIENDLY = 4;
+  DISPOSITION_NEUTRAL = 5;
+  DISPOSITION_PENDING = 6;
+}
+
+enum Environment {
+  ENVIRONMENT_UNKNOWN = 0;
+  ENVIRONMENT_AIR = 1;
+  ENVIRONMENT_SURFACE = 2;
+  ENVIRONMENT_SUB_SURFACE = 3;
+  ENVIRONMENT_LAND = 4;
+  ENVIRONMENT_SPACE = 5;
+}
+
+message Entity {
+  string entity_id = 1;
+  string description = 2;
+  bool is_live = 3;
+  google.protobuf.Timestamp created_time = 4;
+  Aliases aliases = 7;
+  MilView mil_view = 10;
+  Ontology ontology = 11;
+  Provenance provenance = 12;
+  Indicators indicators = 14;
+  Relationships relationships = 33;
+}
+
+message Aliases {
+  string name = 2;
+}
+
+message MilView {
+  Disposition disposition = 1;
+  Environment environment = 2;
+}
+
+message Ontology {
+  Template template = 2;
+  string platform_type = 3;
+  string specific_type = 4;
+}
+
+message Provenance {
+  google.protobuf.Timestamp source_update_time = 2;
+  string source_id = 3;
+  string source_description = 4;
+  string integration_name = 5;
+  string data_type = 6;
+}
+
+message Indicators {
+  google.protobuf.BoolValue simulated = 1;
+}
+
+message Relationships {
+  repeated Relationship relationships = 1;
+}
+
+message Relationship {
+  string related_entity_id = 1;
+  string relationship_id = 2;
+  RelationshipType relationship_type = 3;
+}
+
+message RelationshipType {
+  oneof type {
+    GroupChild group_child = 4;
+    GroupParent group_parent = 5;
+  }
+}
+
+message GroupChild {}
+
+message GroupParent {}

@@ -12,7 +12,7 @@ devenv.local.yaml
 # Secrets
 .env
 src/signals_hardware/catalog/inspections/massed-latest.json
-src/signals_hardware/catalog/inspections/vendor-gather-latest.json
+src/signals_hardware/catalog/inspections/vendor-gather-latest.pb
 
 # Metaflow local datastore
 .metaflow/

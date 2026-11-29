@@ -1,7 +1,14 @@
 import json
 from pathlib import Path
 
-from signals_hardware.catalog.lattice_bill import children, parents, three_rack_inference
+from signals_hardware.catalog.lattice_bill import (
+    MFG_REQUIREMENT,
+    MFG_STRUCTURE,
+    children,
+    decode_entity,
+    parents,
+    shipping_container,
+)
 from signals_hardware.catalog.massed_inventory import read_inventory
 from signals_hardware.catalog.vendor_gather import (
     gather,
@@ -10,37 +17,51 @@ from signals_hardware.catalog.vendor_gather import (
     parse_colfax_product,
     parse_icc_product,
 )
+from signals_hardware.hwpb.anduril.entitymanager.v1 import entity_pb2
+from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
 
 FIXTURES = Path("tests/fixtures")
 
 
-def _named(rows: list[dict], name: str) -> dict:
-    return next(row for row in rows if row["aliases"]["name"] == name)
+def _specific(nodes, specific: str):
+    return next(node for node in nodes if node.entity.ontology.specific_type == specific)
 
 
-def test_colfax_page_is_a_lattice_bill() -> None:
+def _asset(snapshot: snap.VendorSnapshot, specific: str):
+    for asset in snapshot.assets:
+        row = decode_entity(asset.entity)
+        if row.ontology.specific_type == specific and row.entity_id.count(":") == 2:
+            return asset, row
+    raise AssertionError(specific)
+
+
+def test_colfax_page_is_a_lattice_entity() -> None:
     html = (FIXTURES / "colfax_cx22865_fragment.html").read_text()
     rows = parse_colfax_product(html, "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx", "CX22865g-X6", "2026-11-29T00:00:00+00:00")
-    parent = next(row for row in rows if row["ontology"]["specificType"] == "CX22865g-X6")
-    assert parent["ontology"]["template"] == "TEMPLATE_ASSET"
-    assert parent["noExpiry"] is True
-    assert "expiryTime" not in parent
-    assert "location" not in parent
-    assert parent["signalsHardware"]["pricePublished"] is True
-    assert parent["signalsHardware"]["priceCents"] == 925_650
-    assert parent["signalsHardware"]["priceMeter"] == "capital"
-    assert parent["signalsHardware"]["powerPublished"] is True
-    assert parent["signalsHardware"]["powerW"] == 3000
-    assert "template" not in parent["signalsHardware"]
-    base = _named(rows, "Base Platform")
-    assert base["signalsHardware"]["quantity"] == 1
-    assert base["signalsHardware"]["pricePublished"] is False
-    assert parents(base) == [parent["entityId"]]
-    assert base["entityId"] in children(parent)
-    cpu = next(row for row in rows if "Xeon" in row["aliases"]["name"])
-    assert cpu["signalsHardware"]["quantity"] == 2
-    assert {"label": "CPU / Node", "value": "Supports CPU TDP up to 270W"} in parent["signalsHardware"]["specs"]
-    assert all(row["aliases"]["name"] != "None $0.00" for row in rows)
+    parent = _specific(rows, "CX22865g-X6")
+    assert parent.entity.ontology.template == entity_pb2.TEMPLATE_ASSET
+    assert parent.entity.is_live is True
+    assert "expiry_time" not in parent.entity.DESCRIPTOR.fields_by_name
+    assert "location" not in parent.entity.DESCRIPTOR.fields_by_name
+    assert parent.sdg_iri == MFG_STRUCTURE
+    assert parent.captured.price_cents.value == 925_650
+    assert parent.captured.price_meter == "capital"
+    assert parent.captured.power_w.value == 3000
+    assert parent.entity.indicators.simulated.value is True
+    base = next(node for node in rows if node.entity.aliases.name == "Base Platform")
+    assert base.captured.quantity.value == 1
+    assert not base.captured.HasField("price_cents")
+    assert parents(base) == [parent.entity.entity_id]
+    assert base.entity.entity_id in children(parent)
+    cpu = next(node for node in rows if "Xeon" in node.entity.aliases.name)
+    assert cpu.captured.quantity.value == 2
+    assert {"label": "CPU / Node", "value": "Supports CPU TDP up to 270W"} in [
+        {"label": spec.label, "value": spec.value} for spec in parent.captured.specs
+    ]
+    packed = parent.pack().SerializeToString()
+    again = snap.Asset()
+    again.ParseFromString(packed)
+    assert decode_entity(again.entity).entity_id == parent.entity.entity_id
 
 
 def test_two_supply_ratings_stay_in_the_spec() -> None:
@@ -49,19 +70,18 @@ def test_two_supply_ratings_stay_in_the_spec() -> None:
     <td class="techspecs-content">600W / 650W 1U Redundant Power Supply</td>
     """
     rows = parse_colfax_product(html, "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx", "CX31612s-E1-JBOD")
-    parent = next(row for row in rows if row["ontology"]["specificType"] == "CX31612s-E1-JBOD")
-    assert parent["signalsHardware"]["powerPublished"] is False
-    assert parent["signalsHardware"]["specs"][0]["value"] == "600W / 650W 1U Redundant Power Supply"
+    parent = _specific(rows, "CX31612s-E1-JBOD")
+    assert not parent.captured.HasField("power_w")
+    assert parent.captured.specs[0].value == "600W / 650W 1U Redundant Power Supply"
 
 
 def test_icc_page_keeps_an_unpublished_quote_and_the_counted_parts() -> None:
     html = (FIXTURES / "icc_product_fragment.html").read_text()
     rows = parse_icc_product(html, "https://www.icc-usa.com/products/m-02413i-001-v10")
-    parent = next(row for row in rows if row["ontology"]["specificType"] == "M-02413I-001-V10")
-    assert parent["signalsHardware"]["pricePublished"] is False
-    assert parent["signalsHardware"]["priceCents"] == 0
-    assert parent["signalsHardware"]["powerW"] == 2400
-    quantities = {row["aliases"]["name"]: row["signalsHardware"]["quantity"] for row in rows if row is not parent}
+    parent = _specific(rows, "M-02413I-001-V10")
+    assert not parent.captured.HasField("price_cents")
+    assert parent.captured.power_w.value == 2400
+    quantities = {node.entity.aliases.name: node.captured.quantity.value for node in rows if node is not parent}
     assert quantities["4 Nodes"] == 4
     assert quantities["1x Intel Xeon 6"] == 1
     assert quantities["16x DIMM Slots"] == 16
@@ -95,12 +115,13 @@ def test_massed_inventory_map_stays_hourly(monkeypatch) -> None:
     record = read_inventory(transport)
     assert record["offer_count"] == 1
     lines = massed_lines(record)
-    assert lines[0]["ontology"]["specificType"] == "gpu_1x_h100"
-    assert lines[0]["ontology"]["platformType"] == "inference"
-    assert lines[0]["signalsHardware"]["priceMeter"] == "hour"
-    assert lines[0]["signalsHardware"]["priceCents"] == 273
-    assert lines[0]["relationships"]["relationships"] == []
-    assert {"label": "vram_gb", "value": "80"} in lines[0]["signalsHardware"]["specs"]
+    assert lines[0].entity.ontology.specific_type == "gpu_1x_h100"
+    assert lines[0].entity.ontology.platform_type == "inference"
+    assert lines[0].captured.price_meter == "hour"
+    assert lines[0].captured.price_cents.value == 273
+    assert lines[0].sdg_iri == MFG_STRUCTURE
+    assert list(lines[0].entity.relationships.relationships) == []
+    assert any(spec.label == "vram_gb" and spec.value == "80" for spec in lines[0].captured.specs)
 
 
 def test_gather_reads_the_three_sources_without_a_live_network() -> None:
@@ -120,41 +141,55 @@ def test_gather_reads_the_three_sources_without_a_live_network() -> None:
         return 0, ""
 
     record = gather(fetch, lambda: {"status": "unavailable", "reason": "MASSEDCOMPUTE_READ_ONLY is unset", "offers": []})
-    chassis = next(row for row in record["entities"] if row["ontology"]["specificType"] == "CX22865g-X6")
-    assert chassis["signalsHardware"]["priceCents"] == 925_650
-    quoted = next(row for row in record["entities"] if row["ontology"]["specificType"] == "M-02413I-001-V10")
-    assert quoted["signalsHardware"]["pricePublished"] is False
-    assert any(row["vendor"] == "massed" for row in record["absent"])
+    _asset_row, chassis = _asset(record, "CX22865g-X6")
+    assert chassis.provenance.data_type == "colfax"
+    quoted_asset, quoted = _asset(record, "M-02413I-001-V10")
+    assert not quoted_asset.captured.HasField("price_cents")
+    assert quoted.ontology.template == entity_pb2.TEMPLATE_ASSET
+    assert "https://vm.massedcompute.com/api/mcp" in record.absent_url
     assert any("CX22865g-X6" in url for url in seen)
 
 
-def test_three_rack_design_keeps_massed_out_of_the_racks() -> None:
-    rows = three_rack_inference("2026-11-29T00:00:00+00:00")
-    by_id = {row["entityId"]: row for row in rows}
-    deployment = by_id["signals-hardware:design:3rack-inference"]
-    assert set(children(deployment)) == {
-        "signals-hardware:design:rack-1",
-        "signals-hardware:design:rack-2",
-        "signals-hardware:design:rack-3",
-        "signals-hardware:massed:gpu_1x_h100",
+def test_a_shipping_container_publishes_capacity_and_keeps_massed_out_of_the_racks() -> None:
+    message = shipping_container("2026-11-29T00:00:00+00:00")
+    raw = message.SerializeToString()
+    again = snap.ShippingContainer()
+    again.ParseFromString(raw)
+    container = decode_entity(again.entity)
+    assert container.ontology.template == entity_pb2.TEMPLATE_ASSET
+    assert container.ontology.platform_type == "Shipping Container"
+    assert container.ontology.specific_type == "rsos"
+    assert container.mil_view.environment == entity_pb2.ENVIRONMENT_LAND
+    assert again.sdg_iri == MFG_STRUCTURE
+    assert again.capacity.racks.value == 3
+    assert again.capacity.on_prem_gpus.value == 4
+    assert again.capacity.power_w.value == 3000 + 4950
+    assert again.capacity.scale_out_sku == "gpu_1x_h100"
+    assert again.capacity.scale_out_cents_per_hour.value == 273
+    assert {row.name: row.sdg_iri for row in again.capabilities} == {
+        "on-prem inference": MFG_REQUIREMENT,
+        "hourly gpu scale-out": MFG_REQUIREMENT,
     }
-    rack_3 = by_id["signals-hardware:design:rack-3"]
-    assert children(rack_3) == ["signals-hardware:liqid:ultrastack-mi350p-4"]
-    assert "signals-hardware:massed:gpu_1x_h100" not in children(rack_3)
-    chassis = by_id["signals-hardware:colfax:CX22865g-X6"]
-    assert children(chassis) == [
-        "signals-hardware:colfax:CX22865g-X6:dimm-socket",
-        "signals-hardware:colfax:CX22865g-X6:nvme-bay",
+    decoded = {decode_entity(asset.entity).entity_id: (asset, decode_entity(asset.entity)) for asset in again.assets}
+    rack_3 = decoded["signals-hardware:design:rack-3"][1]
+    rack_children = [
+        link.related_entity_id
+        for link in rack_3.relationships.relationships
+        if link.relationship_type.WhichOneof("type") == "group_child"
     ]
-    disk = by_id["signals-hardware:colfax:CX22865g-X6:nvme-bay"]
-    assert disk["signalsHardware"]["quantityPublished"] is True
-    assert disk["signalsHardware"]["pricePublished"] is False
-    massed = by_id["signals-hardware:massed:gpu_1x_h100"]
-    assert massed["signalsHardware"]["priceMeter"] == "hour"
-    assert parents(massed) == [deployment["entityId"]]
-    assert all("location" not in row for row in rows)
-    assert all("expiryTime" not in row for row in rows)
-    assert set(massed) == set(chassis)
+    assert rack_children == ["signals-hardware:liqid:ultrastack-mi350p-4"]
+    container_children = [
+        link.related_entity_id
+        for link in container.relationships.relationships
+        if link.relationship_type.WhichOneof("type") == "group_child"
+    ]
+    assert "signals-hardware:massed:gpu_1x_h100" in container_children
+    assert "signals-hardware:massed:gpu_1x_h100" not in rack_children
+    disk = decoded["signals-hardware:colfax:CX22865g-X6:nvme-bay"][0]
+    assert disk.captured.quantity.value == 8
+    assert not disk.captured.HasField("price_cents")
+    assert disk.sdg_iri == MFG_STRUCTURE
+    assert all(asset.sdg_iri == MFG_STRUCTURE for asset in again.assets)
 
 
 def test_the_vendor_gather_dag_follows_the_signals_rke2_pattern() -> None:

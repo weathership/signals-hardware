@@ -12,16 +12,16 @@ bundle does not contain it.
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import datetime, timezone
 from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin
 
-from signals_hardware.catalog.lattice_bill import entity, measure, relate, slug
+from signals_hardware.catalog.lattice_bill import Node, entity, measure, relate, slug
+from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
 
-SNAPSHOT = Path(__file__).resolve().parent / "inspections" / "vendor-gather-latest.json"
+SNAPSHOT = Path(__file__).resolve().parent / "inspections" / "vendor-gather-latest.pb"
 ICC_ORIGIN = "https://www.icc-usa.com"
 ICC_COLLECTION = "https://www.icc-usa.com/collections/high-density-servers"
 COLFAX_PRODUCTS: tuple[tuple[str, str], ...] = (
@@ -107,23 +107,23 @@ def _spec_part(label: str, value: str) -> dict | None:
     return _part(value, int(match.group(1)), note=label)
 
 
-def _bill(parent: dict, parts: list[dict], captured_at: str) -> list[dict]:
+def _bill(parent: Node, parts: list[dict], captured_at: str) -> list[Node]:
     """One entity per part, related to the parent. Duplicate names stay distinct."""
     seen: dict[str, int] = {}
-    children: list[dict] = []
-    vendor = parent["entityId"].split(":")[1]
+    children: list[Node] = []
+    vendor = parent.entity.entity_id.split(":")[1]
     for part in parts:
         base = slug(part["name"])
         seen[base] = seen.get(base, 0) + 1
         suffix = base if seen[base] == 1 else f"{base}-{seen[base]}"
         child = entity(
             vendor=vendor,
-            sku=f"{parent['ontology']['specificType']}:{suffix}",
+            sku=f"{parent.entity.ontology.specific_type}:{suffix}",
             name=part["name"],
-            platform_type=parent["ontology"]["platformType"],
+            platform_type=parent.entity.ontology.platform_type,
             specific_type=suffix,
-            data_type=parent["provenance"]["dataType"],
-            source_id=parent["provenance"]["sourceId"],
+            data_type=parent.entity.provenance.data_type,
+            source_id=parent.entity.provenance.source_id,
             source_update_time=captured_at,
             description=part["note"],
         )
@@ -133,7 +133,7 @@ def _bill(parent: dict, parts: list[dict], captured_at: str) -> list[dict]:
     return [parent, *children]
 
 
-def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -> list[dict]:
+def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -> list[Node]:
     """One Colfax product page. The configured total is the only price unless a line publishes its own."""
     title = ""
     heading = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.IGNORECASE | re.DOTALL)
@@ -192,7 +192,7 @@ def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -
         power_w=power,
         specs=specs,
     )
-    return _bill(parent, parts, parent["provenance"]["sourceUpdateTime"])
+    return _bill(parent, parts, captured_at or parent.entity.provenance.source_update_time.ToJsonString())
 
 
 def icc_product_urls(html: str, collection_url: str = ICC_COLLECTION) -> tuple[str, ...]:
@@ -204,7 +204,7 @@ def icc_product_urls(html: str, collection_url: str = ICC_COLLECTION) -> tuple[s
     return tuple(found)
 
 
-def parse_icc_product(html: str, url: str, captured_at: str = "") -> list[dict]:
+def parse_icc_product(html: str, url: str, captured_at: str = "") -> list[Node]:
     """One ICC product page. A quote request publishes no price."""
     titled = re.search(r"<title>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
     title = _text(titled.group(1)) if titled else url.rsplit("/", 1)[-1]
@@ -248,10 +248,10 @@ def parse_icc_product(html: str, url: str, captured_at: str = "") -> list[dict]:
         power_w=power,
         specs=specs,
     )
-    return _bill(parent, parts, parent["provenance"]["sourceUpdateTime"])
+    return _bill(parent, parts, captured_at or parent.entity.provenance.source_update_time.ToJsonString())
 
 
-def massed_lines(record: dict) -> list[dict]:
+def massed_lines(record: dict) -> list[Node]:
     """Hourly offers from a gpu_inventory_list result. No capital price."""
     payload = record.get("offers")
     rows: list = []
@@ -294,7 +294,7 @@ def massed_lines(record: dict) -> list[dict]:
         )
         measure(row, price_cents=hourly, price_meter="hour" if hourly is not None else "", specs=specs)
         if capacity is not None:
-            row["signalsHardware"]["specs"].append({"label": "capacity_available", "value": str(capacity)})
+            row.captured.specs.add(label="capacity_available", value=str(capacity))
         lines.append(row)
     return lines
 
@@ -310,16 +310,16 @@ def _fetch(url: str) -> tuple[int, str]:
         return 0, ""
 
 
-def gather(fetch=None, massed_read=None) -> dict:
+def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
     """Read Colfax product pages, ICC high-density products, and the Massed inventory."""
     get = fetch or _fetch
     captured_at = _now()
-    entities: list[dict] = []
-    absent: list[dict] = []
+    entities: list[Node] = []
+    absent: list[str] = []
     for sku, url in COLFAX_PRODUCTS:
         status, html = get(url)
         if status != 200 or not html:
-            absent.append({"vendor": "colfax", "sku": sku, "url": url})
+            absent.append(url)
             continue
         entities.extend(parse_colfax_product(html, url, sku, captured_at))
     icc_status, collection = get(ICC_COLLECTION)
@@ -327,12 +327,11 @@ def gather(fetch=None, massed_read=None) -> dict:
         for url in icc_product_urls(collection):
             status, html = get(url)
             if status != 200 or not html:
-                absent.append({"vendor": "icc", "sku": "", "url": url})
+                absent.append(url)
                 continue
             entities.extend(parse_icc_product(html, url, captured_at))
     else:
-        absent.append({"vendor": "icc", "sku": "", "url": ICC_COLLECTION})
-    massed_state = "unavailable"
+        absent.append(ICC_COLLECTION)
     try:
         reader = massed_read
         if reader is None:
@@ -340,24 +339,20 @@ def gather(fetch=None, massed_read=None) -> dict:
 
             reader = read_inventory
         massed = reader()
-        massed_state = str(massed.get("status") or "unavailable")
-        if massed_state == "ok":
+        if str(massed.get("status") or "unavailable") == "ok":
             massed = {**massed, "captured_at": massed.get("captured_at") or captured_at}
             entities.extend(massed_lines(massed))
         else:
-            absent.append({"vendor": "massed", "sku": "", "url": "https://vm.massedcompute.com/api/mcp"})
+            absent.append("https://vm.massedcompute.com/api/mcp")
     except RuntimeError:
-        absent.append({"vendor": "massed", "sku": "", "url": "https://vm.massedcompute.com/api/mcp"})
-    return {
-        "capturedAt": captured_at,
-        "status": "ok" if entities else "unavailable",
-        "absent": absent,
-        "entities": entities,
-    }
+        absent.append("https://vm.massedcompute.com/api/mcp")
+    snapshot = snap.VendorSnapshot(captured_at=captured_at, absent_url=absent)
+    snapshot.assets.extend(node.pack() for node in entities)
+    return snapshot
 
 
-def write_snapshot(record: dict, path: Path | None = None) -> Path:
+def write_snapshot(record: snap.VendorSnapshot, path: Path | None = None) -> Path:
     target = Path(path) if path is not None else SNAPSHOT
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    target.write_bytes(record.SerializeToString())
     return target

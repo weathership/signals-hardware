@@ -22,7 +22,7 @@ class VendorGatherFlow(FlowSpec):
 
     @step
     def end(self):
-        print(f"VendorGatherFlow entities={len(self.record['entities'])} absent={len(self.record['absent'])} -> {self.path}")
+        print(f"VendorGatherFlow entities={len(self.record.assets)} absent={len(self.record.absent_url)} -> {self.path}")
 
 
 if __name__ == "__main__":

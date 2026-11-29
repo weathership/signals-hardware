@@ -1,0 +1,1 @@
+"""anduril.entitymanager protobuf package."""
