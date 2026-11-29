@@ -63,9 +63,7 @@ def read_inventory(transport=None) -> dict:
     if result.get("isError"):
         raise RuntimeError("gpu_inventory_list failed")
     payload = redact(_payload(result), key)
-    offers = payload if isinstance(payload, list) else payload.get("offers") or payload.get("inventory") or payload.get("gpus") or []
-    if not isinstance(offers, list):
-        offers = []
+    offers = listed_offers(payload)
     return {
         "status": "ok",
         "captured_at": captured_at,
@@ -97,6 +95,29 @@ def redact(value, secret: str = ""):
     if isinstance(value, str) and secret and secret in value:
         return value.replace(secret, "[redacted]")
     return value
+
+
+def listed_offers(payload) -> list:
+    """A list of offers, or the sku map Massed returns as gpu_inventory."""
+    if isinstance(payload, list):
+        return payload
+    if not isinstance(payload, dict):
+        return []
+    for key in ("offers", "inventory", "gpus", "gpu_inventory"):
+        if key not in payload:
+            continue
+        value = payload[key]
+        if isinstance(value, list):
+            return value
+        if isinstance(value, dict):
+            rows = []
+            for sku, item in value.items():
+                if isinstance(item, dict):
+                    rows.append({"sku": str(sku), **item})
+                else:
+                    rows.append({"sku": str(sku)})
+            return rows
+    return []
 
 
 def _payload(result: dict):

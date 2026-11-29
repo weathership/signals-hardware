@@ -25,6 +25,10 @@ optimizer:
 massed-inventory:
     secretspec run -- uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/massed_inventory_flow.py --datastore local run
 
+# Colfax and ICC bills plus one Massed inventory read. The snapshot stays local.
+vendor-gather:
+    secretspec run -- uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/vendor_gather_flow.py --datastore local run
+
 # Local Metaflow run of the flow Airflow schedules.
 profile-ready PROFILE:
     METAFLOW_DEFAULT_DATASTORE=local METAFLOW_DEFAULT_METADATA=local uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/profile_ready_flow.py --datastore local run --profile-id {{PROFILE}} --packet-json '{"id":"{{PROFILE}}","flow":"ProfileReadyFlow","state":"ready_for_peer_review"}'
