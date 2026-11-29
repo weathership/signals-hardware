@@ -22,14 +22,7 @@ class VendorGatherFlow(FlowSpec):
 
     @step
     def end(self):
-        vendors = self.record["vendors"]
-        print(
-            "VendorGatherFlow "
-            f"colfax={len(vendors['colfax']['systems'])} "
-            f"icc={len(vendors['icc']['systems'])} "
-            f"massed={vendors['massed']['status']} "
-            f"-> {self.path}"
-        )
+        print(f"VendorGatherFlow entities={len(self.record['entities'])} absent={len(self.record['absent'])} -> {self.path}")
 
 
 if __name__ == "__main__":

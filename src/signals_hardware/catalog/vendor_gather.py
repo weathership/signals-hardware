@@ -1,9 +1,10 @@
 """Colfax and ICC bills, plus the Massed Compute inventory.
 
 This gather runs on the tinybox. It reads the pages and the read-only MCP
-tool that publish a bill, a spec, or a price. A missing figure stays
-unpublished. A zero amount is not recorded as free. Massed rows are hourly
-rentals. They are not capital lines on the Colfax or ICC bill.
+tool that publish a bill, a spec, or a price. Each captured row is a Lattice
+asset entity. A part is another entity related by groupChild and groupParent.
+A missing figure stays unpublished. A zero amount is not recorded as free.
+Massed rows are hourly rentals. They are not capital lines.
 
 The snapshot is the artifact a later catalog load can read. The phone
 bundle does not contain it.
@@ -18,7 +19,7 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin
 
-from signals_hardware.catalog.hbom import MFG_STRUCTURE, MFG_STRUCTURE_NOTATION
+from signals_hardware.catalog.lattice_bill import entity, measure, relate, slug
 
 SNAPSHOT = Path(__file__).resolve().parent / "inspections" / "vendor-gather-latest.json"
 ICC_ORIGIN = "https://www.icc-usa.com"
@@ -88,42 +89,14 @@ def _one_supply(specs: list[dict]) -> int | None:
     return None
 
 
-def _hbom(name: str, url: str, price_cents: int | None, parts: list[dict]) -> dict:
-    assembly = {
-        "role": "assembly",
-        "name": name,
-        "quantity": 1,
-        "source": url,
-        "price_cents": price_cents or 0,
-        "price_published": price_cents is not None,
-    }
-    return {
-        "concept": MFG_STRUCTURE,
-        "notation": MFG_STRUCTURE_NOTATION,
-        "pref_label": "Parts, Assemblies and Bills of Material",
-        "assembly": assembly,
-        "parts": parts,
-    }
+def _part(name: str, quantity: int | None, note: str = "", price_cents: int | None = None) -> dict:
+    return {"name": name, "quantity": quantity, "note": note, "price_cents": price_cents}
 
 
-def _part(name: str, url: str, quantity: int | None, note: str = "", price_cents: int | None = None) -> dict:
-    row = {
-        "role": "part",
-        "name": name,
-        "quantity": quantity,
-        "source": url,
-        "price_cents": price_cents or 0,
-        "price_published": price_cents is not None,
-    }
-    if note:
-        row["note"] = note
-    return row
-
-
-def _spec_part(label: str, value: str, url: str) -> dict | None:
+def _spec_part(label: str, value: str) -> dict | None:
     counted = _COUNT_X.match(value)
     if counted:
-        return _part(value, url, int(counted.group(1)), note=label)
+        return _part(value, int(counted.group(1)), note=label)
     if _watts(value) and not _COUNT_X.search(value):
         return None
     if label.strip().lower() not in {"nodes", "cpu", "memory slots", "total drive bays", "nvme", "m.2"}:
@@ -131,10 +104,36 @@ def _spec_part(label: str, value: str, url: str) -> dict | None:
     match = _COUNT.match(value)
     if not match:
         return None
-    return _part(value, url, int(match.group(1)), note=label)
+    return _part(value, int(match.group(1)), note=label)
 
 
-def parse_colfax_product(html: str, url: str, sku: str) -> dict:
+def _bill(parent: dict, parts: list[dict], captured_at: str) -> list[dict]:
+    """One entity per part, related to the parent. Duplicate names stay distinct."""
+    seen: dict[str, int] = {}
+    children: list[dict] = []
+    vendor = parent["entityId"].split(":")[1]
+    for part in parts:
+        base = slug(part["name"])
+        seen[base] = seen.get(base, 0) + 1
+        suffix = base if seen[base] == 1 else f"{base}-{seen[base]}"
+        child = entity(
+            vendor=vendor,
+            sku=f"{parent['ontology']['specificType']}:{suffix}",
+            name=part["name"],
+            platform_type=parent["ontology"]["platformType"],
+            specific_type=suffix,
+            data_type=parent["provenance"]["dataType"],
+            source_id=parent["provenance"]["sourceId"],
+            source_update_time=captured_at,
+            description=part["note"],
+        )
+        measure(child, quantity=part["quantity"], price_cents=part["price_cents"], price_meter="capital" if part["price_cents"] is not None else "")
+        relate(parent, child)
+        children.append(child)
+    return [parent, *children]
+
+
+def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -> list[dict]:
     """One Colfax product page. The configured total is the only price unless a line publishes its own."""
     title = ""
     heading = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.IGNORECASE | re.DOTALL)
@@ -158,7 +157,7 @@ def parse_colfax_product(html: str, url: str, sku: str) -> dict:
         option = re.search(r"<option[^>]*>([^<]+)", row)
         option_text = _text(option.group(1)) if option else ""
         line_price = money_cents(option_text)
-        parts.append(_part(name, url, int(quantity.group(1)), note=option_text, price_cents=line_price))
+        parts.append(_part(name, int(quantity.group(1)), note=option_text, price_cents=line_price))
     for header, content in re.findall(
         r'class="techspecs-headers"[^>]*>(.*?)</td>\s*<td[^>]*class="techspecs-content"[^>]*>(.*?)</td>',
         html,
@@ -171,23 +170,29 @@ def parse_colfax_product(html: str, url: str, sku: str) -> dict:
             if not value:
                 continue
             specs.append({"label": label, "value": value})
-            part = _spec_part(label, value, url)
+            part = _spec_part(label, value)
             if part is not None:
                 parts.append(part)
     power = _one_supply(specs)
-    return {
-        "vendor": "colfax",
-        "sku": sku,
-        "name": title,
-        "url": url,
-        "price_cents": price or 0,
-        "price_published": price is not None,
-        "price_meter": "capital" if price is not None else "",
-        "power_w": power or 0,
-        "power_published": power is not None,
-        "specs": specs,
-        "hbom": _hbom(title or sku, url, price, parts),
-    }
+    parent = entity(
+        vendor="colfax",
+        sku=sku,
+        name=title or sku,
+        platform_type="storage" if "JBOD" in sku else "compute",
+        specific_type=sku,
+        data_type="colfax",
+        source_id=url,
+        source_update_time=captured_at or _now(),
+    )
+    measure(
+        parent,
+        quantity=1,
+        price_cents=price,
+        price_meter="capital" if price is not None else "",
+        power_w=power,
+        specs=specs,
+    )
+    return _bill(parent, parts, parent["provenance"]["sourceUpdateTime"])
 
 
 def icc_product_urls(html: str, collection_url: str = ICC_COLLECTION) -> tuple[str, ...]:
@@ -199,7 +204,7 @@ def icc_product_urls(html: str, collection_url: str = ICC_COLLECTION) -> tuple[s
     return tuple(found)
 
 
-def parse_icc_product(html: str, url: str) -> dict:
+def parse_icc_product(html: str, url: str, captured_at: str = "") -> list[dict]:
     """One ICC product page. A quote request publishes no price."""
     titled = re.search(r"<title>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
     title = _text(titled.group(1)) if titled else url.rsplit("/", 1)[-1]
@@ -218,26 +223,32 @@ def parse_icc_product(html: str, url: str) -> dict:
     specs = [{"label": label, "value": values[label]} for label in ordered]
     parts = []
     for row in specs:
-        part = _spec_part(row["label"], row["value"], url)
+        part = _spec_part(row["label"], row["value"])
         if part is not None:
             parts.append(part)
     power = _one_supply(specs)
     price = None
     if "request a quote" not in html.lower():
         price = money_cents(html)
-    return {
-        "vendor": "icc",
-        "sku": sku,
-        "name": title,
-        "url": url,
-        "price_cents": price or 0,
-        "price_published": price is not None,
-        "price_meter": "capital" if price is not None else "",
-        "power_w": power or 0,
-        "power_published": power is not None,
-        "specs": specs,
-        "hbom": _hbom(title, url, price, parts),
-    }
+    parent = entity(
+        vendor="icc",
+        sku=sku,
+        name=title,
+        platform_type="compute",
+        specific_type=sku,
+        data_type="icc",
+        source_id=url,
+        source_update_time=captured_at or _now(),
+    )
+    measure(
+        parent,
+        quantity=1,
+        price_cents=price,
+        price_meter="capital" if price is not None else "",
+        power_w=power,
+        specs=specs,
+    )
+    return _bill(parent, parts, parent["provenance"]["sourceUpdateTime"])
 
 
 def massed_lines(record: dict) -> list[dict]:
@@ -270,22 +281,21 @@ def massed_lines(record: dict) -> list[dict]:
         sku = str(item.get("sku") or instance.get("name") or "")
         specs = [{"label": str(key), "value": str(value)} for key, value in specs_in.items()]
         capacity = item.get("capacity_available", item.get("capacity"))
-        lines.append(
-            {
-                "vendor": "massed",
-                "sku": sku,
-                "name": str(instance.get("description") or instance.get("name") or sku),
-                "url": "https://vm.massedcompute.com/api/mcp",
-                "price_cents": hourly or 0,
-                "price_published": hourly is not None,
-                "price_meter": "hour" if hourly is not None else "",
-                "power_w": 0,
-                "power_published": False,
-                "capacity_available": capacity,
-                "specs": specs,
-                "hbom": None,
-            }
+        row = entity(
+            vendor="massed",
+            sku=sku or "unknown",
+            name=str(instance.get("description") or instance.get("name") or sku),
+            platform_type="inference",
+            specific_type=sku or "unknown",
+            data_type="massed",
+            source_id="https://vm.massedcompute.com/api/mcp",
+            source_update_time=str(record.get("captured_at") or _now()),
+            description="Hourly rental. Not a capital line.",
         )
+        measure(row, price_cents=hourly, price_meter="hour" if hourly is not None else "", specs=specs)
+        if capacity is not None:
+            row["signalsHardware"]["specs"].append({"label": "capacity_available", "value": str(capacity)})
+        lines.append(row)
     return lines
 
 
@@ -304,30 +314,25 @@ def gather(fetch=None, massed_read=None) -> dict:
     """Read Colfax product pages, ICC high-density products, and the Massed inventory."""
     get = fetch or _fetch
     captured_at = _now()
-    colfax = []
+    entities: list[dict] = []
+    absent: list[dict] = []
     for sku, url in COLFAX_PRODUCTS:
         status, html = get(url)
         if status != 200 or not html:
-            colfax.append({"vendor": "colfax", "sku": sku, "url": url, "status": "unavailable"})
+            absent.append({"vendor": "colfax", "sku": sku, "url": url})
             continue
-        system = parse_colfax_product(html, url, sku)
-        system["status"] = "ok"
-        colfax.append(system)
+        entities.extend(parse_colfax_product(html, url, sku, captured_at))
     icc_status, collection = get(ICC_COLLECTION)
-    icc = []
     if icc_status == 200 and collection:
         for url in icc_product_urls(collection):
             status, html = get(url)
             if status != 200 or not html:
-                icc.append({"vendor": "icc", "url": url, "status": "unavailable"})
+                absent.append({"vendor": "icc", "sku": "", "url": url})
                 continue
-            system = parse_icc_product(html, url)
-            system["status"] = "ok"
-            icc.append(system)
-    icc_state = "ok" if any(row.get("status") == "ok" for row in icc) else "unavailable"
+            entities.extend(parse_icc_product(html, url, captured_at))
+    else:
+        absent.append({"vendor": "icc", "sku": "", "url": ICC_COLLECTION})
     massed_state = "unavailable"
-    offers: list[dict] = []
-    reason = ""
     try:
         reader = massed_read
         if reader is None:
@@ -336,20 +341,18 @@ def gather(fetch=None, massed_read=None) -> dict:
             reader = read_inventory
         massed = reader()
         massed_state = str(massed.get("status") or "unavailable")
-        reason = str(massed.get("reason") or "")
-        offers = massed_lines(massed) if massed_state == "ok" else []
-    except RuntimeError as exc:
-        massed_state = "unavailable"
-        reason = "inventory unavailable" if "failed" in str(exc).lower() else str(exc)
-    vendors_ok = any(row.get("status") == "ok" for row in colfax) or icc_state == "ok" or massed_state == "ok"
+        if massed_state == "ok":
+            massed = {**massed, "captured_at": massed.get("captured_at") or captured_at}
+            entities.extend(massed_lines(massed))
+        else:
+            absent.append({"vendor": "massed", "sku": "", "url": "https://vm.massedcompute.com/api/mcp"})
+    except RuntimeError:
+        absent.append({"vendor": "massed", "sku": "", "url": "https://vm.massedcompute.com/api/mcp"})
     return {
-        "captured_at": captured_at,
-        "status": "ok" if vendors_ok else "unavailable",
-        "vendors": {
-            "colfax": {"status": "ok" if any(row.get("status") == "ok" for row in colfax) else "unavailable", "systems": colfax},
-            "icc": {"status": icc_state, "systems": icc},
-            "massed": {"status": massed_state, "reason": reason, "offers": offers},
-        },
+        "capturedAt": captured_at,
+        "status": "ok" if entities else "unavailable",
+        "absent": absent,
+        "entities": entities,
     }
 
 
