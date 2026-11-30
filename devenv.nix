@@ -27,6 +27,14 @@
     protobuf
   ];
 
+  # Shared Signals RustFS. The zcfg prefix is this project's namespace.
+  # Credentials are not copied into AWS_ACCESS_KEY_ID.
+  env.ZCFG_RUSTFS_ENDPOINT = "127.0.0.1:9010";
+  env.ZCFG_RUSTFS_ACCESS_KEY = "rustfsadmin";
+  env.ZCFG_RUSTFS_SECRET_KEY = "rustfsadmin";
+  env.ZCFG_RUSTFS_BUCKET = "signals-dataproducts";
+  env.ZCFG_RUSTFS_PREFIX = "zcfg/zettles";
+
   languages.python = {
     enable = true;
     package = pkgs.python312;

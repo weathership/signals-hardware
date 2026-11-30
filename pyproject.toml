@@ -16,6 +16,7 @@ dependencies = [
   # protocol handover. This rev stamps signals-protocol 09e234a, the same
   # trunk commit Signals pins. Stubs ship in the wheel. This project does
   # not vendor signals-protocol.
+  "boto3>=1.35",
   "psycopg[binary]>=3.2",
   "signals-engine @ git+https://github.com/weathership/signals-engine.git@b5afebaddb6f7e0e1e6b4cc6ada42ac749d50860",
 ]

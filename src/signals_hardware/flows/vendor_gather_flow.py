@@ -10,6 +10,7 @@ from __future__ import annotations
 from metaflow import FlowSpec, schedule, step
 
 from signals_hardware.catalog.vendor_gather import gather, write_snapshot
+from signals_hardware.catalog.zettle import publish_snapshot, rustfs_store
 
 
 @schedule(daily=True)
@@ -18,11 +19,18 @@ class VendorGatherFlow(FlowSpec):
     def start(self):
         self.record = gather()
         self.path = str(write_snapshot(self.record))
+        try:
+            self.zettle = publish_snapshot(self.record, rustfs_store())
+        except Exception as exc:
+            self.zettle = {"status": "unavailable", "reason": exc.__class__.__name__}
         self.next(self.end)
 
     @step
     def end(self):
-        print(f"VendorGatherFlow entities={len(self.record.assets)} absent={len(self.record.absent_url)} -> {self.path}")
+        print(
+            f"VendorGatherFlow entities={len(self.record.assets)} "
+            f"absent={len(self.record.absent_url)} -> {self.path} zettle={self.zettle.get('status')}"
+        )
 
 
 if __name__ == "__main__":
