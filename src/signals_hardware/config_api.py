@@ -50,6 +50,9 @@ class ConfigApi:
     def list_catalog(self) -> dict:
         return {"offers": public_catalog(self.offers)}
 
+    def list_profiles(self) -> dict:
+        return {"profiles": [self._operator_view(row) for row in self.store.profiles()]}
+
     def save_profile(self, incoming: dict) -> dict:
         current = self.store.get(incoming["id"]) if incoming.get("id") else None
         profile = current or new_profile()
@@ -69,8 +72,14 @@ class ConfigApi:
         unknown = [item for item in profile["selected"] if item not in self.catalog]
         if unknown:
             raise ConfigError("unknown_offer", ", ".join(unknown))
-        if not profile.get("summary"):
+        if incoming.get("summary"):
+            profile["summary"] = incoming["summary"]
+        elif not profile.get("summary"):
             profile["summary"] = local_summary(profile, self.catalog)
+        origin = str(incoming.get("origin") or profile.get("origin") or "ours")
+        if origin not in {"ours", "user"}:
+            raise ConfigError("origin", "origin is ours or user")
+        profile["origin"] = origin
         self.store.save(profile)
         return self._operator_view(profile)
 

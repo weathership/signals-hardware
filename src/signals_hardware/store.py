@@ -74,6 +74,8 @@ class ProfileStore(Protocol):
 
     def comments(self, profile_id: str) -> list[dict]: ...
 
+    def profiles(self) -> list[dict]: ...
+
 
 def _meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     radius = 6_371_000.0
@@ -99,6 +101,9 @@ class MemoryStore:
     def get(self, profile_id: str) -> dict | None:
         row = self._profiles.get(profile_id)
         return json.loads(json.dumps(row)) if row else None
+
+    def profiles(self) -> list[dict]:
+        return [json.loads(json.dumps(row)) for row in self._profiles.values()]
 
     def set_code(self, profile_id: str, salt: bytes, digest: bytes) -> None:
         self._secrets[profile_id] = (salt, digest)
@@ -200,6 +205,15 @@ class PostgresStore:
             return None
         body = row[0]
         return body if isinstance(body, dict) else json.loads(body)
+
+    def profiles(self) -> list[dict]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT body FROM profiles ORDER BY updated_at").fetchall()
+        found = []
+        for row in rows:
+            body = row[0]
+            found.append(body if isinstance(body, dict) else json.loads(body))
+        return found
 
     def set_code(self, profile_id: str, salt: bytes, digest: bytes) -> None:
         with self._conn() as conn:

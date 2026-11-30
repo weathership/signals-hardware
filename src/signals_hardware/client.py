@@ -40,6 +40,10 @@ class HardwareClient:
     def list_catalog(self) -> dict:
         return self._json("ListCatalog", config_pb2.Empty(), timeout=1)
 
+    def list_profiles(self) -> list[dict]:
+        payload = self._json("ListProfiles", config_pb2.Empty(), timeout=8)
+        return list(payload.get("profiles") or [])
+
     def save_profile(self, profile: dict) -> dict:
         return self._json("SaveProfile", config_pb2.Json(body=json.dumps(profile)))
 

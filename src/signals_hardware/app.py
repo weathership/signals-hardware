@@ -177,6 +177,8 @@ def page(
     liqid: str = "",
     result=None,
     store: str = "standard",
+    saved: list | None = None,
+    notice: str = "",
 ) -> bytes:
     from signals_hardware.catalog.inspect import recorded_note
     from signals_hardware.catalog.interview import PERSPECTIVES, design as build
@@ -194,31 +196,62 @@ def page(
         if result.shape == "notebooks"
         else f"{result.masters} Kudu masters, {result.tablet_servers} tablet servers, {result.executors} Spark executors"
     )
+    from signals_hardware.catalog.configurations import collect
     from signals_hardware.shell import document
 
+    held = collect(saved)
+    ours = [row for row in held["rows"] if row["origin"] == "ours"]
+    users = [row for row in held["rows"] if row["origin"] == "user"]
+    rail_ours = "".join(
+        "<li class='cog-rail-item'>"
+        f"<div class='cog-rail-title'>{escape(row['name'])}</div>"
+        f"<div class='cog-rail-meta'><span>{escape(row['state'])}</span></div>"
+        "</li>"
+        for row in ours
+    )
+    rail_users = "".join(
+        "<li class='cog-rail-item'>"
+        f"<div class='cog-rail-title'>{escape(row['name'])}</div>"
+        f"<div class='cog-rail-meta'><span>{escape(row['state'])}</span></div>"
+        "</li>"
+        for row in users
+    ) or "<div class='cog-rail-empty'>No user configurations yet.</div>"
+    table = "".join(
+        "<tr>"
+        f"<td>{escape(row['name'])}</td>"
+        f"<td>{escape(row['origin'])}</td>"
+        f"<td>{escape(row['state'])}</td>"
+        f"<td>{escape(row['summary'])}</td>"
+        "</tr>"
+        for row in held["rows"]
+    )
+    note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     inner = f"""
 <div class="cog-page" id="cog-page">
-  <aside class="cog-rail" aria-label="Match">
-    <div class="cog-rail-head"><span class="cog-kicker">MATCH</span></div>
-    <ul class="cog-rail-list">
-      <li class="cog-rail-item">
-        <div class="cog-rail-title">{escape(lens["label"])}</div>
-        <div class="cog-rail-meta"><span>{escape(result.perspective)}</span><span>{result.storage_tb} TB</span></div>
-      </li>
-      <li class="cog-rail-item">
-        <div class="cog-rail-title">Lattice target</div>
-        <div class="cog-rail-meta mono"><span>{escape(target)}</span></div>
-      </li>
-    </ul>
+  <aside class="cog-rail" aria-label="Configurations">
+    <div class="cog-rail-head"><span class="cog-kicker">OURS</span></div>
+    <ul class="cog-rail-list">{rail_ours}</ul>
+    <div class="cog-rail-head"><span class="cog-kicker">USER</span></div>
+    {rail_users}
     <div class="cog-rail-foot mono">signals-hardware {escape(__version__)}</div>
   </aside>
   <section class="cog-main">
+    {note}
     <div class="cog-stats">
+      <div class="landing-stat"><div class="landing-stat-label">Ours</div><div class="landing-stat-value">{held['ours']}</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">User</div><div class="landing-stat-value">{held['user']}</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Capacity</div><div class="landing-stat-value">{result.storage_tb} TB</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Store</div><div class="landing-stat-value">{escape(store)}</div></div>
     </div>
     <div class="cog-panel">
-      <div class="cog-panel-head"><h2>{escape(lens["label"])}</h2><span class="muted mono">{escape(target)}</span></div>
+      <div class="cog-panel-head"><h2>Configurations</h2><span class="muted mono">{escape(target)}</span></div>
+      <p class="muted">Ours are the shapes we keep. User configurations are harvested later and none are invented here.</p>
+      <table>
+        <thead><tr><th>Name</th><th>Origin</th><th>State</th><th>Summary</th></tr></thead>
+        <tbody>{table}</tbody>
+      </table>
+    </div>
+    <div class="cog-panel">
+      <div class="cog-panel-head"><h2>{escape(lens["label"])}</h2><span class="muted">{escape(store)}</span></div>
       <p>{escape(result.summary)}</p>
       <p class="muted">{escape(roles)}. On-prem object storage is {escape(store)}.</p>
     </div>
@@ -250,13 +283,13 @@ def page(
         <input type="hidden" name="selected" value="{escape(cluster)}">
         <input type="hidden" name="selected" value="{escape(liqid)}">
         <input type="hidden" name="power_cap_kw" value="40">
-        <button type="submit">Save this match</button>
+        <button type="submit">Save this configuration</button>
       </form>
     </div>
   </section>
 </div>
 """
-    return document(title="Signals hardware", active="configuration", body=inner).encode()
+    return document(title="Configurations", active="configurations", body=inner).encode()
 
 
 def _result_page(title: str, payload: dict) -> bytes:
@@ -291,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, "text/html; charset=utf-8", self._facilities_page())
             return
-        if path in {"/", "/index.html"}:
+        if path in {"/", "/index.html", "/configurations"}:
             query = parse_qs(urlparse(self.path).query)
             from signals_hardware.catalog.interview import bind, design
 
@@ -308,10 +341,15 @@ class Handler(BaseHTTPRequestHandler):
             if "liqid" in query:
                 liqid = query["liqid"][0]
             store = (query.get("store") or ["standard"])[0]
+            saved, notice = [], ""
+            try:
+                saved = _client().list_profiles()
+            except Exception:
+                notice = "Saved configurations were not returned."
             self._send(
                 200,
                 "text/html; charset=utf-8",
-                page(result=result, cluster=cluster, liqid=liqid, store=store),
+                page(result=result, cluster=cluster, liqid=liqid, store=store, saved=saved, notice=notice),
             )
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
@@ -334,6 +372,7 @@ class Handler(BaseHTTPRequestHandler):
             "connectivity": (fields.get("connectivity") or [""])[0],
             "opinions": (fields.get("opinions") or [""])[0],
             "airgap": "airgap" in fields,
+            "origin": "ours",
         }
         client = _client()
         try:

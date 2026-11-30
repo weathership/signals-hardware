@@ -42,6 +42,11 @@ class ConfigStub:
                 request_serializer=config__pb2.Empty.SerializeToString,
                 response_deserializer=config__pb2.Json.FromString,
                 _registered_method=True)
+        self.ListProfiles = channel.unary_unary(
+                '/signals.hardware.v1.Config/ListProfiles',
+                request_serializer=config__pb2.Empty.SerializeToString,
+                response_deserializer=config__pb2.Json.FromString,
+                _registered_method=True)
         self.SaveProfile = channel.unary_unary(
                 '/signals.hardware.v1.Config/SaveProfile',
                 request_serializer=config__pb2.Json.SerializeToString,
@@ -86,6 +91,12 @@ class ConfigServicer:
     """
 
     def ListCatalog(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListProfiles(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -138,6 +149,11 @@ def add_ConfigServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'ListCatalog': grpc.unary_unary_rpc_method_handler(
                     servicer.ListCatalog,
+                    request_deserializer=config__pb2.Empty.FromString,
+                    response_serializer=config__pb2.Json.SerializeToString,
+            ),
+            'ListProfiles': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListProfiles,
                     request_deserializer=config__pb2.Empty.FromString,
                     response_serializer=config__pb2.Json.SerializeToString,
             ),
