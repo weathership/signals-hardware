@@ -4,7 +4,7 @@ import pytest
 
 from signals_hardware.catalog.acp import AcpError
 from signals_hardware.catalog.ground import GroundingError, accept, ground_snapshot, instruction
-from signals_hardware.catalog.lattice_bill import entity, measure
+from signals_hardware.catalog.lattice_bill import MFG_STRUCTURE, entity, measure
 from signals_hardware.catalog.profiles import CAPTURED_AT
 from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
 
@@ -37,52 +37,69 @@ def _shelf() -> snap.VendorSnapshot:
     return record
 
 
-def _session(bindings: list[dict]) -> str:
+def _session(entities: list[dict]) -> str:
     return json.dumps(
         {
-            "assessment": "S1206-01 is base-capable EPYC 9005. CX22865 is the Xeon worker.",
-            "place": [
-                {"sku": "S1206-01", "role": "base"},
-                {"sku": "CX22865g-X6", "role": "base"},
-            ],
-            "bindings": bindings,
-            "questions": ["supports_core_16", "supports_ddr5_rdimm", "made_up"],
+            "assessment": "Each discovered server is a Lattice asset under MFG_STRUCTURE.",
+            "entities": entities,
         }
     )
 
 
-def test_the_prompt_asks_for_a_deployment_judgment() -> None:
+def test_the_prompt_builds_lattice_entities() -> None:
     text = instruction([{"sku": "S1206-01", "text": "2x AMD EPYC 9005"}])
-    assert "Weathership" in text
-    assert "HermiT" in text
+    assert "Anduril Lattice entities" in text
+    assert "MFG_STRUCTURE" in text
+    assert "in situ" in text
     assert "Do not invent" in text
 
 
-def test_a_wrong_processor_from_the_agent_is_dropped_and_hermit_still_entails() -> None:
+def test_a_wrong_processor_is_not_the_entity_class_and_hermit_still_entails() -> None:
     def complete(prompt: str) -> str:
-        assert "EPYC9005" in prompt
         assert "S1206-01" in prompt
         return _session(
             [
-                {"sku": "S1206-01", "processor": "Xeon6", "socket": "LGA4710"},
-                {"sku": "CX22865g-X6", "processor": "Xeon6", "socket": "LGA4710"},
-                {"sku": "S1206-01", "processor": "EPYC9004", "socket": "SP5"},
+                {
+                    "sku": "S1206-01",
+                    "sdg_iri": MFG_STRUCTURE,
+                    "processor": "Xeon6",
+                    "socket": "LGA4710",
+                    "description": "256 cores installed",
+                },
+                {
+                    "sku": "S1206-01",
+                    "sdg_iri": "https://signals.zndx.org/sdg#MFG_PROCESS",
+                    "processor": "EPYC9004",
+                    "socket": "SP5",
+                    "description": "256 cores installed",
+                },
+                {
+                    "sku": "CX22865g-X6",
+                    "sdg_iri": MFG_STRUCTURE,
+                    "processor": "Xeon6",
+                    "socket": "LGA4710",
+                    "description": "2x Intel Xeon 6 per node",
+                },
             ]
         )
 
     report = ground_snapshot(_shelf(), complete)
     assert report["status"] == "ok"
-    assert report["questions"] == ["supports_core_16", "supports_ddr5_rdimm"]
-    by_sku = {row["sku"]: row for row in report["grounded"]}
+    assert report["reasoner"] == "HermiT"
+    by_sku = {row["sku"]: row for row in report["entities"]}
     icc = by_sku["S1206-01"]
+    assert icc["entity_id"] == "signals-hardware:icc:S1206-01"
+    assert icc["template"] == "ASSET"
+    assert icc["sdg_iri"] == MFG_STRUCTURE
     assert icc["agent_agreed"] is False
-    assert icc["role"] == "base"
     assert icc["processor"] == "EPYC 9005"
+    assert icc["processor_iri"].endswith("EPYC9005")
+    assert icc["description"] == ""
     assert 192 in icc["cores"]
-    assert icc["questions"] == {"supports_core_16": True, "supports_ddr5_rdimm": True}
     worker = by_sku["CX22865g-X6"]
     assert worker["agent_agreed"] is True
     assert worker["processor"] == "Xeon 6"
+    assert worker["description"] == "2x Intel Xeon 6 per node"
 
 
 def test_a_dead_harness_fails_the_step() -> None:
@@ -94,5 +111,5 @@ def test_a_dead_harness_fails_the_step() -> None:
 
 
 def test_an_unknown_individual_never_binds() -> None:
-    accepted = accept({"bindings": [{"sku": "S1206-01", "processor": "EPYC9999", "socket": "SP5"}]})
+    accepted = accept({"entities": [{"sku": "S1206-01", "processor": "EPYC9999", "socket": "SP5"}]})
     assert accepted == []

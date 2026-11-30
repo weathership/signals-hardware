@@ -1,39 +1,35 @@
-"""Ground a gathered shelf with one Grok agent session, then HermiT.
+"""Identify gathered hardware as Lattice entities, then verify with HermiT.
 
-The session is asked to judge the shelf against the deployment: which
-systems belong in the Cloudera base, which processor class the published
-text names, and which physical questions the ontology should answer.
-HermiT entails the core counts and memory kinds. The agent cannot invent
-a class or a number. If the harness does not answer, the step raises.
+One Grok agent session proposes an Anduril entity for each discovered
+system: the stable entity id, the SDG manufacturing-structure concept, and
+the processor and socket individuals named on the page. HermiT entails the
+core counts and DIMM kinds for that class. A future configured system can
+ask the same questions of the same entity. The agent cannot invent a class
+or a number. If the harness does not answer, the step raises.
 """
 
 from __future__ import annotations
 
 import json
+import re
 
 from signals_hardware.catalog.acp import AcpError, complete_with_harness
 from signals_hardware.catalog.agent_segment import parse_object
-from signals_hardware.catalog.lattice_bill import decode_entity
+from signals_hardware.catalog.lattice_bill import MFG_STRUCTURE, decode_entity
 from signals_hardware.catalog.socket_inference import classify_listing
 
 HARDWARE = "https://signals.zndx.org/sdg/hardware#"
 PROCESSORS = {"EPYC9004": "EPYC 9004", "EPYC9005": "EPYC 9005", "Xeon6": "Xeon 6"}
 SOCKETS = {"SP5": "SP5", "LGA4710": "LGA 4710"}
-QUESTIONS = (
-    "supports_core_16",
-    "supports_core_64",
-    "supports_module_128_gb",
-    "supports_ddr5_rdimm",
-)
-ROLES = {"base", "inference", "hourly", "aside"}
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 
 class GroundingError(RuntimeError):
-    """The agent session did not return a judgment HermiT can check."""
+    """The agent session did not return entity identifications HermiT can check."""
 
 
 def individuals() -> tuple[dict, ...]:
-    rows = []
+    rows = [{"iri": MFG_STRUCTURE, "label": "Parts, assemblies and bills of material", "kind": "sdg"}]
     for name, label in PROCESSORS.items():
         rows.append({"iri": HARDWARE + name, "label": label, "kind": "processor"})
     for name, label in SOCKETS.items():
@@ -44,17 +40,15 @@ def individuals() -> tuple[dict, ...]:
 def instruction(subjects: list[dict]) -> str:
     return "\n".join(
         [
-            "You are the hardware grounding session for a Weathership Cloudera deployment.",
-            "The shelf was gathered from vendor pages. The SDG hardware ontology and HermiT",
-            "entail which core counts and DIMM kinds a processor class supports.",
-            "Your job is the judgment those tools cannot make: which of these systems belong",
-            "in the on-prem base cluster, which are the inference addition, and which physical",
-            "questions this shelf needs answered. Do not invent a core count, a DIMM size,",
-            "or a class that is not in the individual list. Null means the page does not say.",
+            "You are building Anduril Lattice entities from discovered physical inventory.",
+            "Each system becomes one entity a later user-configured rack can carry and check.",
+            "Identify every physical asset with the SDG concept MFG_STRUCTURE.",
+            "Identify its processor and socket only when the published text names an individual",
+            "from the list. HermiT will entail the core counts and DIMM kinds for that class,",
+            "so the same entity stays verifiable in situ. Do not invent a core count, a DIMM",
+            "size, a wattage, or an individual that is not listed. Null means the page does not say.",
             "Reply with one JSON object of the form",
-            '{"assessment":"","place":[{"sku":"","role":"base"}],"bindings":[{"sku":"","processor":"EPYC9005","socket":"SP5"}],"questions":["supports_core_16"]}',
-            "Roles are base, inference, hourly, or aside.",
-            "Questions are only: " + ", ".join(QUESTIONS) + ".",
+            '{"assessment":"","entities":[{"sku":"","sdg_iri":"https://signals.zndx.org/sdg#MFG_STRUCTURE","processor":"EPYC9005","socket":"SP5","description":""}]}',
             "Individuals:",
             json.dumps(list(individuals())),
             "Systems:",
@@ -70,9 +64,21 @@ def _token(value: object, table: dict[str, str]) -> str:
     return table.get(name, "")
 
 
+def _description(text: str, source: str) -> str:
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        return ""
+    if any(number not in source for number in _NUMBER.findall(cleaned)):
+        return ""
+    return cleaned[:400]
+
+
 def accept(payload: dict) -> list[dict]:
-    bindings = []
-    for row in payload.get("bindings") or []:
+    entities = payload.get("entities")
+    if entities is None:
+        entities = payload.get("bindings") or []
+    rows = []
+    for row in entities:
         if not isinstance(row, dict):
             continue
         sku = str(row.get("sku") or "").strip()
@@ -84,44 +90,27 @@ def accept(payload: dict) -> list[dict]:
             continue
         if processor == "Xeon 6" and socket != "LGA 4710":
             continue
-        bindings.append({"sku": sku, "processor": processor, "socket": socket})
-    return bindings
+        sdg = str(row.get("sdg_iri") or "").strip()
+        rows.append(
+            {
+                "sku": sku,
+                "processor": processor,
+                "socket": socket,
+                "sdg_iri": sdg if sdg == MFG_STRUCTURE else "",
+                "description": str(row.get("description") or ""),
+            }
+        )
+    return rows
 
 
 def judgment(payload: dict) -> dict:
     assessment = str(payload.get("assessment") or "").strip()
     if len(assessment) < 20:
         raise GroundingError("agent assessment is missing")
-    questions = [name for name in payload.get("questions") or [] if name in QUESTIONS]
-    if not questions:
-        raise GroundingError("agent asked no ontology question")
-    placed = []
-    for row in payload.get("place") or []:
-        if not isinstance(row, dict):
-            continue
-        sku = str(row.get("sku") or "").strip()
-        role = str(row.get("role") or "").strip()
-        if sku and role in ROLES:
-            placed.append({"sku": sku, "role": role})
-    return {
-        "assessment": assessment[:2000],
-        "questions": questions,
-        "bindings": accept(payload),
-        "place": placed,
-    }
-
-
-def _answers(found: dict, questions: list[str]) -> dict[str, bool]:
-    cores = found.get("cores") or []
-    modules = found.get("module_gb") or []
-    kinds = found.get("memory_kinds") or []
-    catalog = {
-        "supports_core_16": any(core >= 16 for core in cores),
-        "supports_core_64": any(core >= 64 for core in cores),
-        "supports_module_128_gb": any(size >= 128 for size in modules),
-        "supports_ddr5_rdimm": "DDR5 RDIMM" in kinds,
-    }
-    return {name: catalog[name] for name in questions}
+    entities = accept(payload)
+    if not entities and not payload.get("entities"):
+        raise GroundingError("agent named no entities")
+    return {"assessment": assessment[:2000], "entities": entities}
 
 
 def _subjects(snapshot) -> list[dict]:
@@ -135,19 +124,20 @@ def _subjects(snapshot) -> list[dict]:
             continue
         rows.append(
             {
+                "entity_id": row.entity_id,
                 "sku": row.ontology.specific_type,
                 "vendor": row.provenance.data_type,
+                "sdg_iri": asset.sdg_iri or MFG_STRUCTURE,
                 "text": text,
             }
         )
     return rows
 
 
-def _agrees(binding: dict, found: dict) -> bool:
+def _agrees(proposed: dict, found: dict) -> bool:
     processor = found.get("processor") or ""
     socket = str(found.get("socket") or "").replace(" ", "")
-    proposed = binding["socket"].replace(" ", "")
-    return binding["processor"] in processor and proposed == socket
+    return proposed["processor"] in processor and proposed["socket"].replace(" ", "") == socket
 
 
 def ground_snapshot(snapshot, complete=None) -> dict:
@@ -159,10 +149,9 @@ def ground_snapshot(snapshot, complete=None) -> dict:
     except (AcpError, OSError) as exc:
         raise GroundingError("ACP harness is not running") from exc
     except (ValueError, json.JSONDecodeError) as exc:
-        raise GroundingError("agent session returned no judgment") from exc
-    by_sku = {row["sku"]: row for row in decided["bindings"]}
-    roles = {row["sku"]: row["role"] for row in decided["place"]}
-    grounded = []
+        raise GroundingError("agent session returned no entities") from exc
+    by_sku = {row["sku"]: row for row in decided["entities"]}
+    entities = []
     for subject in subjects:
         found = classify_listing(subject["text"])
         if not found:
@@ -172,19 +161,25 @@ def ground_snapshot(snapshot, complete=None) -> dict:
             "processor": PROCESSORS.get(found["processor"], found["processor"]),
             "socket": SOCKETS.get(found["socket"], found["socket"]),
         }
-        binding = by_sku.get(subject["sku"])
-        grounded.append(
+        proposed = by_sku.get(subject["sku"])
+        agreed = bool(proposed and _agrees(proposed, found))
+        description = _description(proposed["description"], subject["text"]) if proposed else ""
+        entities.append(
             {
+                "entity_id": subject["entity_id"],
                 "sku": subject["sku"],
                 "vendor": subject["vendor"],
-                "role": roles.get(subject["sku"], ""),
+                "template": "ASSET",
+                "sdg_iri": MFG_STRUCTURE,
                 "processor": found["processor"],
                 "socket": found["socket"],
-                "agent_agreed": bool(binding and _agrees(binding, found)),
+                "processor_iri": HARDWARE + {label: name for name, label in PROCESSORS.items()}[found["processor"]],
+                "socket_iri": HARDWARE + {label: name for name, label in SOCKETS.items()}[found["socket"]],
+                "agent_agreed": agreed and bool(proposed and proposed["sdg_iri"] == MFG_STRUCTURE),
+                "description": description,
                 "cores": found["cores"],
                 "module_gb": found["module_gb"],
                 "memory_kinds": found["memory_kinds"],
-                "questions": _answers(found, decided["questions"]),
             }
         )
     return {
@@ -197,7 +192,5 @@ def ground_snapshot(snapshot, complete=None) -> dict:
         "runner": "metaflow",
         "reasoner": "HermiT",
         "assessment": decided["assessment"],
-        "questions": decided["questions"],
-        "individuals": [row["iri"] for row in individuals()],
-        "grounded": grounded,
+        "entities": entities,
     }
