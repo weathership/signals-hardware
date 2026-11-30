@@ -194,67 +194,69 @@ def page(
         if result.shape == "notebooks"
         else f"{result.masters} Kudu masters, {result.tablet_servers} tablet servers, {result.executors} Spark executors"
     )
-    body = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Signals hardware</title>
-  <style>
-    :root {{
-      --color-kumo-canvas: #090b0e;
-      --color-kumo-base: #101418;
-      --color-kumo-elevated: #191d22;
-      --color-kumo-contrast: #e5e8ec;
-      --color-kumo-brand: #96a2fc;
-    }}
-    body {{ margin: 0; background: var(--color-kumo-canvas); color: var(--color-kumo-contrast);
-            font: 16px/1.45 sans-serif; }}
-    main {{ max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }}
-    form, .card {{ background: var(--color-kumo-elevated); padding: 1rem 1.2rem; border-radius: 12px; }}
-    label {{ display: block; margin: 0.4rem 0; }}
-    input, button {{ font: inherit; }}
-    button {{ background: var(--color-kumo-brand); color: #090b0e; border: 0; border-radius: 8px; padding: 0.4rem 0.8rem; }}
-    code {{ color: var(--color-kumo-brand); }}
-  </style>
-</head>
-<body>
-<main>
-  <p><a href="/facilities">Procurement and commissioning</a></p>
-  <h1>{escape(lens["label"])}</h1>
-  <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. The same four answers as the Warp page. This page also names the providers.</p>
-  <p>Lattice target <code>{escape(target)}</code>.</p>
-  <p class="card">{escape(result.summary)}</p>
-  <p>{escape(roles)}. On-prem object storage is {escape(store)}. Capacity {result.storage_tb} TB.</p>
-  {extra}
-  <form method="get" action="/">
-    <label>Perspective <input name="perspective" value="{escape(result.perspective)}"></label>
-    <label>Material <input name="material" value="{escape(result.material)}"></label>
-    <label>Concurrency <input name="concurrency" value="{result.concurrency}"></label>
-    <label>Pace <input name="pace" value="{escape(result.pace)}"></label>
-    <label>Resource <input name="resource" value="{escape(result.resource)}"></label>
-    <h2>Providers</h2>
-    <p>Colfax or ICC for the servers, one bill. Liqid for the accelerator. Standard storage is Ceph or Ozone. VAST is the upgrade.</p>
-    <p>{escape(describe(store))}</p>
-    <p>{escape(recorded_note())}</p>
-    {_choices(cluster, liqid)}
-    <label><input type="radio" name="store" value="standard"{' checked' if store != 'vast' else ''}> Standard storage, Ceph or Ozone</label>
-    <label><input type="radio" name="store" value="vast"{' checked' if store == 'vast' else ''}> VAST upgrade</label>
-    <button type="submit">Show this match</button>
-  </form>
-  <h2>Provider detail</h2>
-  {_server_card(cluster_row)}
-  {liqid_card}
-  <form method="post" action="/save">
-    <input type="hidden" name="selected" value="{escape(cluster)}">
-    <input type="hidden" name="selected" value="{escape(liqid)}">
-    <input type="hidden" name="power_cap_kw" value="40">
-    <button type="submit">Save this match</button>
-  </form>
-</main>
-</body>
-</html>
+    from signals_hardware.shell import document
+
+    inner = f"""
+<div class="cog-page" id="cog-page">
+  <aside class="cog-rail" aria-label="Match">
+    <div class="cog-rail-head"><span class="cog-kicker">MATCH</span></div>
+    <ul class="cog-rail-list">
+      <li class="cog-rail-item">
+        <div class="cog-rail-title">{escape(lens["label"])}</div>
+        <div class="cog-rail-meta"><span>{escape(result.perspective)}</span><span>{result.storage_tb} TB</span></div>
+      </li>
+      <li class="cog-rail-item">
+        <div class="cog-rail-title">Lattice target</div>
+        <div class="cog-rail-meta mono"><span>{escape(target)}</span></div>
+      </li>
+    </ul>
+    <div class="cog-rail-foot mono">signals-hardware {escape(__version__)}</div>
+  </aside>
+  <section class="cog-main">
+    <div class="cog-stats">
+      <div class="landing-stat"><div class="landing-stat-label">Capacity</div><div class="landing-stat-value">{result.storage_tb} TB</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">Store</div><div class="landing-stat-value">{escape(store)}</div></div>
+    </div>
+    <div class="cog-panel">
+      <div class="cog-panel-head"><h2>{escape(lens["label"])}</h2><span class="muted mono">{escape(target)}</span></div>
+      <p>{escape(result.summary)}</p>
+      <p class="muted">{escape(roles)}. On-prem object storage is {escape(store)}.</p>
+    </div>
+    {extra}
+    <form method="get" action="/">
+      <div class="cog-panel">
+        <div class="cog-panel-head"><h2>Providers</h2></div>
+        <p class="muted">Colfax or ICC for the servers, one bill. Liqid for the accelerator. Standard storage is Ceph or Ozone. VAST is the upgrade.</p>
+        <p class="muted">{escape(describe(store))}</p>
+        <p class="muted">{escape(recorded_note())}</p>
+        <div class="cog-toolbar">
+          <label>Perspective <input name="perspective" value="{escape(result.perspective)}"></label>
+          <label>Material <input name="material" value="{escape(result.material)}"></label>
+          <label>Concurrency <input name="concurrency" value="{result.concurrency}"></label>
+          <label>Pace <input name="pace" value="{escape(result.pace)}"></label>
+          <label>Resource <input name="resource" value="{escape(result.resource)}"></label>
+        </div>
+        {_choices(cluster, liqid)}
+        <label><input type="radio" name="store" value="standard"{' checked' if store != 'vast' else ''}> Standard storage, Ceph or Ozone</label>
+        <label><input type="radio" name="store" value="vast"{' checked' if store == 'vast' else ''}> VAST upgrade</label>
+        <button type="submit">Show this match</button>
+      </div>
+    </form>
+    <div class="cog-panel">
+      <div class="cog-panel-head"><h2>Provider detail</h2></div>
+      {_server_card(cluster_row)}
+      {liqid_card}
+      <form method="post" action="/save">
+        <input type="hidden" name="selected" value="{escape(cluster)}">
+        <input type="hidden" name="selected" value="{escape(liqid)}">
+        <input type="hidden" name="power_cap_kw" value="40">
+        <button type="submit">Save this match</button>
+      </form>
+    </div>
+  </section>
+</div>
 """
-    return body.encode()
+    return document(title="Signals hardware", active="configuration", body=inner).encode()
 
 
 def _result_page(title: str, payload: dict) -> bytes:

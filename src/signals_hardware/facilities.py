@@ -162,66 +162,73 @@ def _parents(row: entity_pb2.Entity) -> list[str]:
 
 
 def page(rows: list[dict], notice: str = "") -> bytes:
-    """Administrative list. The operator types the WGS84 point."""
+    """Administrative list in the cognition shell. The operator types the WGS84 point."""
     from html import escape
 
+    from signals_hardware.shell import document
+
+    items = []
     body_rows = []
+    messages = 0
     for row in rows:
+        messages += int(row["messages"])
+        lat = f"{row['latitude']:.6f}"
+        lon = f"{row['longitude']:.6f}"
+        items.append(
+            "<li class='cog-rail-item'>"
+            f"<div class='cog-rail-title'>{escape(row['name'])}</div>"
+            f"<div class='cog-rail-meta mono'><span>{lat}</span><span>{int(row['messages'])}</span></div>"
+            "</li>"
+        )
         body_rows.append(
             "<tr>"
             f"<td>{escape(row['name'])}</td>"
-            f"<td>{row['latitude']:.6f}</td>"
-            f"<td>{row['longitude']:.6f}</td>"
-            f"<td>{int(row['messages'])}</td>"
+            f"<td class='mono'>{lat}</td>"
+            f"<td class='mono'>{lon}</td>"
+            f"<td class='mono'>{int(row['messages'])}</td>"
             "</tr>"
         )
+    if items:
+        rail = f"<ul class='cog-rail-list'>{''.join(items)}</ul>"
+    else:
+        rail = "<div class='cog-rail-empty'>No facilities yet.</div>"
     listed = "".join(body_rows) or "<tr><td colspan='4'>No facilities yet.</td></tr>"
-    note = f"<p>{escape(notice)}</p>" if notice else ""
-    html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Procurement and commissioning</title>
-  <style>
-    :root {{
-      --color-kumo-canvas: #090b0e;
-      --color-kumo-elevated: #191d22;
-      --color-kumo-contrast: #e5e8ec;
-      --color-kumo-brand: #96a2fc;
-    }}
-    body {{ margin: 0; background: var(--color-kumo-canvas); color: var(--color-kumo-contrast);
-            font: 16px/1.45 sans-serif; }}
-    main {{ max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }}
-    form, table {{ background: var(--color-kumo-elevated); width: 100%; border-collapse: collapse; }}
-    form {{ padding: 1rem 1.2rem; border-radius: 12px; }}
-    th, td {{ text-align: left; padding: 0.4rem 0.6rem; }}
-    label {{ display: block; margin: 0.4rem 0; }}
-    input, button {{ font: inherit; }}
-    button {{ background: var(--color-kumo-brand); color: #090b0e; border: 0; border-radius: 8px; padding: 0.4rem 0.8rem; }}
-  </style>
-</head>
-<body>
-<main>
-  <p><a href="/">Configuration</a></p>
-  <h1>Procurement and commissioning</h1>
-  <p>Each facility is a Lattice asset at the WGS84 point entered here. Inventory for that facility is published on the engine with PublishEntities.</p>
-  {note}
-  <table>
-    <thead><tr><th>Name</th><th>Latitude</th><th>Longitude</th><th>Messages</th></tr></thead>
-    <tbody>{listed}</tbody>
-  </table>
-  <form method="post" action="/facilities">
-    <label>Name <input name="name" required></label>
-    <label>Latitude <input name="latitude" inputmode="decimal" required></label>
-    <label>Longitude <input name="longitude" inputmode="decimal" required></label>
-    <label>Altitude HAE meters <input name="altitude" inputmode="decimal"></label>
-    <button type="submit">Publish facility</button>
-  </form>
-</main>
-</body>
-</html>
+    note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
+    inner = f"""
+<div class="cog-page" id="cog-page">
+  <aside class="cog-rail" aria-label="Facilities">
+    <div class="cog-rail-head"><span class="cog-kicker">{len(rows)} FACILITIES</span></div>
+    {rail}
+    <div class="cog-rail-foot mono">signals-hardware</div>
+  </aside>
+  <section class="cog-main">
+    {note}
+    <form class="cog-toolbar" method="post" action="/facilities">
+      <label>Name <input name="name" required></label>
+      <label>Latitude <input name="latitude" inputmode="decimal" required></label>
+      <label>Longitude <input name="longitude" inputmode="decimal" required></label>
+      <label>Altitude HAE <input name="altitude" inputmode="decimal"></label>
+      <button type="submit">Publish facility</button>
+    </form>
+    <div class="cog-stats" aria-label="Facility totals">
+      <div class="landing-stat"><div class="landing-stat-label">Facilities</div><div class="landing-stat-value">{len(rows)}</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">Messages</div><div class="landing-stat-value">{messages}</div></div>
+    </div>
+    <div class="cog-panel">
+      <div class="cog-panel-head">
+        <h2>Procurement and commissioning</h2>
+        <span class="muted">WGS84</span>
+      </div>
+      <p class="muted">Each facility is a Lattice asset. Inventory publishes on the engine with PublishEntities.</p>
+      <table>
+        <thead><tr><th>Name</th><th>Latitude</th><th>Longitude</th><th>Messages</th></tr></thead>
+        <tbody>{listed}</tbody>
+      </table>
+    </div>
+  </section>
+</div>
 """
-    return html.encode()
+    return document(title="Procurement and commissioning", active="facilities", body=inner).encode()
 
 
 def _check_point(latitude: float, longitude: float) -> None:
