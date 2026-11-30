@@ -315,10 +315,12 @@ def configurator_prices(html: str, url: str, post=None) -> dict[str, int]:
 def system_rank(sku: str, html: str) -> int:
     """Lower is sooner. GPU baseboards, then dense multi-node, then the rest."""
     blob = f"{sku} {html[:8000]}".lower()
-    if any(word in blob for word in ("b200", "h200", "hgx", "blackwell", "mi350", "mi300")):
+    if any(word in blob for word in ("mi350", "mi300", "epyc 9005")):
         return 0
     if any(word in blob for word in ("4-node", "4 node", "4 hot-swap nodes", "cx22865")):
         return 1
+    if any(word in blob for word in ("b200", "h200", "hgx", "blackwell")):
+        return 2
     if "jbod" in blob:
         return 3
     return 2
