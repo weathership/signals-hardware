@@ -33,7 +33,7 @@
   env.ZCFG_RUSTFS_ACCESS_KEY = "rustfsadmin";
   env.ZCFG_RUSTFS_SECRET_KEY = "rustfsadmin";
   env.ZCFG_RUSTFS_BUCKET = "signals-dataproducts";
-  env.ZCFG_RUSTFS_PREFIX = "zcfg/zettles";
+  env.ZCFG_RUSTFS_PREFIX = "zcfg";
 
   languages.python = {
     enable = true;

@@ -21,7 +21,7 @@ from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as sn
 NOTE_TYPE = "vendor_snapshot"
 AGENDA = "[[current/projects/zcfg/agenda]]"
 BUCKET = "signals-dataproducts"
-PREFIX = "zcfg/zettles"
+PREFIX = "zcfg"
 
 
 def render_note(snapshot: snap.VendorSnapshot, *, when: datetime, prev_link: str, pb_rel: str) -> str:
