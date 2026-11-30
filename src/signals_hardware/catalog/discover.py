@@ -183,22 +183,48 @@ def live_survey(complete=None) -> dict:
         return body
 
     def get(path: str) -> dict:
-        body = _request("GET", f"{API}/accounts/{account}{path}", token, None)
+        # The status poll is small. The finished crawl is the full record set.
+        timeout = 30 if "limit=1" in path else 180
+        body = _request("GET", f"{API}/accounts/{account}{path}", token, None, timeout=timeout)
         return body.get("result") or body
 
     return survey(post, get, call)
 
 
 def _wait(get, job: str, sleep) -> dict:
+    """Poll a crawl. One stalled status read is not a failed survey."""
     for _ in range(POLL_ATTEMPTS):
-        result = get(f"/browser-run/crawl/{job}?limit=1")
+        try:
+            result = get(f"/browser-run/crawl/{job}?limit=1")
+        except DiscoveryError as exc:
+            if not _stalled(exc):
+                raise
+            sleep(POLL_SECONDS)
+            continue
         status = str(result.get("status") or "")
         if status and status != "running":
             if status != "completed":
                 raise DiscoveryError(f"crawl finished as {status}")
-            return get(f"/browser-run/crawl/{job}")
+            return _completed(get, job, sleep)
         sleep(POLL_SECONDS)
     raise DiscoveryError("crawl did not finish")
+
+
+def _completed(get, job: str, sleep) -> dict:
+    last = None
+    for _ in range(3):
+        try:
+            return get(f"/browser-run/crawl/{job}")
+        except DiscoveryError as exc:
+            if not _stalled(exc):
+                raise
+            last = exc
+            sleep(POLL_SECONDS)
+    raise DiscoveryError("Cloudflare crawl request timed out") from last
+
+
+def _stalled(exc: DiscoveryError) -> bool:
+    return "timed out" in str(exc)
 
 
 def _from_record(vendor: str, record: dict) -> dict | None:
@@ -292,7 +318,7 @@ def _account(token: str) -> str:
     return str(accounts[0].get("id") or "")
 
 
-def _request(method: str, url: str, token: str, payload: dict | None) -> dict:
+def _request(method: str, url: str, token: str, payload: dict | None, timeout: int = 60) -> dict:
     data = None if payload is None else json.dumps(payload).encode()
     request = urllib.request.Request(
         url,
@@ -301,11 +327,12 @@ def _request(method: str, url: str, token: str, payload: dict | None) -> dict:
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode())
     except urllib.error.HTTPError as exc:
-        raise DiscoveryError(f"Cloudflare crawl {method} returned {exc.code}") from exc
-    except urllib.error.URLError as exc:
-        raise DiscoveryError("Cloudflare crawl request failed") from exc
+        # The status code is enough. The chained URL would include the account id.
+        raise DiscoveryError(f"Cloudflare crawl {method} returned {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        raise DiscoveryError("Cloudflare crawl request timed out") from None
 
 

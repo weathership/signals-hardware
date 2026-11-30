@@ -14,6 +14,7 @@ from signals_hardware.catalog.discover import (
     store_manifest,
     survey,
     unexpected,
+    _wait,
 )
 from signals_hardware.store import MemoryStore
 
@@ -106,6 +107,41 @@ def test_a_dead_harness_fails_the_unexpected_record() -> None:
 
     with pytest.raises(DiscoveryError):
         products_from_records("liqid", [{"url": "https://www.liqid.com/x", "status": "errored"}], complete)
+
+
+def test_a_stalled_status_poll_is_retried() -> None:
+    calls = {"n": 0}
+
+    def get(path):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise DiscoveryError("Cloudflare crawl request timed out")
+        if "limit=1" in path:
+            return {"status": "completed"}
+        return {
+            "status": "completed",
+            "records": [
+                {
+                    "url": "https://www.liqid.com/products/board",
+                    "status": "completed",
+                    "outcome": "success",
+                    "markdown": "board",
+                    "metadata": {"title": "Board", "url": "https://www.liqid.com/products/board"},
+                }
+            ],
+        }
+
+    result = _wait(get, "job-1", lambda _seconds: None)
+    assert result["records"][0]["metadata"]["title"] == "Board"
+    assert calls["n"] == 3
+
+
+def test_a_rejected_crawl_is_not_retried() -> None:
+    def get(path):
+        raise DiscoveryError("Cloudflare crawl GET returned 401")
+
+    with pytest.raises(DiscoveryError, match="401"):
+        _wait(get, "job-1", lambda _seconds: None)
 
 
 def test_survey_polls_until_completed_and_does_not_hide_an_offered_sku(monkeypatch) -> None:
