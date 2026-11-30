@@ -91,6 +91,28 @@ def test_b200_configurator_keeps_the_option_space_and_refuses_a_zero_price() -> 
     assert all(dimm.entity.entity_id in children(socket) for socket in sockets)
 
 
+def test_configurator_price_is_the_change_in_the_configured_total() -> None:
+    from signals_hardware.catalog.vendor_gather import configurator_prices
+
+    html = (FIXTURES / "colfax_b200_fragment.html").read_text()
+    calls = []
+
+    def post(url, page, select_name, value):
+        calls.append(value)
+        if value.startswith("22871"):
+            return "Cost As Configured $421,754.09"
+        return page
+
+    prices = configurator_prices(html, "https://www.colfax-intl.com/Servers/CX10860s-E9B2", post)
+    assert prices["AMD EPYC Zen 5 (Turin) 9555 64C/128T 3.2Ghz 256mb 6000Mhz 360W"] == 394_232
+    assert "DDR5 RDIMM 64GB" not in prices
+    assert all(not str(item).endswith("|0") for item in prices)
+    rows = parse_colfax_product(html, "https://www.colfax-intl.com/Servers/CX10860s-E9B2", "CX10860s-E9B2", "2026-11-30T00:00:00+00:00", prices)
+    cpu = next(node for node in rows if "9555" in node.entity.aliases.name)
+    assert cpu.captured.price_cents.value == 394_232
+    assert cpu.captured.price_meter == "capital"
+
+
 def test_two_supply_ratings_stay_in_the_spec() -> None:
     html = """
     <td class="techspecs-headers">Power Supply</td>

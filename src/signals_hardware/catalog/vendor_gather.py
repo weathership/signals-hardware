@@ -177,7 +177,136 @@ def _bill(parent: Node, parts: list[dict], captured_at: str) -> list[Node]:
     return [parent, *children]
 
 
-def _option_space(parent: Node, slots: list[dict], page: str, captured_at: str) -> list[Node]:
+def _config_rows(html: str) -> list[dict]:
+    """One select, its choices, and which value the page currently has selected."""
+    rows = []
+    for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", html, re.IGNORECASE | re.DOTALL):
+        select = re.search(r"<select\b([^>]*)>(.*?)</select>", row, re.IGNORECASE | re.DOTALL)
+        category = re.search(r'lblPCat_\d+"[^>]*>([^<]+)', row)
+        if not select or not category:
+            continue
+        name = re.search(r'name="([^"]+)"', select.group(1))
+        if not name:
+            continue
+        choices = []
+        selected = ""
+        for attrs, raw in re.findall(r"<option([^>]*)>([^<]*)</option>", select.group(2), re.IGNORECASE):
+            value = re.search(r'value="([^"]*)"', attrs)
+            text = _text(raw)
+            if not value or not text:
+                continue
+            token = unescape_value(value.group(1))
+            choices.append((token, text))
+            if re.search(r"selected", attrs, re.IGNORECASE):
+                selected = token
+        if not selected and choices:
+            selected = choices[0][0]
+        rows.append({"name": unescape_value(name.group(1)), "label": _text(category.group(1)), "selected": selected, "choices": choices})
+    return rows
+
+
+def unescape_value(value: str):
+    from html import unescape
+
+    return unescape(value)
+
+
+def _configured_cents(html: str) -> int | None:
+    match = re.search(r"Cost As Configured \$([0-9,]+\.\d{2})", html or "")
+    return money_cents(match.group(0)) if match else None
+
+
+def _form_fields(html: str) -> dict[str, str]:
+    from html import unescape
+
+    found: dict[str, str] = {}
+    for tag in re.findall(r"<input\b[^>]*>", html, re.IGNORECASE):
+        name = re.search(r'name="([^"]*)"', tag)
+        if not name:
+            continue
+        kind = re.search(r'type="([^"]*)"', tag)
+        if kind and kind.group(1).lower() in {"submit", "button", "image", "checkbox", "radio"}:
+            continue
+        value = re.search(r'value="([^"]*)"', tag)
+        found[unescape(name.group(1))] = unescape(value.group(1)) if value else ""
+    for attrs, inner in re.findall(r"<select\b([^>]*)>(.*?)</select>", html, re.IGNORECASE | re.DOTALL):
+        name = re.search(r'name="([^"]*)"', attrs)
+        if not name:
+            continue
+        chosen = re.search(r'<option[^>]*selected[^>]*value="([^"]*)"', inner, re.IGNORECASE)
+        if not chosen:
+            chosen = re.search(r'<option[^>]*value="([^"]*)"', inner, re.IGNORECASE)
+        found[unescape(name.group(1))] = unescape(chosen.group(1)) if chosen else ""
+    return found
+
+
+def _post_config(url: str, html: str, select_name: str, value: str) -> str:
+    import urllib.parse
+    import urllib.request
+
+    payload = _form_fields(html)
+    payload[select_name] = value
+    payload["__EVENTTARGET"] = select_name
+    payload["__EVENTARGUMENT"] = ""
+    data = urllib.parse.urlencode(payload).encode()
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers={"User-Agent": "signals-hardware-catalog/1.0", "Content-Type": "application/x-www-form-urlencoded"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read().decode("utf-8", "replace")
+
+
+def configurator_prices(html: str, url: str, post=None) -> dict[str, int]:
+    """Price each real choice by the change in Cost As Configured.
+
+    The number after the pipe in an option value is not a price. A menu is
+    priced once, so twelve identical memory sockets do not repeat the posts.
+    The empty choice is the baseline. A choice whose total does not move is
+    left unpublished.
+    """
+    send = post or _post_config
+    page_total = _configured_cents(html)
+    if page_total is None:
+        return {}
+    prices: dict[str, int] = {}
+    seen: set[tuple] = set()
+    for slot in _config_rows(html):
+        signature = tuple(token for token, _text in slot["choices"])
+        if signature in seen:
+            continue
+        seen.add(signature)
+        anchor = next((token for token, text in slot["choices"] if "no default" in text.lower()), "")
+        if not anchor:
+            continue
+        anchor_total = page_total
+        if slot["selected"] != anchor:
+            try:
+                anchor_total = _configured_cents(send(url, html, slot["name"], anchor))
+            except Exception:
+                continue
+            if anchor_total is None:
+                continue
+        for token, text in slot["choices"]:
+            if _skip_option(text) or token == anchor:
+                continue
+            if slot["selected"] == token and slot["selected"] != anchor:
+                cents = page_total - anchor_total
+            else:
+                try:
+                    changed = _configured_cents(send(url, html, slot["name"], token))
+                except Exception:
+                    continue
+                if changed is None:
+                    continue
+                cents = changed - anchor_total
+            if cents > 0:
+                prices[text] = cents
+    return prices
+
+
+def _option_space(parent: Node, slots: list[dict], page: str, captured_at: str, prices: dict[str, int] | None = None) -> list[Node]:
     """Each configurator row is a slot. Each real choice is one shared option entity."""
     vendor = parent.entity.entity_id.split(":")[1]
     sku = parent.entity.ontology.specific_type
@@ -211,7 +340,7 @@ def _option_space(parent: Node, slots: list[dict], page: str, captured_at: str) 
                     source_id=parent.entity.provenance.source_id,
                     source_update_time=captured_at,
                 )
-                measure(option, specs=_cpu_specs(choice))
+                measure(option, specs=_cpu_specs(choice), price_cents=(prices or {}).get(choice), price_meter="capital" if (prices or {}).get(choice) else "")
                 device = _accelerator_for(choice, page, parent.entity.provenance.source_id)
                 if device is not None:
                     option.accelerator = device
@@ -224,8 +353,8 @@ def _option_space(parent: Node, slots: list[dict], page: str, captured_at: str) 
     return nodes
 
 
-def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -> list[Node]:
-    """One Colfax product page. The configured total is the only price unless a line publishes its own."""
+def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "", prices: dict[str, int] | None = None) -> list[Node]:
+    """One Colfax product page. Option prices come from the configurator total, not from the option value."""
     title = ""
     heading = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.IGNORECASE | re.DOTALL)
     if heading:
@@ -289,7 +418,7 @@ def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -
         specs=specs + ([{"label": "price", "value": "Cost as configured. Component options do not publish a separate price."}] if slots else []),
     )
     stamp = captured_at or parent.entity.provenance.source_update_time.ToJsonString()
-    return [*_bill(parent, parts, stamp), *_option_space(parent, slots, html, stamp)]
+    return [*_bill(parent, parts, stamp), *_option_space(parent, slots, html, stamp, prices)]
 
 
 def icc_product_urls(html: str, collection_url: str = ICC_COLLECTION) -> tuple[str, ...]:
@@ -418,7 +547,11 @@ def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
         if status != 200 or not html:
             absent.append(url)
             continue
-        entities.extend(parse_colfax_product(html, url, sku, captured_at))
+        try:
+            prices = configurator_prices(html, url)
+        except Exception:
+            prices = {}
+        entities.extend(parse_colfax_product(html, url, sku, captured_at, prices))
     icc_status, collection = get(ICC_COLLECTION)
     if icc_status == 200 and collection:
         for url in icc_product_urls(collection):
