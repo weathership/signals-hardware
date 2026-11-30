@@ -14,7 +14,7 @@ configured total is not reused as the price of an EPYC host.
 from __future__ import annotations
 
 from signals_hardware.catalog.lattice_bill import (
-    MFG_REQUIREMENT,
+    LIQID_4_GPU_W,
     MFG_STRUCTURE,
     accelerator,
     entity,
@@ -168,7 +168,8 @@ def _inference_assets() -> list[snap.Asset]:
         source_update_time=captured,
         description="Vendor-specific expansion chassis. One chassis holds the first 10 GPUs.",
     )
-    measure(composable, price_cents=liqid_msrp_cents(4), price_meter="capital", rack_u=6)
+    # The published 4-GPU card is 6U and 4.95 kW. Larger UltraStack sizes do not publish a system wattage.
+    measure(composable, price_cents=liqid_msrp_cents(4), price_meter="capital", rack_u=6, power_w=LIQID_4_GPU_W)
     relate(static, card)
     relate(composable, card)
     relate(composable, hba)

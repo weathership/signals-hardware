@@ -1,0 +1,203 @@
+from signals_hardware.catalog.compose import compose, stock
+from signals_hardware.catalog.lattice_bill import entity, measure, relate
+from signals_hardware.catalog.prices import liqid_msrp_cents
+from signals_hardware.catalog.profiles import CAPTURED_AT
+from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
+
+
+def _node(vendor: str, sku: str, *, rack_u: int, power_w: int, price: int | None = None, devices: int | None = None, meter: str = ""):
+    row = entity(
+        vendor=vendor,
+        sku=sku,
+        name=sku,
+        platform_type="compute",
+        specific_type=sku,
+        data_type=vendor,
+        source_id=f"https://example.test/{sku}",
+        source_update_time=CAPTURED_AT,
+    )
+    specs = [{"label": "gpus", "value": str(devices)}] if devices else None
+    measure(row, price_cents=price, price_meter="capital" if price else meter, power_w=power_w, rack_u=rack_u, specs=specs)
+    return row
+
+
+def _profile(rows: list[tuple[str, str, str]]) -> snap.HardwareProfile:
+    profile = snap.HardwareProfile(profile_id="test")
+    for role, vendor, sku in rows:
+        component = profile.components.add(role=role)
+        component.fulfillments.add(vendor=vendor, sku=sku)
+    return profile
+
+
+def _shelf(*nodes, roles: list[tuple[str, str, str]]) -> snap.VendorSnapshot:
+    record = snap.VendorSnapshot(captured_at=CAPTURED_AT)
+    record.profiles.append(_profile(roles))
+    record.assets.extend(node.pack() for node in nodes)
+    return record
+
+
+def _base():
+    worker = _node("colfax", "worker-a", rack_u=30, power_w=1000, price=100_000)
+    other = _node("icc", "worker-b", rack_u=30, power_w=1000)
+    storage = _node("icc", "storage-a", rack_u=2, power_w=800, price=50_000)
+    utility = _node("colfax", "utility-a", rack_u=1, power_w=200, price=10_000)
+    roles = [
+        ("worker", "colfax", "worker-a"),
+        ("worker", "icc", "worker-b"),
+        ("storage", "icc", "storage-a"),
+        ("utility", "colfax", "utility-a"),
+    ]
+    return _shelf(worker, other, storage, utility, roles=roles), worker
+
+
+def test_one_rack_cannot_hold_two_tall_workers() -> None:
+    shelf, _worker = _base()
+    bill = compose(shelf, {"racks": 1})
+    assert bill["feasible"] is False
+    assert "42U" in bill["summary"]
+
+
+def test_two_racks_pack_the_workers_and_keep_the_option_price_off_the_parent() -> None:
+    worker = _node("colfax", "worker-a", rack_u=30, power_w=1000, price=100_000)
+    slot = entity(
+        vendor="colfax",
+        sku="worker-a:cpu",
+        name="CPU",
+        platform_type="compute",
+        specific_type="cpu",
+        data_type="colfax",
+        source_id="https://example.test/worker-a",
+        source_update_time=CAPTURED_AT,
+    )
+    expensive = entity(
+        vendor="colfax",
+        sku="worker-a:opt:zzz",
+        name="zzz",
+        platform_type="compute",
+        specific_type="zzz",
+        data_type="colfax",
+        source_id="https://example.test/worker-a",
+        source_update_time=CAPTURED_AT,
+    )
+    cheap_name = entity(
+        vendor="colfax",
+        sku="worker-a:opt:aaa",
+        name="aaa",
+        platform_type="compute",
+        specific_type="aaa",
+        data_type="colfax",
+        source_id="https://example.test/worker-a",
+        source_update_time=CAPTURED_AT,
+    )
+    measure(expensive, price_cents=80_000, price_meter="capital")
+    relate(worker, slot)
+    relate(slot, expensive)
+    relate(slot, cheap_name)
+    other = _node("icc", "worker-b", rack_u=30, power_w=1100)
+    storage = _node("icc", "storage-a", rack_u=2, power_w=800, price=50_000)
+    utility = _node("colfax", "utility-a", rack_u=1, power_w=200, price=10_000)
+    shelf = _shelf(
+        worker,
+        slot,
+        expensive,
+        cheap_name,
+        other,
+        storage,
+        utility,
+        roles=[
+            ("worker", "colfax", "worker-a"),
+            ("worker", "icc", "worker-b"),
+            ("storage", "icc", "storage-a"),
+            ("utility", "colfax", "utility-a"),
+        ],
+    )
+    bill = compose(shelf, {"racks": 2})
+    assert bill["feasible"] is True
+    assert bill["sub_megawatt"] is True
+    assert bill["racks_used"] == 2
+    assert bill["published_cents"] == 2 * 100_000 + 50_000 + 2 * 10_000
+    workers = [row for row in bill["lines"] if row["role"] == "worker"]
+    assert {row["sku"] for row in workers} == {"worker-a"}
+    assert sum(row["quantity"] for row in workers) == 2
+    assert {row["rack"] for row in workers} == {1, 2}
+    assert workers[0]["options"] == [{"slot": "CPU", "choice": "aaa", "alternatives": 1}]
+    assert {row["sku"] for row in bill["alternates"]} == {"worker-b"}
+    assert "HA master" in bill["gaps"][0]
+
+
+def test_inference_adds_gpu_systems_without_removing_the_workers() -> None:
+    worker = _node("colfax", "worker-a", rack_u=2, power_w=1000, price=100_000)
+    storage = _node("icc", "storage-a", rack_u=2, power_w=800, price=50_000)
+    utility = _node("colfax", "utility-a", rack_u=1, power_w=200, price=10_000)
+    gpu = _node("liqid", "gpu-4", rack_u=6, power_w=4950, price=280_950_00, devices=4)
+    shelf = _shelf(
+        worker,
+        storage,
+        utility,
+        gpu,
+        roles=[
+            ("worker", "colfax", "worker-a"),
+            ("storage", "icc", "storage-a"),
+            ("utility", "colfax", "utility-a"),
+            ("gpu", "liqid", "gpu-4"),
+        ],
+    )
+    quiet = compose(shelf, {"racks": 1})
+    assert quiet["feasible"] is True
+    assert all(row["role"] != "gpu" for row in quiet["lines"])
+    armed = compose(shelf, {"racks": 3, "inference": True, "gpu_units": 8})
+    assert armed["feasible"] is True
+    assert sum(row["quantity"] for row in armed["lines"] if row["role"] == "worker") == 2
+    assert sum(row["quantity"] for row in armed["lines"] if row["role"] == "gpu") == 2
+    assert armed["published_power_w"] < 1_000_000
+    assert "additional" in armed["summary"]
+
+
+def test_a_megawatt_of_workers_is_refused() -> None:
+    worker = _node("colfax", "worker-a", rack_u=2, power_w=600_000, price=100)
+    storage = _node("icc", "storage-a", rack_u=2, power_w=100, price=100)
+    utility = _node("colfax", "utility-a", rack_u=1, power_w=100, price=100)
+    shelf = _shelf(
+        worker,
+        storage,
+        utility,
+        roles=[
+            ("worker", "colfax", "worker-a"),
+            ("storage", "icc", "storage-a"),
+            ("utility", "colfax", "utility-a"),
+        ],
+    )
+    bill = compose(shelf, {"racks": 4})
+    assert bill["feasible"] is False
+    assert "1 MW" in bill["summary"]
+
+
+def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
+    shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
+    plain = compose(shelf, {"racks": 3})
+    assert plain["feasible"] is True
+    assert plain["racks_available"] == 3
+    assert plain["published_power_w"] < 1_000_000
+    assert plain["power_graph"][0]["published"] is False
+    assert plain["power_graph"][1]["published"] is False
+    counts = {}
+    for row in plain["lines"]:
+        counts[row["sku"]] = counts.get(row["sku"], 0) + row["quantity"]
+    assert counts["CX22865g-X6"] == 2
+    assert counts["S-02124A-002-V10"] == 1
+    assert counts["CX1150s-S4-X6"] == 2
+    assert "CX10860s-E9B2" not in counts
+    assert plain["published_cents"] == 2 * 925_650
+    assert any(row["sku"] == "M-02413I-001-V10" for row in plain["alternates"])
+    assert any(row["sku"] == "CX2275s-NVMe4-S24-E9" for row in plain["unplaceable"])
+    again = stock(shelf)
+    assert len(again.profiles) == len(shelf.profiles)
+    assert len(again.assets) == len(shelf.assets)
+    inference = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "flow": True})
+    assert inference["feasible"] is True
+    gpu = [row for row in inference["lines"] if row["role"] == "gpu"]
+    assert sum(row["quantity"] for row in gpu) == 1
+    assert gpu[0]["sku"] == "mi350-composable"
+    assert sum(row["quantity"] for row in inference["lines"] if row["sku"] == "CX1150s-S4-X6") == 5
+    assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "worker") == 2
+    assert inference["published_cents"] == 2 * 925_650 + liqid_msrp_cents(4)

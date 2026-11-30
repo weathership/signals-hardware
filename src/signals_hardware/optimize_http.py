@@ -1,11 +1,9 @@
-"""HTTP face for the optimizer. The phone bundle does not contain the catalog.
+"""HTTP face for the optimizer. The phone bundle does not contain the shelf.
 
 Cloudflare Containers run this module for UI sessions. The tinybox runs the
-recon workflows that refresh the prototext. POST /estimate reads that
-snapshot, so a session continues when the tinybox is down. A local process
-is the same program: ``python -m signals_hardware.optimize_http``. The
-spectrum of unused SKUs stays on this response for an agent. The public
-worker strips that list before the browser sees it.
+vendor gather, which stocks the snapshot. POST /estimate composes a cluster
+from that shelf, so a session continues when the tinybox is down. A local
+process is the same program: ``python -m signals_hardware.optimize_http``.
 """
 
 from __future__ import annotations
@@ -13,7 +11,7 @@ from __future__ import annotations
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from signals_hardware.catalog_space import estimate
+from signals_hardware.catalog.compose import optimize
 
 HOST = "0.0.0.0"
 PORT = 8080
@@ -40,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(request, dict):
             self._send(400, {"available": False, "summary": "The estimate request is not an object."})
             return
-        self._send(200, estimate(request))
+        self._send(200, optimize(request))
 
     def log_message(self, fmt: str, *args) -> None:
         return

@@ -756,6 +756,9 @@ def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
     from signals_hardware.catalog.alignment import align_base_cluster
 
     snapshot.alignments.extend(align_base_cluster(entities))
+    from signals_hardware.catalog.compose import stock
+
+    stock(snapshot)
     return snapshot
 
 

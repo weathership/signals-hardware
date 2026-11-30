@@ -1,9 +1,10 @@
 # Optimizer container
 
-UI sessions call this container for calculations. The tinybox runs recon,
-Massed inventory, and `CatalogSpaceFlow`, and those jobs refresh
-`catalog/selection.textproto`. The container keeps serving the latest
-snapshot when the tinybox is unavailable.
+UI sessions call this container for calculations. The tinybox runs the
+vendor gather, which stocks `VendorSnapshot` with the systems, slots, and
+options it found. `POST /estimate` composes a complete cluster from that
+shelf with CP-SAT. The container keeps serving the latest snapshot when
+the tinybox is unavailable.
 
 `python -m signals_hardware.optimize_http` serves `POST /estimate` on port 8080.
 Signals Airflow runs `hardware_catalog_space` weekly.

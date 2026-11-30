@@ -115,6 +115,9 @@ message VendorSnapshot {
   repeated Asset assets = 2;
   repeated string absent_url = 3;
   repeated Alignment alignments = 4;
+  // Composition templates stocked with the shelf. The assets are what a
+  // solver may place. A profile does not add a second copy of a system.
+  repeated HardwareProfile profiles = 5;
 }
 
 // One way a vendor fills a profile component.
