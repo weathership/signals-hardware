@@ -45,6 +45,37 @@ def infer(socket: str, processor: str) -> dict:
     return found
 
 
+def classify_listing(text: str) -> dict | None:
+    """Core counts entailed when a page names a processor class.
+
+    An ICC card that says ``2x AMD EPYC 9005`` does not list cores. HermiT
+    still returns the configurations the class supports. The result is
+    support, not the installed part.
+    """
+    low = text.lower()
+    if "epyc 9005" in low and "epyc 9004" not in low and "9004/9005" not in low:
+        found = infer("SP5", "EPYC 9005")
+    elif "epyc 9004" in low and "9005" not in low:
+        found = infer("SP5", "EPYC 9004")
+    elif "epyc 9004" in low and "9005" in low:
+        genoa = infer("SP5", "EPYC 9004")
+        turin = infer("SP5", "EPYC 9005")
+        found = {
+            **turin,
+            "processor": "EPYC 9004/9005",
+            "cores": sorted(set(genoa["cores"]) | set(turin["cores"])),
+            "module_gb": sorted(set(genoa["module_gb"]) | set(turin["module_gb"])),
+            "memory_kinds": sorted(set(genoa["memory_kinds"]) | set(turin["memory_kinds"])),
+        }
+    elif "xeon 6" in low or "lga 4710" in low:
+        found = infer("LGA 4710", "Xeon 6")
+    else:
+        return None
+    if not found.get("supported"):
+        return None
+    return found
+
+
 def can_host_base(socket: str, processor: str) -> bool:
     """A configuration of this class can run the base services.
 

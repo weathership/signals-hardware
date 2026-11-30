@@ -91,6 +91,7 @@ class Candidate:
     dimm_slots: int = 0
     service_cores: int = 0
     service_module_gb: int = 0
+    inferred_cores: tuple[int, ...] = ()
     slots: tuple[Slot, ...] = field(default_factory=tuple)
 
     @property
@@ -246,34 +247,20 @@ def _index(snapshot: snap.VendorSnapshot):
 
 
 def _service_support(specs: list[dict]) -> bool | None | tuple[int, int]:
-    """Whether HermiT says this processor class can host the base services.
+    """HermiT support for the processor class named on the page.
 
-    None means the page does not name a class, so the check stays open.
-    False means the class has no core and module configuration that covers
-    Impala's 16 cores and 128 GB. A pair is the largest supported core count
-    and module size.
+    None means the page does not name a class. False means the entailed
+    configurations do not cover Impala's 16 cores and 128 GB. A dict is the
+    entailed core counts and module sizes. Those are support, not installed parts.
     """
-    text = " ".join(item["value"] for item in specs).lower()
-    if "epyc 9004/9005" in text or ("epyc 9004" in text and "epyc 9005" in text):
-        socket, processor, common = "SP5", "EPYC 9005", True
-    elif "epyc 9005" in text:
-        socket, processor, common = "SP5", "EPYC 9005", False
-    elif "epyc 9004" in text:
-        socket, processor, common = "SP5", "EPYC 9004", False
-    elif "xeon 6" in text or "lga 4710" in text:
-        socket, processor, common = "LGA 4710", "Xeon 6", False
-    else:
-        return None
-    from signals_hardware.catalog.socket_inference import can_host_base, infer
+    from signals_hardware.catalog.socket_inference import classify_listing
 
-    if not can_host_base(socket, processor):
+    found = classify_listing(" ".join(item["value"] for item in specs))
+    if found is None:
+        return None
+    if not any(core >= 16 for core in found["cores"]) or not any(size >= 128 for size in found["module_gb"]):
         return False
-    found = infer(socket, processor)
-    cores = found["common_sp5_cores"] if common else found["cores"]
-    modules = found["common_sp5_module_gb"] if common else found["module_gb"]
-    if not any(core >= 16 for core in cores) or not any(size >= 128 for size in modules):
-        return False
-    return max(cores), max(modules)
+    return found
 
 
 def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], list[dict]]:
@@ -294,8 +281,8 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
         nodes = published_hosts(_specs(asset)) or 1
         specs = _specs(asset)
         sockets, dimm_slots = published_capability(specs, nodes)
-        realized = _service_support(specs) if role == "worker" else None
-        if realized is False:
+        realized = _service_support(specs)
+        if role == "worker" and realized is False:
             refused.append(
                 {
                     "vendor": row.provenance.data_type,
@@ -315,7 +302,9 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
                 }
             )
             continue
-        service_cores, service_module_gb = realized if isinstance(realized, tuple) else (0, 0)
+        service_cores = max(realized["cores"]) if isinstance(realized, dict) else 0
+        service_module_gb = max(realized["module_gb"]) if isinstance(realized, dict) else 0
+        inferred_cores = tuple(realized["cores"]) if isinstance(realized, dict) else ()
         placeable.append(
             Candidate(
                 entity_id=row.entity_id,
@@ -332,6 +321,7 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
                 dimm_slots=dimm_slots,
                 service_cores=service_cores,
                 service_module_gb=service_module_gb,
+                inferred_cores=inferred_cores,
                 slots=_slots(row, indexed),
             )
         )
@@ -675,6 +665,7 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
                     "dimm_slots": item.dimm_slots,
                     "service_cores": item.service_cores,
                     "service_module_gb": item.service_module_gb,
+                    "inferred_cores": list(item.inferred_cores),
                     "options": options,
                 }
             )

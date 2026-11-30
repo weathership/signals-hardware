@@ -205,6 +205,8 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     assert counts[("storage", "S-02123I-001-V10")] == 1
     assert counts[("master", "S-02123I-001-V10")] == 3
     assert counts[("utility", "S1206-01")] == 2
+    icc = next(row for row in plain["lines"] if row["sku"] == "S1206-01" and row["role"] == "utility")
+    assert icc["inferred_cores"] == [8, 16, 24, 32, 36, 48, 64, 72, 96, 128, 144, 160, 192]
     assert counts[("gateway", "S1206-01")] == 1
     assert ("gpu", "CX10860s-E9B2") not in counts
     assert plain["published_cents"] == 3 * 925_650

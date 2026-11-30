@@ -1,4 +1,4 @@
-from signals_hardware.catalog.socket_inference import can_host_base, certificate, infer
+from signals_hardware.catalog.socket_inference import can_host_base, certificate, classify_listing, infer
 
 
 def test_an_sp5_epyc_9005_server_inherits_the_turin_menu_and_the_socket_memory() -> None:
@@ -18,6 +18,14 @@ def test_xeon_6_does_not_inherit_epyc_core_counts() -> None:
     assert 144 in found["cores"]
     assert found["memory_kinds"] == ["DDR5 LRDIMM", "DDR5 RDIMM"]
     assert 96 in found["module_gb"]
+
+
+def test_an_icc_epyc_9005_listing_entails_the_turin_core_counts() -> None:
+    found = classify_listing("2x AMD EPYC 9005, SP5")
+    assert found is not None
+    assert found["cores"] == [8, 16, 24, 32, 36, 48, 64, 72, 96, 128, 144, 160, 192]
+    assert found["memory_kinds"] == ["DDR5 LRDIMM", "DDR5 RDIMM"]
+    assert "installed" not in found
 
 
 def test_an_unknown_socket_is_not_inferred() -> None:
