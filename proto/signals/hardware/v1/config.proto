@@ -8,6 +8,8 @@ package signals.hardware.v1;
 service Config {
   rpc ListCatalog(Empty) returns (Json);
   rpc ListProfiles(Empty) returns (Json);
+  rpc ListCardTypes(Empty) returns (Json);
+  rpc SaveCardTypes(Json) returns (Json);
   rpc SaveProfile(Json) returns (Json);
   rpc GetProfile(Id) returns (Json);
   rpc CreateShare(ShareRequest) returns (Json);

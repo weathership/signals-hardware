@@ -106,6 +106,33 @@ label { display: block; margin: 0.35rem 0; }
 .card { background: var(--color-kumo-base); border: 1px solid var(--color-kumo-line); border-radius: 8px; padding: 0.75rem 0.9rem; margin: 0.5rem 0; }
 .card h2 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 pre.card { overflow: auto; font-size: 0.78rem; }
+.chrome-right { margin-left: auto; display: flex; align-items: center; }
+.chrome-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 6px;
+  border: 1px solid var(--color-kumo-line); color: var(--chrome-dim);
+}
+.chrome-icon:hover, .chrome-icon.active { color: var(--chrome-text); background: var(--chrome-fill); text-decoration: none; }
+.keep-page { padding: 1rem clamp(12px, 2vw, 24px) 2.5rem; }
+.keep-mosaic { column-width: 260px; column-gap: 0.75rem; }
+.keep-card {
+  break-inside: avoid; margin: 0 0 0.75rem;
+  background: var(--color-kumo-elevated);
+  border: 1px solid var(--color-kumo-line);
+  border-radius: 12px; padding: 0.85rem 1rem 1rem;
+}
+.keep-card h2 { margin: 0.2rem 0 0.4rem; font-size: 1.02rem; font-weight: 600; color: var(--text-color-kumo-strong); }
+.keep-kicker { font-size: 0.68rem; letter-spacing: 0.06em; font-weight: 650; text-transform: uppercase; color: var(--text-color-kumo-subtle); }
+.keep-card p { margin: 0; font-size: 0.88rem; }
+.settings-page { max-width: 880px; margin: 0 auto; padding: 1.5rem clamp(12px, 2vw, 24px) 3rem; }
+.settings-card {
+  margin: 1.25rem 0; padding: 1.1rem 1.2rem;
+  border: 1px solid var(--color-kumo-line); border-radius: 8px;
+  background: var(--color-kumo-elevated);
+}
+.settings-row { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; align-items: start; margin: 0.75rem 0; }
+.settings-error { color: #f28881; }
+.saved-hint { color: #4ec491; }
 @media (max-width: 720px) {
   .cog-page { flex-direction: column; }
   .cog-rail { width: 100%; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--color-kumo-line); }
@@ -138,6 +165,13 @@ def document(*, title: str, active: str, body: str) -> str:
       <a href="/facilities" class="{fac}">Facilities</a>
       <a href="/configurations" class="{conf}">Configurations</a>
     </nav>
+    <div class="chrome-right">
+      <a class="chrome-icon{ ' active' if active == 'settings' else '' }" href="/settings" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path fill="currentColor" d="M19.4 13.5a7.7 7.7 0 0 0 .1-1.5 7.7 7.7 0 0 0-.1-1.5l2-1.6a.5.5 0 0 0 .1-.6l-1.9-3.3a.5.5 0 0 0-.6-.2l-2.4 1a7.3 7.3 0 0 0-2.6-1.5l-.4-2.5A.5.5 0 0 0 13.2 1h-3.8a.5.5 0 0 0-.5.4l-.4 2.5a7.3 7.3 0 0 0-2.6 1.5l-2.4-1a.5.5 0 0 0-.6.2L.9 7.9a.5.5 0 0 0 .1.6l2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6a.5.5 0 0 0-.1.6l1.9 3.3a.5.5 0 0 0 .6.2l2.4-1a7.3 7.3 0 0 0 2.6 1.5l.4 2.5a.5.5 0 0 0 .5.4h3.8a.5.5 0 0 0 .5-.4l.4-2.5a7.3 7.3 0 0 0 2.6-1.5l2.4 1a.5.5 0 0 0 .6-.2l1.9-3.3a.5.5 0 0 0-.1-.6l-2-1.6zM11.3 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+        </svg>
+      </a>
+    </div>
   </header>
   <main class="shell-main">
     {body}

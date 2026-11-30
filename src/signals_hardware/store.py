@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS profiles (
   code_hash bytea,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS card_types (
+  id text PRIMARY KEY,
+  label text NOT NULL,
+  detail text NOT NULL,
+  enabled boolean NOT NULL,
+  sort integer NOT NULL
+);
 CREATE TABLE IF NOT EXISTS inventory_stock (
   entity_id text PRIMARY KEY,
   on_hand integer,
@@ -94,6 +101,7 @@ class MemoryStore:
         self._facilities: dict[str, dict] = {}
         self._messages: dict[tuple[str, str], bytes] = {}
         self._inventory: dict[str, dict] = {}
+        self._card_types: list[dict] | None = None
 
     def save(self, profile: dict) -> None:
         self._profiles[profile["id"]] = json.loads(json.dumps(profile))
@@ -164,6 +172,17 @@ class MemoryStore:
                 }
             )
         return sorted(rows, key=lambda item: item["name"])
+
+    def card_types(self) -> list[dict]:
+        if self._card_types is None:
+            from signals_hardware.catalog.cards import seed_types
+
+            self._card_types = seed_types()
+        return [dict(row) for row in self._card_types]
+
+    def save_card_types(self, rows: list[dict]) -> list[dict]:
+        self._card_types = [dict(row) for row in rows]
+        return self.card_types()
 
     def inventory_stock(self) -> dict[str, dict]:
         return {key: dict(value) for key, value in self._inventory.items()}
@@ -379,6 +398,32 @@ class PostgresStore:
             }
             for row in rows
         ]
+
+    def card_types(self) -> list[dict]:
+        from signals_hardware.catalog.cards import seed_types
+
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT id, label, detail, enabled, sort FROM card_types ORDER BY sort, id"
+            ).fetchall()
+        if not rows:
+            seeded = seed_types()
+            self.save_card_types(seeded)
+            return seeded
+        return [
+            {"id": row[0], "label": row[1], "detail": row[2], "enabled": bool(row[3]), "sort": int(row[4])}
+            for row in rows
+        ]
+
+    def save_card_types(self, rows: list[dict]) -> list[dict]:
+        with self._conn() as conn:
+            conn.execute("DELETE FROM card_types")
+            for index, row in enumerate(rows):
+                conn.execute(
+                    "INSERT INTO card_types (id, label, detail, enabled, sort) VALUES (%s, %s, %s, %s, %s)",
+                    (row["id"], row["label"], row["detail"], bool(row.get("enabled", True)), int(row.get("sort") or index)),
+                )
+        return self.card_types()
 
     def inventory_stock(self) -> dict[str, dict]:
         with self._conn() as conn:

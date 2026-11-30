@@ -16,7 +16,7 @@ def test_health_and_page_name_the_lattice_target(monkeypatch) -> None:
         with urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as response:
             assert response.status == 200
             assert response.read() == b"ok\n"
-        with urlopen(f"http://127.0.0.1:{port}/", timeout=2) as response:
+        with urlopen(f"http://127.0.0.1:{port}/configurations", timeout=2) as response:
             body = response.read().decode()
         assert "192.0.2.20:50951" in body
         assert "signals-hardware" in body

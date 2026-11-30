@@ -26,6 +26,12 @@ class ConfigServicer(config_pb2_grpc.ConfigServicer):
     def ListProfiles(self, request, context):
         return _dump(self.api.list_profiles())
 
+    def ListCardTypes(self, request, context):
+        return _dump(self.api.card_types())
+
+    def SaveCardTypes(self, request, context):
+        return _dump(self._call(context, lambda: self.api.save_card_types(json.loads(request.body or "{}"))))
+
     def SaveProfile(self, request, context):
         return _dump(self._call(context, lambda: self.api.save_profile(json.loads(request.body or "{}"))))
 

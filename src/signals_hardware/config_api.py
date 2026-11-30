@@ -53,6 +53,39 @@ class ConfigApi:
     def list_profiles(self) -> dict:
         return {"profiles": [self._operator_view(row) for row in self.store.profiles()]}
 
+    def card_types(self) -> dict:
+        return {"types": self.store.card_types()}
+
+    def save_card_types(self, incoming: dict) -> dict:
+        from signals_hardware.catalog.cards import seed_types, slug
+
+        current = {row["id"]: row for row in self.store.card_types()}
+        rows = []
+        seen = set()
+        for item in incoming.get("types") or []:
+            ident = str(item.get("id") or "").strip()
+            label = " ".join(str(item.get("label") or "").split())
+            if not ident or not label or ident in seen:
+                continue
+            seen.add(ident)
+            prior = current.get(ident) or {}
+            rows.append(
+                {
+                    "id": ident,
+                    "label": label,
+                    "detail": str(item.get("detail") if item.get("detail") is not None else prior.get("detail") or ""),
+                    "enabled": bool(item.get("enabled", True)),
+                    "sort": len(rows),
+                }
+            )
+        new_label = " ".join(str(incoming.get("new_label") or "").split())
+        ident = slug(new_label) if new_label else ""
+        if ident and ident not in seen:
+            rows.append({"id": ident, "label": new_label, "detail": "", "enabled": True, "sort": len(rows)})
+        if not rows:
+            rows = seed_types()
+        return {"types": self.store.save_card_types(rows)}
+
     def save_profile(self, incoming: dict) -> dict:
         current = self.store.get(incoming["id"]) if incoming.get("id") else None
         profile = current or new_profile()

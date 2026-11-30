@@ -47,6 +47,16 @@ class ConfigStub:
                 request_serializer=config__pb2.Empty.SerializeToString,
                 response_deserializer=config__pb2.Json.FromString,
                 _registered_method=True)
+        self.ListCardTypes = channel.unary_unary(
+                '/signals.hardware.v1.Config/ListCardTypes',
+                request_serializer=config__pb2.Empty.SerializeToString,
+                response_deserializer=config__pb2.Json.FromString,
+                _registered_method=True)
+        self.SaveCardTypes = channel.unary_unary(
+                '/signals.hardware.v1.Config/SaveCardTypes',
+                request_serializer=config__pb2.Json.SerializeToString,
+                response_deserializer=config__pb2.Json.FromString,
+                _registered_method=True)
         self.SaveProfile = channel.unary_unary(
                 '/signals.hardware.v1.Config/SaveProfile',
                 request_serializer=config__pb2.Json.SerializeToString,
@@ -155,6 +165,16 @@ def add_ConfigServicer_to_server(servicer, server):
             'ListProfiles': grpc.unary_unary_rpc_method_handler(
                     servicer.ListProfiles,
                     request_deserializer=config__pb2.Empty.FromString,
+                    response_serializer=config__pb2.Json.SerializeToString,
+            ),
+            'ListCardTypes': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListCardTypes,
+                    request_deserializer=config__pb2.Empty.FromString,
+                    response_serializer=config__pb2.Json.SerializeToString,
+            ),
+            'SaveCardTypes': grpc.unary_unary_rpc_method_handler(
+                    servicer.SaveCardTypes,
+                    request_deserializer=config__pb2.Json.FromString,
                     response_serializer=config__pb2.Json.SerializeToString,
             ),
             'SaveProfile': grpc.unary_unary_rpc_method_handler(

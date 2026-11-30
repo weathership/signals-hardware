@@ -256,7 +256,7 @@ def page(
       <p class="muted">{escape(roles)}. On-prem object storage is {escape(store)}.</p>
     </div>
     {extra}
-    <form method="get" action="/">
+    <form method="get" action="/configurations">
       <div class="cog-panel">
         <div class="cog-panel-head"><h2>Providers</h2></div>
         <p class="muted">Colfax or ICC for the servers, one bill. Liqid for the accelerator. Standard storage is Ceph or Ozone. VAST is the upgrade.</p>
@@ -304,6 +304,18 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             self._send(200, "text/plain; charset=utf-8", b"ok\n")
             return
+        if path in {"/", "/index.html"}:
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            self._send(200, "text/html; charset=utf-8", self._landing_page())
+            return
+        if path == "/settings":
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            self._send(200, "text/html; charset=utf-8", self._settings_page())
+            return
         if path == "/vendors":
             if urlparse(self.path).query:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
@@ -324,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, "text/html; charset=utf-8", self._facilities_page())
             return
-        if path in {"/", "/index.html", "/configurations"}:
+        if path == "/configurations":
             query = parse_qs(urlparse(self.path).query)
             from signals_hardware.catalog.interview import bind, design
 
@@ -357,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802 — stdlib name
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or "0")
-        fields = parse_qs(self.rfile.read(length).decode())
+        fields = parse_qs(self.rfile.read(length).decode(), keep_blank_values=True)
         from signals_hardware.catalog.demand import normalize_components
 
         selected = [item for item in (fields.get("selected") or ["colfax-5"]) if item]
@@ -376,6 +388,9 @@ class Handler(BaseHTTPRequestHandler):
         }
         client = _client()
         try:
+            if path == "/settings":
+                self._send(200, "text/html; charset=utf-8", self._save_settings(fields))
+                return
             if path == "/facilities":
                 self._send(200, "text/html; charset=utf-8", self._publish_facility(fields))
                 return
@@ -398,6 +413,68 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", page(extra=f"<p>{escape(str(exc))}</p>"))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
+
+    def _landing_page(self) -> bytes:
+        from signals_hardware.catalog.cards import landing_page, mosaic, seed_types
+        from signals_hardware.catalog.configurations import authored
+        from signals_hardware.catalog.vendors import roster
+
+        types = seed_types()
+        notice = ""
+        try:
+            loaded = _client().list_card_types()
+            if loaded:
+                types = loaded
+        except Exception:
+            notice = "Card types were not loaded from the engine. Showing the defaults."
+        facilities = []
+        inventory = {"lines": [], "verified_at": ""}
+        try:
+            facilities = _client().list_facilities()
+        except Exception:
+            pass
+        try:
+            inventory = _client().list_inventory()
+        except Exception:
+            pass
+        cards = mosaic(types, facilities=facilities, inventory=inventory, vendors=roster(), configurations=authored())
+        return landing_page(cards, notice)
+
+    def _settings_page(self, notice: str = "", error: str = "") -> bytes:
+        from signals_hardware.catalog.cards import seed_types, settings_page
+
+        types = seed_types()
+        try:
+            loaded = _client().list_card_types()
+            if loaded:
+                types = loaded
+        except Exception:
+            error = error or "Card types were not loaded from the engine."
+        return settings_page(types, notice, error)
+
+    def _save_settings(self, fields: dict) -> bytes:
+        ids = fields.get("id") or []
+        labels = fields.get("label") or []
+        details = fields.get("detail") or []
+        enabled = set(fields.get("enabled") or [])
+        types = []
+        for ident, label, detail in zip(ids, labels, details):
+            types.append(
+                {
+                    "id": ident,
+                    "label": label,
+                    "detail": detail,
+                    "enabled": ident in enabled,
+                }
+            )
+        payload = {"types": types, "new_label": (fields.get("new_label") or [""])[0]}
+        try:
+            saved = _client().save_card_types(payload)
+        except Exception:
+            return self._settings_page(error="The engine did not save the card types.")
+        from signals_hardware.catalog.cards import settings_page
+
+        return settings_page(saved, "Saved card types.")
 
     def _inventory_page(self, notice: str = "") -> bytes:
         from signals_hardware.catalog.inventory import page as inventory_page

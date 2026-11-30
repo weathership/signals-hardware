@@ -44,6 +44,14 @@ class HardwareClient:
         payload = self._json("ListProfiles", config_pb2.Empty(), timeout=8)
         return list(payload.get("profiles") or [])
 
+    def list_card_types(self) -> list[dict]:
+        payload = self._json("ListCardTypes", config_pb2.Empty(), timeout=8)
+        return list(payload.get("types") or [])
+
+    def save_card_types(self, payload: dict) -> list[dict]:
+        body = self._json("SaveCardTypes", config_pb2.Json(body=json.dumps(payload)))
+        return list(body.get("types") or [])
+
     def save_profile(self, profile: dict) -> dict:
         return self._json("SaveProfile", config_pb2.Json(body=json.dumps(profile)))
 
