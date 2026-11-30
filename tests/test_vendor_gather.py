@@ -4,7 +4,9 @@ from pathlib import Path
 from signals_hardware.catalog.lattice_bill import (
     MFG_REQUIREMENT,
     MFG_STRUCTURE,
+    blackhole_device,
     children,
+    cs3_device,
     decode_entity,
     parents,
     shipping_container,
@@ -187,9 +189,43 @@ def test_a_shipping_container_publishes_capacity_and_keeps_massed_out_of_the_rac
     assert "signals-hardware:massed:gpu_1x_h100" not in rack_children
     disk = decoded["signals-hardware:colfax:CX22865g-X6:nvme-bay"][0]
     assert disk.captured.quantity.value == 8
+    mi350 = decoded["signals-hardware:liqid:mi350p"][0]
+    assert mi350.accelerator.kind == "gpu"
+    assert mi350.accelerator.product == "AMD Instinct MI350P"
+    assert mi350.accelerator.architecture == ""
+    assert mi350.accelerator.memory[0].kind == "HBM3E"
+    assert mi350.accelerator.memory[0].gibibytes.value == 144
+    assert mi350.hosts[0].model == "Mistral Large 4"
+    assert mi350.hosts[0].devices_required.value == 8
+    assert mi350.hosts[0].hosted.value is False
+    h100 = decoded["signals-hardware:massed:gpu_1x_h100"][0]
+    assert h100.accelerator.kind == "gpu"
+    assert h100.accelerator.product == "NVIDIA H100"
+    assert h100.accelerator.architecture == ""
+    assert h100.accelerator.memory[0].gibibytes.value == 80
     assert not disk.captured.HasField("price_cents")
     assert disk.sdg_iri == MFG_STRUCTURE
     assert all(asset.sdg_iri == MFG_STRUCTURE for asset in again.assets)
+
+
+def test_blackhole_names_its_architecture_and_cs3_does_not_invent_a_count() -> None:
+    galaxy = blackhole_device("2026-11-30T00:00:00+00:00").pack()
+    assert galaxy.accelerator.architecture == "Blackhole"
+    assert galaxy.accelerator.memory[0].kind == "GDDR6"
+    assert galaxy.accelerator.memory[0].gibibytes.value == 1024
+    assert galaxy.accelerator.memory[1].kind == "SRAM"
+    assert galaxy.accelerator.memory[1].tenths.value == 62
+    assert not galaxy.accelerator.memory[1].HasField("gibibytes")
+    assert galaxy.hosts[0].devices_required.value == 5
+    assert galaxy.hosts[0].requirement_published is True
+    assert not galaxy.hosts[0].HasField("hosted")
+    assert not galaxy.captured.HasField("price_cents")
+    wafer = cs3_device("2026-11-30T00:00:00+00:00").pack()
+    assert wafer.accelerator.product == "CS-3"
+    assert wafer.accelerator.architecture == ""
+    assert wafer.hosts[0].role == "decode"
+    assert wafer.hosts[0].requirement_published is False
+    assert not wafer.hosts[0].HasField("devices_required")
 
 
 def test_the_vendor_gather_dag_follows_the_signals_rke2_pattern() -> None:

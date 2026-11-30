@@ -20,6 +20,14 @@ from datetime import datetime, timezone
 
 from google.protobuf.timestamp_pb2 import Timestamp
 
+from signals_hardware.catalog.budget import MI350P_GB, ML4_FP8_GB, ML4_UNITS
+from signals_hardware.catalog.extensions import (
+    CEREBRAS_URL,
+    GALAXY_DRAM_GB,
+    GALAXY_SRAM_TENTHS,
+    GALAXY_URL,
+    galaxy_units,
+)
 from signals_hardware.catalog.massed_offers import OFFERS
 from signals_hardware.catalog.prices import COLFAX_CX22865G_BASE_CENTS, liqid_msrp_cents
 from signals_hardware.hwpb.anduril.entitymanager.v1 import entity_pb2
@@ -39,11 +47,16 @@ class Node:
     entity: entity_pb2.Entity
     captured: snap.Captured = field(default_factory=snap.Captured)
     sdg_iri: str = MFG_STRUCTURE
+    accelerator: snap.Accelerator | None = None
+    hosts: list = field(default_factory=list)
 
     def pack(self) -> snap.Asset:
         asset = snap.Asset(sdg_iri=self.sdg_iri)
         asset.entity = self.entity.SerializeToString()
         asset.captured.CopyFrom(self.captured)
+        if self.accelerator is not None:
+            asset.accelerator.CopyFrom(self.accelerator)
+        asset.hosts.extend(self.hosts)
         return asset
 
 
@@ -145,9 +158,102 @@ def parents(node: Node) -> list[str]:
     ]
 
 
+def accelerator(*, kind: str, product: str, architecture: str = "", banks: tuple = (), source: str = "") -> snap.Accelerator:
+    """One device. A bank is (memory kind, whole GB or None, tenths or None)."""
+    device = snap.Accelerator(kind=kind, product=product, architecture=architecture, source=source)
+    for memory_kind, whole, tenths in banks:
+        bank = device.memory.add(kind=memory_kind)
+        if whole is not None:
+            bank.gibibytes.value = whole
+        if tenths is not None:
+            bank.tenths.value = tenths
+    return device
+
+
+def model_host(
+    *,
+    model: str,
+    fmt: str,
+    checkpoint_gb: int,
+    role: str,
+    devices_required: int | None,
+    present: int | None,
+) -> snap.ModelHost:
+    """present is the device count on this asset. hosted is set only when the requirement is published."""
+    host = snap.ModelHost(model=model, format=fmt, role=role)
+    host.checkpoint_gb.value = checkpoint_gb
+    if devices_required is None:
+        host.requirement_published = False
+        return host
+    host.devices_required.value = devices_required
+    host.requirement_published = True
+    if present is not None:
+        host.hosted.value = present >= devices_required
+    return host
+
+
 def slug(text: str) -> str:
     cleaned = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return cleaned[:48] or "part"
+
+
+def blackhole_device(captured_at: str) -> Node:
+    """Galaxy Blackhole. The list price stays off the asset."""
+    node = entity(
+        vendor="tenstorrent",
+        sku="galaxy-blackhole",
+        name="Tenstorrent Galaxy Blackhole",
+        platform_type="inference",
+        specific_type="Blackhole",
+        data_type="tenstorrent",
+        source_id=GALAXY_URL,
+        source_update_time=captured_at,
+    )
+    node.accelerator = accelerator(
+        kind="accelerator",
+        product="Galaxy",
+        architecture="Blackhole",
+        banks=(("GDDR6", GALAXY_DRAM_GB, None), ("SRAM", None, GALAXY_SRAM_TENTHS)),
+        source=GALAXY_URL,
+    )
+    node.hosts.append(
+        model_host(
+            model="Mistral Large 4",
+            fmt="FP8",
+            checkpoint_gb=ML4_FP8_GB,
+            role="checkpoint",
+            devices_required=galaxy_units(),
+            present=None,
+        )
+    )
+    return node
+
+
+def cs3_device(captured_at: str) -> Node:
+    """CS-3 decode. The device count for Mistral Large 4 is not published."""
+    node = entity(
+        vendor="cerebras",
+        sku="cs-3",
+        name="Cerebras CS-3",
+        platform_type="inference",
+        specific_type="CS-3",
+        data_type="cerebras",
+        source_id=CEREBRAS_URL,
+        source_update_time=captured_at,
+        description="Decode accelerator. The CS-3 count for Mistral Large 4 is not published.",
+    )
+    node.accelerator = accelerator(kind="accelerator", product="CS-3", source=CEREBRAS_URL)
+    node.hosts.append(
+        model_host(
+            model="Mistral Large 4",
+            fmt="FP8",
+            checkpoint_gb=ML4_FP8_GB,
+            role="decode",
+            devices_required=None,
+            present=None,
+        )
+    )
+    return node
 
 
 def decode_entity(payload: bytes) -> entity_pb2.Entity:
@@ -239,6 +345,35 @@ def shipping_container(captured_at: str) -> snap.ShippingContainer:
         source_update_time=captured_at,
     )
     measure(liqid, quantity=4, price_cents=liqid_msrp_cents(4), price_meter="capital", power_w=LIQID_4_GPU_W, rack_u=6)
+    gpu = entity(
+        vendor="liqid",
+        sku="mi350p",
+        name="AMD Instinct MI350P",
+        platform_type="inference",
+        specific_type="MI350P",
+        data_type="liqid",
+        source_id=LIQID_URL,
+        source_update_time=captured_at,
+        description="144 GB HBM3E. The captured page does not name a chip architecture.",
+    )
+    gpu.accelerator = accelerator(
+        kind="gpu",
+        product="AMD Instinct MI350P",
+        banks=(("HBM3E", MI350P_GB, None),),
+        source=LIQID_URL,
+    )
+    gpu.hosts.append(
+        model_host(
+            model="Mistral Large 4",
+            fmt="FP8",
+            checkpoint_gb=ML4_FP8_GB,
+            role="checkpoint",
+            devices_required=ML4_UNITS,
+            present=4,
+        )
+    )
+    measure(gpu, quantity=4)
+    relate(liqid, gpu)
     relate(racks[2], liqid)
     offer = next(row for row in OFFERS if row["slug"] == "h100")
     massed = entity(
@@ -252,9 +387,15 @@ def shipping_container(captured_at: str) -> snap.ShippingContainer:
         source_update_time=captured_at,
         description="Hourly scale-out. Capacity is not a promise. This GPU is not installed in a rack.",
     )
-    measure(massed, price_cents=offer["cents_per_hour"], price_meter="hour", specs=[{"label": "vram_gb", "value": str(offer["vram_gb"])}])
+    measure(massed, price_cents=offer["cents_per_hour"], price_meter="hour")
+    massed.accelerator = accelerator(
+        kind="gpu",
+        product="NVIDIA H100",
+        banks=(("", offer["vram_gb"], None),),
+        source=MASSED_URL,
+    )
     relate(container, massed)
-    nodes = [container, *racks, chassis, memory, disk, liqid, massed]
+    nodes = [container, *racks, chassis, memory, disk, liqid, gpu, massed]
     message = snap.ShippingContainer(sdg_iri=MFG_STRUCTURE)
     message.entity = container.entity.SerializeToString()
     message.capacity.racks.value = 3

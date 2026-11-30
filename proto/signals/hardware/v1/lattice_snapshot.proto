@@ -28,10 +28,45 @@ message Captured {
   repeated Spec specs = 6;
 }
 
+// One memory bank on a device. gibibytes is the whole-GB figure.
+// tenths is for a published fraction such as 6.2 GB of SRAM (62).
+// An unset wrapper is not a published zero.
+message MemoryBank {
+  string kind = 1;
+  google.protobuf.UInt32Value gibibytes = 2;
+  google.protobuf.UInt32Value tenths = 3;
+}
+
+// The chip a model runtime has to match. architecture stays empty when
+// the captured page does not name one.
+message Accelerator {
+  string kind = 1;
+  string product = 2;
+  string architecture = 3;
+  repeated MemoryBank memory = 4;
+  string source = 5;
+}
+
+// Whether this device quantity can hold one published checkpoint.
+// requirement_published is false when the device count is not published,
+// as with the CS-3 count for Mistral Large 4. hosted is set only after
+// that comparison.
+message ModelHost {
+  string model = 1;
+  string format = 2;
+  google.protobuf.UInt32Value checkpoint_gb = 3;
+  google.protobuf.UInt32Value devices_required = 4;
+  bool requirement_published = 5;
+  string role = 6;
+  google.protobuf.BoolValue hosted = 7;
+}
+
 message Asset {
   bytes entity = 1;
   string sdg_iri = 2;
   Captured captured = 3;
+  Accelerator accelerator = 4;
+  repeated ModelHost hosts = 5;
 }
 
 message Capability {

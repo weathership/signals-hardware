@@ -49,9 +49,14 @@ def render_note(snapshot: snap.VendorSnapshot, *, when: datetime, prev_link: str
             continue
         price = asset.captured.price_cents.value if asset.captured.HasField("price_cents") else None
         power = asset.captured.power_w.value if asset.captured.HasField("power_w") else None
+        device = ""
+        if asset.HasField("accelerator") and asset.accelerator.product:
+            device = f" {asset.accelerator.kind} {asset.accelerator.product}"
+            if asset.accelerator.architecture:
+                device += f" {asset.accelerator.architecture}"
         lines.append(
             f"- {row.aliases.name} ({row.ontology.platform_type}/{row.ontology.specific_type})"
-            f" sdg `{asset.sdg_iri}`"
+            f" sdg `{asset.sdg_iri}`{device}"
             + (f" price {price} {asset.captured.price_meter}" if price is not None else "")
             + (f" power {power} W" if power is not None else "")
         )

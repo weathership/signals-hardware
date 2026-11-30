@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import wrappers_pb2 as google_dot_protobuf_dot_wrappers__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n*signals/hardware/v1/lattice_snapshot.proto\x12\x13signals.hardware.v1\x1a\x1egoogle/protobuf/wrappers.proto\"$\n\x04Spec\x12\r\n\x05label\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t\"\x89\x02\n\x08\x43\x61ptured\x12.\n\x08quantity\x18\x01 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x31\n\x0bprice_cents\x18\x02 \x01(\x0b\x32\x1c.google.protobuf.UInt64Value\x12\x13\n\x0bprice_meter\x18\x03 \x01(\t\x12-\n\x07power_w\x18\x04 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12,\n\x06rack_u\x18\x05 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12(\n\x05specs\x18\x06 \x03(\x0b\x32\x19.signals.hardware.v1.Spec\"Y\n\x05\x41sset\x12\x0e\n\x06\x65ntity\x18\x01 \x01(\x0c\x12\x0f\n\x07sdg_iri\x18\x02 \x01(\t\x12/\n\x08\x63\x61ptured\x18\x03 \x01(\x0b\x32\x1d.signals.hardware.v1.Captured\"+\n\nCapability\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x0f\n\x07sdg_iri\x18\x02 \x01(\t\"\xaa\x02\n\x0f\x43omputeCapacity\x12+\n\x05racks\x18\x01 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x32\n\x0con_prem_gpus\x18\x02 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12-\n\x07power_w\x18\x03 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x16\n\x0eon_prem_source\x18\x04 \x01(\t\x12\x15\n\rscale_out_sku\x18\x05 \x01(\t\x12>\n\x18scale_out_cents_per_hour\x18\x06 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x18\n\x10scale_out_source\x18\x07 \x01(\t\"\xcf\x01\n\x11ShippingContainer\x12\x0e\n\x06\x65ntity\x18\x01 \x01(\x0c\x12\x0f\n\x07sdg_iri\x18\x02 \x01(\t\x12\x36\n\x08\x63\x61pacity\x18\x03 \x01(\x0b\x32$.signals.hardware.v1.ComputeCapacity\x12\x35\n\x0c\x63\x61pabilities\x18\x04 \x03(\x0b\x32\x1f.signals.hardware.v1.Capability\x12*\n\x06\x61ssets\x18\x05 \x03(\x0b\x32\x1a.signals.hardware.v1.Asset\"e\n\x0eVendorSnapshot\x12\x13\n\x0b\x63\x61ptured_at\x18\x01 \x01(\t\x12*\n\x06\x61ssets\x18\x02 \x03(\x0b\x32\x1a.signals.hardware.v1.Asset\x12\x12\n\nabsent_url\x18\x03 \x03(\tb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n*signals/hardware/v1/lattice_snapshot.proto\x12\x13signals.hardware.v1\x1a\x1egoogle/protobuf/wrappers.proto\"$\n\x04Spec\x12\r\n\x05label\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t\"\x89\x02\n\x08\x43\x61ptured\x12.\n\x08quantity\x18\x01 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x31\n\x0bprice_cents\x18\x02 \x01(\x0b\x32\x1c.google.protobuf.UInt64Value\x12\x13\n\x0bprice_meter\x18\x03 \x01(\t\x12-\n\x07power_w\x18\x04 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12,\n\x06rack_u\x18\x05 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12(\n\x05specs\x18\x06 \x03(\x0b\x32\x19.signals.hardware.v1.Spec\"y\n\nMemoryBank\x12\x0c\n\x04kind\x18\x01 \x01(\t\x12/\n\tgibibytes\x18\x02 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12,\n\x06tenths\x18\x03 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\"\x83\x01\n\x0b\x41\x63\x63\x65lerator\x12\x0c\n\x04kind\x18\x01 \x01(\t\x12\x0f\n\x07product\x18\x02 \x01(\t\x12\x14\n\x0c\x61rchitecture\x18\x03 \x01(\t\x12/\n\x06memory\x18\x04 \x03(\x0b\x32\x1f.signals.hardware.v1.MemoryBank\x12\x0e\n\x06source\x18\x05 \x01(\t\"\xf0\x01\n\tModelHost\x12\r\n\x05model\x18\x01 \x01(\t\x12\x0e\n\x06\x66ormat\x18\x02 \x01(\t\x12\x33\n\rcheckpoint_gb\x18\x03 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x36\n\x10\x64\x65vices_required\x18\x04 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x1d\n\x15requirement_published\x18\x05 \x01(\x08\x12\x0c\n\x04role\x18\x06 \x01(\t\x12*\n\x06hosted\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.BoolValue\"\xbf\x01\n\x05\x41sset\x12\x0e\n\x06\x65ntity\x18\x01 \x01(\x0c\x12\x0f\n\x07sdg_iri\x18\x02 \x01(\t\x12/\n\x08\x63\x61ptured\x18\x03 \x01(\x0b\x32\x1d.signals.hardware.v1.Captured\x12\x35\n\x0b\x61\x63\x63\x65lerator\x18\x04 \x01(\x0b\x32 .signals.hardware.v1.Accelerator\x12-\n\x05hosts\x18\x05 \x03(\x0b\x32\x1e.signals.hardware.v1.ModelHost\"+\n\nCapability\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x0f\n\x07sdg_iri\x18\x02 \x01(\t\"\xaa\x02\n\x0f\x43omputeCapacity\x12+\n\x05racks\x18\x01 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x32\n\x0con_prem_gpus\x18\x02 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12-\n\x07power_w\x18\x03 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x16\n\x0eon_prem_source\x18\x04 \x01(\t\x12\x15\n\rscale_out_sku\x18\x05 \x01(\t\x12>\n\x18scale_out_cents_per_hour\x18\x06 \x01(\x0b\x32\x1c.google.protobuf.UInt32Value\x12\x18\n\x10scale_out_source\x18\x07 \x01(\t\"\xcf\x01\n\x11ShippingContainer\x12\x0e\n\x06\x65ntity\x18\x01 \x01(\x0c\x12\x0f\n\x07sdg_iri\x18\x02 \x01(\t\x12\x36\n\x08\x63\x61pacity\x18\x03 \x01(\x0b\x32$.signals.hardware.v1.ComputeCapacity\x12\x35\n\x0c\x63\x61pabilities\x18\x04 \x03(\x0b\x32\x1f.signals.hardware.v1.Capability\x12*\n\x06\x61ssets\x18\x05 \x03(\x0b\x32\x1a.signals.hardware.v1.Asset\"e\n\x0eVendorSnapshot\x12\x13\n\x0b\x63\x61ptured_at\x18\x01 \x01(\t\x12*\n\x06\x61ssets\x18\x02 \x03(\x0b\x32\x1a.signals.hardware.v1.Asset\x12\x12\n\nabsent_url\x18\x03 \x03(\tb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -36,14 +36,20 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_SPEC']._serialized_end=135
   _globals['_CAPTURED']._serialized_start=138
   _globals['_CAPTURED']._serialized_end=403
-  _globals['_ASSET']._serialized_start=405
-  _globals['_ASSET']._serialized_end=494
-  _globals['_CAPABILITY']._serialized_start=496
-  _globals['_CAPABILITY']._serialized_end=539
-  _globals['_COMPUTECAPACITY']._serialized_start=542
-  _globals['_COMPUTECAPACITY']._serialized_end=840
-  _globals['_SHIPPINGCONTAINER']._serialized_start=843
-  _globals['_SHIPPINGCONTAINER']._serialized_end=1050
-  _globals['_VENDORSNAPSHOT']._serialized_start=1052
-  _globals['_VENDORSNAPSHOT']._serialized_end=1153
+  _globals['_MEMORYBANK']._serialized_start=405
+  _globals['_MEMORYBANK']._serialized_end=526
+  _globals['_ACCELERATOR']._serialized_start=529
+  _globals['_ACCELERATOR']._serialized_end=660
+  _globals['_MODELHOST']._serialized_start=663
+  _globals['_MODELHOST']._serialized_end=903
+  _globals['_ASSET']._serialized_start=906
+  _globals['_ASSET']._serialized_end=1097
+  _globals['_CAPABILITY']._serialized_start=1099
+  _globals['_CAPABILITY']._serialized_end=1142
+  _globals['_COMPUTECAPACITY']._serialized_start=1145
+  _globals['_COMPUTECAPACITY']._serialized_end=1443
+  _globals['_SHIPPINGCONTAINER']._serialized_start=1446
+  _globals['_SHIPPINGCONTAINER']._serialized_end=1653
+  _globals['_VENDORSNAPSHOT']._serialized_start=1655
+  _globals['_VENDORSNAPSHOT']._serialized_end=1756
 # @@protoc_insertion_point(module_scope)
