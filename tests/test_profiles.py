@@ -50,6 +50,14 @@ def test_the_base_cluster_is_cpu_only_and_keeps_each_vendor_spec() -> None:
     assert "Not an HA master" in _specs(utility.fulfillments[0])["role"]
     assert all(item.mode == "static" for component in profile.components for item in component.fulfillments)
     assert "liqid" not in {item.vendor for component in profile.components for item in component.fulfillments}
+    amd = next(row for row in profile.components if row.role == "amd-server")
+    amd_specs = _specs(amd.fulfillments[0])
+    assert amd.fulfillments[0].sku == "G4101-01"
+    assert "EPYC 9005" in amd_specs["cpu"]
+    assert "12 DDR5 DIMM sockets" in amd_specs["memory"]
+    assert amd_specs["expansion"] == "6 full-height x16 slots"
+    assert "dimm size" not in amd_specs
+    assert not amd.fulfillments[0].HasField("price_cents")
 
 
 def test_the_hgx_baseboard_is_not_a_liqid_device() -> None:

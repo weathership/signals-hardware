@@ -165,6 +165,18 @@ def test_configurator_price_is_the_change_in_the_configured_total() -> None:
     assert cpu.captured.price_meter == "capital"
 
 
+def test_a_truncated_network_field_is_not_stored() -> None:
+    html = """
+    <title>Server – G4101-01</title>
+    <p class="text-gray-900">Network Connectivity</p><p class="text-gray-500">bE</p>
+    <span class="text-gray-600">Full Height x16 Slots</span><span class="text-gray-900 text-right ml-4">6</span>
+    """
+    rows = parse_icc_product(html, "https://www.icc-usa.com/products/g4101-01")
+    labels = {spec.label: spec.value for spec in rows[0].captured.specs}
+    assert "Network Connectivity" not in labels
+    assert labels["Full Height x16 Slots"] == "6"
+
+
 def test_two_supply_ratings_stay_in_the_spec() -> None:
     html = """
     <td class="techspecs-headers">Power Supply</td>

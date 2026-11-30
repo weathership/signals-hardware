@@ -30,6 +30,7 @@ PRICE_STATE = Path(__file__).resolve().parent / "inspections" / "colfax-option-p
 SLICE_POSTS = 8
 ICC_ORIGIN = "https://www.icc-usa.com"
 ICC_COLLECTION = "https://www.icc-usa.com/collections/high-density-servers"
+ICC_CPU_URLS = ("https://www.icc-usa.com/products/g4101-01",)
 COLFAX_PRODUCTS: tuple[tuple[str, str], ...] = (
     ("CX22865g-X6", "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"),
     ("CX10860s-E9B2", "https://www.colfax-intl.com/Servers/CX10860s-E9B2"),
@@ -598,7 +599,7 @@ def parse_icc_product(html: str, url: str, captured_at: str = "") -> list[Node]:
     for label, value in [*_ICC_PAIR.findall(html), *_ICC_SPEC.findall(html)]:
         label_text = _text(label)
         value_text = _text(value)
-        if not label_text or not value_text:
+        if not label_text or not value_text or value_text.lower() == "be":
             continue
         if label_text not in values:
             ordered.append(label_text)
@@ -719,6 +720,14 @@ def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
                 absent.append(url)
                 continue
             entities.extend(parse_icc_product(html, url, captured_at))
+    for url in ICC_CPU_URLS:
+        if any(url in item for item in (row.entity.provenance.source_id for row in entities)):
+            continue
+        status, html = get(url)
+        if status != 200 or not html:
+            absent.append(url)
+            continue
+        entities.extend(parse_icc_product(html, url, captured_at))
     else:
         absent.append(ICC_COLLECTION)
     try:

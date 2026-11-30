@@ -188,6 +188,18 @@ _ICC_WORKER_SPECS = (
     ("drives", "12 drive bays, 6 NVMe, 2 M.2"),
     ("power", "2400 W redundant"),
 )
+# ICC G4101-01, amd-servers collection, fetched 2026-11-30. Barebones. Quote only.
+# The title says 256 GB with 12 DIMM sockets. 256 does not divide into 12 equal
+# modules, so no per-DIMM size is inferred. The network field on the page is truncated.
+_ICC_EPYC_SPECS = (
+    ("form", "4U, 1 node"),
+    ("cpu", "1x AMD EPYC 9005, SP5"),
+    ("tdp", "Up to 500 W"),
+    ("memory", "12 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s"),
+    ("drives", "12 bays, 12 NVMe, 12 SATA/SAS, 2 M.2"),
+    ("expansion", "6 full-height x16 slots"),
+    ("power", "3000 W redundant"),
+)
 _COLFAX_UTILITY_SPECS = (
     ("form", "1U, 1 node"),
     ("cpu", "1x Intel Xeon 6, LGA 4710, 6700E, 6700P, or 6500P"),
@@ -210,6 +222,13 @@ def base_cluster_profile() -> snap.HardwareProfile:
             _money("icc", "M-02413I-001-V10", ICC_WORKER, "static", None, _ICC_WORKER_SPECS),
         ],
     )
+    amd = _component(
+        "amd-server",
+        "4U single-socket AMD EPYC 9005 server. CPU and storage. No inference requirement.",
+        [
+            _money("icc", "G4101-01", "https://www.icc-usa.com/products/g4101-01", "static", None, _ICC_EPYC_SPECS),
+        ],
+    )
     utility = _component(
         "utility",
         "1U single-socket CPU server. Not an HA master.",
@@ -221,7 +240,7 @@ def base_cluster_profile() -> snap.HardwareProfile:
         profile_id="cloudera-base-cpu",
         name="Cloudera base cluster, CPU only",
         cloudera="CDP Base. No inference GPU and no Liqid matrix.",
-        components=[worker, utility],
+        components=[worker, amd, utility],
     )
 
 
