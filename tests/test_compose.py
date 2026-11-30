@@ -111,7 +111,10 @@ def test_two_racks_pack_the_workers_and_keep_the_option_price_off_the_parent() -
             ("utility", "colfax", "utility-a"),
         ],
     )
-    bill = compose(shelf, {"racks": 2})
+    bill = compose(
+        shelf,
+        {"racks": 2, "worker_hosts": 2, "utility_hosts": 2, "gateway_hosts": 0, "storage_hosts": 1, "master_hosts": 0},
+    )
     assert bill["feasible"] is True
     assert bill["sub_megawatt"] is True
     assert bill["racks_used"] == 2
@@ -122,7 +125,7 @@ def test_two_racks_pack_the_workers_and_keep_the_option_price_off_the_parent() -
     assert {row["rack"] for row in workers} == {1, 2}
     assert workers[0]["options"] == [{"slot": "CPU", "choice": "aaa", "alternatives": 1}]
     assert {row["sku"] for row in bill["alternates"]} == {"worker-b"}
-    assert "HA master" in bill["gaps"][0]
+    assert bill["gaps"] == []
 
 
 def test_inference_adds_gpu_systems_without_removing_the_workers() -> None:
@@ -142,10 +145,11 @@ def test_inference_adds_gpu_systems_without_removing_the_workers() -> None:
             ("gpu", "liqid", "gpu-4"),
         ],
     )
-    quiet = compose(shelf, {"racks": 1})
+    small = {"worker_hosts": 2, "utility_hosts": 2, "gateway_hosts": 0, "storage_hosts": 1, "master_hosts": 0}
+    quiet = compose(shelf, {"racks": 1, **small})
     assert quiet["feasible"] is True
     assert all(row["role"] != "gpu" for row in quiet["lines"])
-    armed = compose(shelf, {"racks": 3, "inference": True, "gpu_units": 8})
+    armed = compose(shelf, {"racks": 3, "inference": True, "gpu_units": 8, **small})
     assert armed["feasible"] is True
     assert sum(row["quantity"] for row in armed["lines"] if row["role"] == "worker") == 2
     assert sum(row["quantity"] for row in armed["lines"] if row["role"] == "gpu") == 2
@@ -167,9 +171,14 @@ def test_a_megawatt_of_workers_is_refused() -> None:
             ("utility", "colfax", "utility-a"),
         ],
     )
-    bill = compose(shelf, {"racks": 4})
-    assert bill["feasible"] is False
-    assert "1 MW" in bill["summary"]
+    bill = compose(
+        shelf,
+        {"racks": 4, "worker_hosts": 2, "utility_hosts": 2, "gateway_hosts": 0, "storage_hosts": 1, "master_hosts": 0},
+    )
+    assert bill["feasible"] is True
+    assert bill["sub_megawatt"] is False
+    assert bill["over_w"] == bill["published_power_w"] - 1_000_000
+    assert "over the 1 MW target" in bill["summary"]
 
 
 def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
@@ -177,19 +186,25 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     plain = compose(shelf, {"racks": 3})
     assert plain["feasible"] is True
     assert plain["racks_available"] == 3
-    assert plain["published_power_w"] < 1_000_000
+    assert plain["sub_megawatt"] is True
+    assert plain["published_power_w"] <= 1_000_000
+    assert "80-200" in plain["summary"]
+    assert "80 worker hosts" in plain["summary"]
     assert plain["power_graph"][0]["published"] is False
     assert plain["power_graph"][1]["published"] is False
     counts = {}
     for row in plain["lines"]:
-        counts[row["sku"]] = counts.get(row["sku"], 0) + row["quantity"]
-    assert counts["CX22865g-X6"] == 2
-    assert counts["S-02124A-002-V10"] == 1
-    assert counts["CX1150s-S4-X6"] == 2
-    assert "CX10860s-E9B2" not in counts
-    assert plain["published_cents"] == 2 * 925_650
+        counts[(row["role"], row["sku"])] = counts.get((row["role"], row["sku"]), 0) + row["quantity"]
+    assert counts[("worker", "CX22865g-X6")] == 20
+    assert sum(row["quantity"] * row["hosts"] for row in plain["lines"] if row["role"] == "worker") >= 80
+    assert counts[("storage", "S-02124A-002-V10")] == 1
+    assert counts[("utility", "CX1150s-S4-X6")] == 7
+    assert counts[("gateway", "CX1150s-S4-X6")] == 2
+    assert ("gpu", "CX10860s-E9B2") not in counts
+    assert plain["published_cents"] == 20 * 925_650
     assert any(row["sku"] == "M-02413I-001-V10" for row in plain["alternates"])
     assert any(row["sku"] == "CX2275s-NVMe4-S24-E9" for row in plain["unplaceable"])
+    assert "3 HA master" in plain["gaps"][0]
     again = stock(shelf)
     assert len(again.profiles) == len(shelf.profiles)
     assert len(again.assets) == len(shelf.assets)
@@ -198,6 +213,8 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     gpu = [row for row in inference["lines"] if row["role"] == "gpu"]
     assert sum(row["quantity"] for row in gpu) == 1
     assert gpu[0]["sku"] == "mi350-composable"
-    assert sum(row["quantity"] for row in inference["lines"] if row["sku"] == "CX1150s-S4-X6") == 5
-    assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "worker") == 2
-    assert inference["published_cents"] == 2 * 925_650 + liqid_msrp_cents(4)
+    assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "utility") == 2
+    assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "gateway") == 5
+    assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "worker") == 5
+    assert inference["published_cents"] == 5 * 925_650 + liqid_msrp_cents(4)
+    assert "additional" in inference["summary"]

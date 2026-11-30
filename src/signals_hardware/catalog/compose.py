@@ -4,38 +4,48 @@ The gather writes the shelf: systems, slots, options, alignments, and the
 hardware profiles. This module places whole systems into the requested racks.
 OR-Tools CP-SAT is the solver. A system is placeable only when its rack
 height is one published figure and its supply is one published nameplate.
-The cluster stays under one megawatt. A missing price stays unpublished.
+One megawatt is a soft target. A cluster that needs more power is still
+returned, and the solver prefers a layout on the target when one fits.
+A missing price stays unpublished.
 
-A complete base cluster is two worker chassis, one storage server, and two
-utility hosts. Those counts are the Cloudera shape in catalog/pareto.py.
-Flow adds three utility hosts. Inference adds GPU systems beside the CPU
-servers. No stocked asset is a dual-socket HA master, so that role is a gap.
+Host counts come from Cloudera's production HA role table. The rack count
+selects the published band. Flow adds three gateway hosts. Inference adds
+GPU systems beside the CPU servers. No stocked asset publishes a dual-socket
+HA master, so that role stays a gap.
 """
 
 from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ortools.sat.python import cp_model
 
 from signals_hardware.catalog.lattice_bill import decode_entity, entity, entity_id, measure
-from signals_hardware.catalog.pareto import CPU_UTILITY_COUNT, CPU_WORKER_CHASSIS_COUNT, FLOW_NODE_COUNT, RACK_U
+from signals_hardware.catalog.pareto import FLOW_NODE_COUNT, RACK_U
 from signals_hardware.catalog.prices import money
 from signals_hardware.catalog.profiles import CAPTURED_AT, hardware_profiles
 from signals_hardware.catalog.vendor_gather import _one_supply
 from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
 
 MEGAWATT_W = 1_000_000
-SUB_MEGAWATT_W = MEGAWATT_W - 1
 # Objective only. One unpriced system loses to any published system under $5M.
 # The figure is never copied onto a bill.
 UNPRICED_CENTS = 500_000_000
 CENT_WEIGHT = 1_000_000
-POWER_WEIGHT = 1_000
 _U = re.compile(r"\b(\d+)\s*U\b", re.IGNORECASE)
-MASTER_GAP = "No stocked asset publishes a dual-socket HA master."
+_NODES = re.compile(r"(\d+)\s*-?\s*nodes?\b", re.IGNORECASE)
+# CDP Private Cloud Base 7.1.9, Runtime Cluster Hosts and Role Assignments.
+# Production enables HA. Each tuple is the floor of that published band:
+# masters, utility hosts, gateway hosts, worker hosts.
+# https://docs.cloudera.com/cdp-private-cloud-base/7.1.9/installation/topics/cdpdc-runtime-cluster-hosts-role-assignments.html
+RA_BANDS = (
+    (1, "3-20", 3, 2, 1, 3),
+    (2, "20-80", 3, 2, 2, 20),
+    (3, "80-200", 3, 7, 2, 80),
+    (4, "200-500", 5, 7, 2, 200),
+)
 
 
 @dataclass(frozen=True)
@@ -60,6 +70,7 @@ class Candidate:
     power_w: int
     price_cents: int | None
     devices: int | None
+    hosts: int = 1
     slots: tuple[Slot, ...] = field(default_factory=tuple)
 
     @property
@@ -69,6 +80,14 @@ class Candidate:
 
 def _specs(asset) -> list[dict]:
     return [{"label": spec.label, "value": spec.value} for spec in asset.captured.specs]
+
+
+def published_hosts(specs: list[dict]) -> int | None:
+    found = [int(match) for row in specs for match in _NODES.findall(row["value"])]
+    unique = set(found)
+    if len(unique) == 1 and found[0] > 0:
+        return found[0]
+    return None
 
 
 def published_rack_u(specs: list[dict]) -> int | None:
@@ -206,6 +225,7 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
                 power_w=power_w,
                 price_cents=_price(asset),
                 devices=_devices(row, asset, indexed),
+                hosts=published_hosts(_specs(asset)) or 1,
                 slots=_slots(row, indexed),
             )
         )
@@ -235,16 +255,55 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
     return placeable, refused
 
 
-def _minimums(request: dict) -> dict[str, int]:
+def band_for(racks: int) -> dict:
+    """The published HA band for this many racks. Floors are host counts."""
+    chosen = RA_BANDS[0]
+    for row in RA_BANDS:
+        if racks >= row[0]:
+            chosen = row
+    _minimum_racks, name, masters, utility, gateway, workers = chosen
+    return {"name": name, "masters": masters, "utility": utility, "gateway": gateway, "workers": workers}
+
+
+def _asked(request: dict, key: str, default: int) -> int:
+    if key not in request:
+        return default
+    try:
+        return max(0, int(request[key]))
+    except (TypeError, ValueError):
+        return default
+
+
+def _layout(request: dict, racks: int) -> dict:
+    band = band_for(racks)
     flow = bool(request.get("flow"))
-    required = {
-        "worker": CPU_WORKER_CHASSIS_COUNT,
-        "storage": 1,
-        "utility": CPU_UTILITY_COUNT + (FLOW_NODE_COUNT if flow else 0),
+    gateway = band["gateway"] + (FLOW_NODE_COUNT if flow else 0)
+    return {
+        "band": band["name"],
+        "master": _asked(request, "master_hosts", band["masters"]),
+        "worker": _asked(request, "worker_hosts", band["workers"]),
+        "utility": _asked(request, "utility_hosts", band["utility"]),
+        "gateway": _asked(request, "gateway_hosts", gateway),
+        "storage": _asked(request, "storage_hosts", 1),
+        "gpu": 1 if request.get("inference") else 0,
     }
-    if request.get("inference"):
-        required["gpu"] = 1
-    return required
+
+
+def _with_gateway(placeable: list[Candidate]) -> list[Candidate]:
+    """The same utility server can fill a gateway seat. The seats stay separate."""
+    if any(item.role == "gateway" for item in placeable):
+        return placeable
+    extra = [replace(item, role="gateway") for item in placeable if item.role == "utility"]
+    return [*placeable, *extra]
+
+
+def _gaps(layout: dict, placed_master: bool) -> list[str]:
+    if layout["master"] <= 0 or placed_master:
+        return []
+    return [
+        f"The {layout['band']} layout publishes {layout['master']} HA master hosts. "
+        "No stocked asset publishes a dual-socket master with cores and memory."
+    ]
 
 
 def _gpu_needed(request: dict) -> int:
@@ -267,7 +326,15 @@ def _blank_graph() -> list[dict]:
     return [{"label": label, "watts": 0, "published": False} for label in ("CPU", "Memory", "GPU", "Supply")]
 
 
-def _infeasible(summary: str, racks: int, refused: list[dict]) -> dict:
+def _solver() -> cp_model.CpSolver:
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = 5
+    solver.parameters.num_search_workers = 1
+    solver.parameters.random_seed = 1
+    return solver
+
+
+def _infeasible(summary: str, racks: int, refused: list[dict], gaps: list[str] | None = None) -> dict:
     return {
         "available": True,
         "feasible": False,
@@ -282,62 +349,70 @@ def _infeasible(summary: str, racks: int, refused: list[dict]) -> dict:
         "power_complete": False,
         "sub_megawatt": False,
         "headroom_w": MEGAWATT_W,
+        "over_w": 0,
         "lines": [],
         "alternates": [],
-        "gaps": [MASTER_GAP],
+        "gaps": list(gaps or []),
         "unplaceable": refused,
     }
 
 
-def _lower_bound(pool: list[Candidate], count: int, attr: str) -> int | None:
-    """Copies of the smallest published figure. A larger mix cannot be a lower bound."""
-    if count <= 0:
+def _span(pool: list[Candidate], hosts: int, attr: str) -> int | None:
+    """Smallest published total of one system repeated until the host floor is met."""
+    if hosts <= 0:
         return 0
     if not pool:
         return None
-    return count * min(getattr(item, attr) for item in pool)
+    best = None
+    for item in pool:
+        copies = math.ceil(hosts / item.hosts)
+        span = copies * getattr(item, attr)
+        best = span if best is None else min(best, span)
+    return best
 
 
 def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     """One complete cluster for this application request, or an infeasible shelf."""
     racks = _racks(request)
     inference = bool(request.get("inference"))
-    needed = _minimums({**request, "inference": inference})
+    layout = _layout({**request, "inference": inference}, racks)
+    gaps = _gaps(layout, placed_master=False)
     gpu_units = _gpu_needed({**request, "inference": inference})
     placeable, refused = candidates_from(snapshot)
+    placeable = _with_gateway(placeable)
     by_role: dict[str, list[Candidate]] = {}
     for item in placeable:
         by_role.setdefault(item.role, []).append(item)
-    missing = [role for role, count in needed.items() if count and not by_role.get(role)]
+    hard_hosts = {role: layout[role] for role in ("worker", "storage", "utility", "gateway")}
+    missing = [role for role, count in hard_hosts.items() if count and not by_role.get(role)]
+    if layout["gpu"] and not by_role.get("gpu"):
+        missing.append("gpu")
     if missing:
         names = ", ".join(missing)
         return _infeasible(
             f"The shelf has no placeable {names} system with one published rack height and one published nameplate.",
             racks,
             refused,
+            gaps,
         )
     bound_u = 0
-    bound_w = 0
-    for role, count in needed.items():
-        role_u = _lower_bound(by_role[role], count, "rack_u")
-        role_w = _lower_bound(by_role[role], count, "power_w")
-        if role_u is None or role_w is None:
-            return _infeasible(f"The shelf cannot fill the {role} role.", racks, refused)
+    for role, count in hard_hosts.items():
+        role_u = _span(by_role.get(role, []), count, "rack_u")
+        if role_u is None:
+            return _infeasible(f"The shelf cannot fill the {role} role.", racks, refused, gaps)
         bound_u += role_u
-        bound_w += role_w
-    if inference and gpu_units:
+    if layout["gpu"]:
+        gpu_copies = 1
         known = [item for item in by_role.get("gpu", []) if item.devices]
-        if known:
-            per = max(item.devices or 0 for item in known)
-            copies = math.ceil(gpu_units / per)
-            bound_u += _lower_bound(known, copies, "rack_u") - _lower_bound(by_role["gpu"], 1, "rack_u")
-            bound_w += _lower_bound(known, copies, "power_w") - _lower_bound(by_role["gpu"], 1, "power_w")
-    if bound_u > racks * RACK_U or bound_w > SUB_MEGAWATT_W:
+        if inference and gpu_units and known:
+            gpu_copies = math.ceil(gpu_units / max(item.devices or 0 for item in known))
+        bound_u += gpu_copies * min(item.rack_u for item in by_role["gpu"])
+    if bound_u > racks * RACK_U:
         return _infeasible(
-            f"The smallest complete cluster is {bound_u}U and {bound_w} W. "
-            f"{racks} racks hold {racks * RACK_U}U, and the cluster must stay under 1 MW.",
+            f"The smallest complete cluster is {bound_u}U. {racks} racks hold {racks * RACK_U}U.",
             racks,
             refused,
+            gaps,
         )
 
     model = cp_model.CpModel()
@@ -346,9 +421,7 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     used_var = []
     option_var: list[list[list]] = []
     for index, item in enumerate(placeable):
-        fit_u = (racks * RACK_U) // item.rack_u
-        fit_w = SUB_MEGAWATT_W // item.power_w
-        upper = min(fit_u, fit_w)
+        upper = (racks * RACK_U) // item.rack_u
         if not inference and item.role == "gpu":
             upper = 0
         qty = model.new_int_var(0, upper, f"q{index}")
@@ -370,32 +443,39 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         option_var.append(choices)
     for rack in range(racks):
         model.add(sum(bin_var[index][rack] * item.rack_u for index, item in enumerate(placeable)) <= RACK_U)
-    model.add(sum(qty_var[index] * item.power_w for index, item in enumerate(placeable)) <= SUB_MEGAWATT_W)
-    for role, count in needed.items():
-        model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == role) >= count)
+    for role, count in hard_hosts.items():
+        if count <= 0:
+            continue
+        model.add(sum(qty_var[index] * item.hosts for index, item in enumerate(placeable) if item.role == role) >= count)
+    if layout["gpu"]:
+        model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") >= 1)
     if inference and gpu_units:
         known = [(index, item) for index, item in enumerate(placeable) if item.role == "gpu" and item.devices]
         if known:
             model.add(sum(qty_var[index] * item.devices for index, item in known) >= gpu_units)
     if not inference:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") == 0)
-    model.minimize(
-        sum(
-            qty_var[index] * ((item.price_cents if item.price_cents is not None else UNPRICED_CENTS) * CENT_WEIGHT + item.power_w * POWER_WEIGHT + item.rank)
-            for index, item in enumerate(placeable)
-        )
+    power_expr = sum(qty_var[index] * item.power_w for index, item in enumerate(placeable))
+    power_ceiling = sum(((racks * RACK_U) // item.rack_u) * item.power_w for item in placeable) or MEGAWATT_W
+    over = model.new_int_var(0, power_ceiling, "over")
+    model.add(over >= power_expr - MEGAWATT_W)
+    cost = sum(
+        qty_var[index] * ((item.price_cents if item.price_cents is not None else UNPRICED_CENTS) * CENT_WEIGHT + item.rank)
+        for index, item in enumerate(placeable)
     )
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = 5
-    solver.parameters.num_search_workers = 1
-    solver.parameters.random_seed = 1
-    status = solver.solve(model)
-    if status not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
-        return _infeasible("No complete cluster fits in the requested racks under 1 MW.", racks, refused)
-    return _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference)
+    solver = _solver()
+    model.minimize(over)
+    if solver.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
+        return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
+    model.add(over == solver.value(over))
+    model.minimize(cost)
+    priced = _solver()
+    if priced.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
+        return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
+    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps)
 
 
-def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool) -> dict:
+def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str]) -> dict:
     lines = []
     racks_used = 0
     for rack in range(racks):
@@ -430,6 +510,7 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
                     "power_w": item.power_w,
                     "power_published": True,
                     "devices": item.devices or 0,
+                    "hosts": item.hosts,
                     "options": options,
                 }
             )
@@ -463,12 +544,21 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         graph[label] += row["power_w"] * row["quantity"]
         seen[label] = True
     price_complete = bool(lines) and all(row["price_published"] for row in lines)
+    over_w = max(0, published_power_w - MEGAWATT_W)
+    on_target = over_w == 0
+    power_note = (
+        f"Published power is {published_power_w} W, under the 1 MW target."
+        if on_target
+        else f"Published power is {published_power_w} W, {over_w} W over the 1 MW target."
+    )
     gpu_note = " The GPU system is additional to the base CPU servers." if inference else " No inference GPU is on the bill."
     price_note = "" if price_complete else " Some selected systems have no published price."
     summary = (
-        f"Complete cluster uses {racks_used} of {racks} racks. "
+        f"Cloudera HA band {layout['band']} asks for {layout['worker']} worker hosts, "
+        f"{layout['utility']} utility hosts, and {layout['gateway']} gateway hosts. "
+        f"The cluster uses {racks_used} of {racks} racks. "
         f"Published lines sum to {money(published_cents)}. "
-        f"Published power is {published_power_w} W, under 1 MW. "
+        f"{power_note} "
         f"Base CPU servers stay on the bill.{gpu_note}{price_note}"
     )
     return {
@@ -483,11 +573,12 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         "power_graph": [{"label": label, "watts": graph[label], "published": seen[label]} for label in graph],
         "price_complete": price_complete,
         "power_complete": True,
-        "sub_megawatt": published_power_w < MEGAWATT_W,
-        "headroom_w": MEGAWATT_W - published_power_w,
+        "sub_megawatt": on_target,
+        "headroom_w": max(0, MEGAWATT_W - published_power_w),
+        "over_w": over_w,
         "lines": lines,
         "alternates": alternates,
-        "gaps": [MASTER_GAP],
+        "gaps": gaps,
         "unplaceable": refused,
     }
 
