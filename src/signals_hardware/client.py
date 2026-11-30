@@ -128,6 +128,7 @@ class HardwareClient:
                     "source": row.source,
                     "known": row.known,
                     "assigned": row.assigned,
+                    "hidden": row.hidden,
                 }
                 for row in reply.lines
             ],

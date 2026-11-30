@@ -76,6 +76,8 @@ message InventoryLine {
   // True when a configuration role assigns this hardware. False when we
   // know the product and do not assign it. Display as yes or no.
   bool assigned = 11;
+  // True when the product was discovered and we do not offer it.
+  bool hidden = 12;
 }
 
 message ListInventoryResponse {

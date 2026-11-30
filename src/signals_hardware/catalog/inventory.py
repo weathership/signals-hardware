@@ -18,6 +18,7 @@ def accept(snapshot: snap.VendorSnapshot, stock: dict | None = None) -> dict:
     """Listings from the vendors, with any stored on-hand and lead time."""
     held = stock or {}
     roles = role_assignments()
+    unoffered = {(item["vendor"], item["sku"]) for item in known_unassigned()}
     verified = snapshot.captured_at
     lines = []
     for asset in snapshot.assets:
@@ -43,6 +44,7 @@ def accept(snapshot: snap.VendorSnapshot, stock: dict | None = None) -> dict:
                 "on_hand": saved.get("on_hand"),
                 "lead_time_days": saved.get("lead_time_days"),
                 "assigned": (vendor, sku) in roles,
+                "hidden": (vendor, sku) in unoffered,
                 "source": row.provenance.source_id,
                 "known": _known(asset),
             }
@@ -82,8 +84,9 @@ def known_unassigned() -> list[dict]:
                 "sku": sku,
                 "name": sku,
                 "assigned": False,
+                "hidden": True,
                 "source": url,
-                "known": "Colfax lists this product. No configuration role assigns it.",
+                "known": "Colfax lists this product. We do not offer it.",
             }
         )
     rows.append(
@@ -93,8 +96,9 @@ def known_unassigned() -> list[dict]:
             "sku": "galaxy-blackhole",
             "name": "Galaxy Blackhole",
             "assigned": False,
+            "hidden": True,
             "source": GALAXY_URL,
-            "known": "Published Galaxy page. The price stays off the bill, and no role assigns it.",
+            "known": "Published Galaxy page. The price stays off the bill. We do not offer it.",
         }
     )
     rows.append(
@@ -104,8 +108,9 @@ def known_unassigned() -> list[dict]:
             "sku": "CS-3",
             "name": "CS-3",
             "assigned": False,
+            "hidden": True,
             "source": CEREBRAS_URL,
-            "known": "Named on the disaggregated-inference page. The device count is not published, and no role assigns it.",
+            "known": "Named on the disaggregated-inference page. The device count is not published. We do not offer it.",
         }
     )
     return rows
@@ -133,6 +138,7 @@ def page(payload: dict, notice: str = "") -> bytes:
         on_hand = "" if row["on_hand"] is None else str(row["on_hand"])
         lead = "" if row["lead_time_days"] is None else str(row["lead_time_days"])
         assigned = "yes" if row["assigned"] else "no"
+        hidden = "yes" if row.get("hidden") else "no"
         body.append(
             "<tr>"
             f"<td>{escape(row['vendor'])}</td>"
@@ -144,6 +150,7 @@ def page(payload: dict, notice: str = "") -> bytes:
             f"<td class='mono'>{escape(on_hand)}</td>"
             f"<td class='mono'>{escape(lead)}</td>"
             f"<td>{assigned}</td>"
+            f"<td>{hidden}</td>"
             "</tr>"
         )
     rail_items = "".join(
@@ -154,7 +161,8 @@ def page(payload: dict, notice: str = "") -> bytes:
         for vendor, count in sorted(vendors.items())
     ) or "<div class='cog-rail-empty'>No vendor listings yet.</div>"
     unassigned = sum(1 for row in lines if not row["assigned"])
-    listed = "".join(body) or "<tr><td colspan='9'>No vendor listings yet.</td></tr>"
+    concealed = sum(1 for row in lines if row.get("hidden"))
+    listed = "".join(body) or "<tr><td colspan='10'>No vendor listings yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
     inner = f"""
@@ -172,6 +180,7 @@ def page(payload: dict, notice: str = "") -> bytes:
       <div class="landing-stat"><div class="landing-stat-label">On hand</div><div class="landing-stat-value">—</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Lead time</div><div class="landing-stat-value">—</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Not assigned</div><div class="landing-stat-value">{unassigned}</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">Hidden</div><div class="landing-stat-value">{concealed}</div></div>
     </div>
     <div class="cog-panel">
       <div class="cog-panel-head">
@@ -180,7 +189,7 @@ def page(payload: dict, notice: str = "") -> bytes:
       </div>
       <p class="muted">What the vendors list. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
       <table>
-        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th></tr></thead>
+        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th></tr></thead>
         <tbody>{listed}</tbody>
       </table>
     </div>

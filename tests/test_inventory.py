@@ -50,10 +50,14 @@ def test_vendor_listings_are_available_and_verified_at_the_workflow_clock() -> N
     assert line["lead_time_days"] is None
     assert line["assigned"] is True
     assert line["known"] == "1U · 1300 W"
+    assert line["hidden"] is False
     assert by_sku["CX31612s-E1-JBOD"]["assigned"] is False
-    assert by_sku["CX46012s-P12-JBOD"]["assigned"] is False
+    assert by_sku["CX31612s-E1-JBOD"]["hidden"] is True
+    assert by_sku["CX46012s-P12-JBOD"]["hidden"] is True
     assert by_sku["galaxy-blackhole"]["assigned"] is False
+    assert by_sku["galaxy-blackhole"]["hidden"] is True
     assert by_sku["CS-3"]["assigned"] is False
+    assert by_sku["CS-3"]["hidden"] is True
     assert "dimm" not in by_sku
 
 
