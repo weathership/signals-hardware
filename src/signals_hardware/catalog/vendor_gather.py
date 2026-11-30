@@ -7,7 +7,9 @@ A missing figure stays unpublished. A zero amount is not recorded as free.
 Massed rows are hourly rentals. They are not capital lines.
 
 The snapshot is the artifact a later catalog load can read. The phone
-bundle does not contain it.
+bundle does not contain it. Colfax option prices are a weekly slice:
+eight configurator posts a day, GPU baseboards first, then dense
+multi-node systems, then the rest.
 """
 
 from __future__ import annotations
@@ -22,6 +24,10 @@ from signals_hardware.catalog.lattice_bill import Node, entity, measure, relate,
 from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
 
 SNAPSHOT = Path(__file__).resolve().parent / "inspections" / "vendor-gather-latest.pb"
+PRICE_STATE = Path(__file__).resolve().parent / "inspections" / "colfax-option-prices.json"
+# One daily run posts this many configurator changes. Seven runs cover the
+# priority menu for the week; the next week starts the list again.
+SLICE_POSTS = 8
 ICC_ORIGIN = "https://www.icc-usa.com"
 ICC_COLLECTION = "https://www.icc-usa.com/collections/high-density-servers"
 COLFAX_PRODUCTS: tuple[tuple[str, str], ...] = (
@@ -306,6 +312,155 @@ def configurator_prices(html: str, url: str, post=None) -> dict[str, int]:
     return prices
 
 
+def system_rank(sku: str, html: str) -> int:
+    """Lower is sooner. GPU baseboards, then dense multi-node, then the rest."""
+    blob = f"{sku} {html[:8000]}".lower()
+    if any(word in blob for word in ("b200", "h200", "hgx", "blackwell", "mi350", "mi300")):
+        return 0
+    if any(word in blob for word in ("4-node", "4 node", "4 hot-swap nodes", "cx22865")):
+        return 1
+    if "jbod" in blob:
+        return 3
+    return 2
+
+
+def choice_rank(label: str, text: str) -> int:
+    blob = f"{label} {text}".lower()
+    if any(word in blob for word in ("b200", "h200", "hbm", "baseboard", "gpu", "blackwell")):
+        return 0
+    if "epyc" in blob or "cpu" in label.lower():
+        return 1
+    if any(word in blob for word in ("ddr", "dimm", "socket")):
+        return 2
+    if any(word in blob for word in ("nvme", "nvm-e")):
+        return 3
+    if any(word in blob for word in ("infiniband", "ethernet", "hba")):
+        return 4
+    return 5
+
+
+def _price_key(sku: str, text: str) -> str:
+    return f"{sku}\n{text}"
+
+
+def load_price_state(path: Path | None = None) -> dict:
+    target = Path(path) if path is not None else PRICE_STATE
+    if not target.is_file():
+        return {"prices": {}, "tried": [], "anchors": {}}
+    import json
+
+    data = json.loads(target.read_text(encoding="utf-8"))
+    data.setdefault("prices", {})
+    data.setdefault("tried", [])
+    data.setdefault("anchors", {})
+    return data
+
+
+def save_price_state(state: dict, path: Path | None = None) -> None:
+    import json
+
+    target = Path(path) if path is not None else PRICE_STATE
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+
+def price_slice(pages: list[tuple[str, str, str]], state: dict, post=None, budget: int = SLICE_POSTS) -> int:
+    """Post at most ``budget`` choice changes. Remembered prices stay in ``state``.
+
+    ``pages`` is ``(sku, url, html)`` for systems already fetched. GPU
+    baseboards come before dense multi-node systems, and those come before
+    JBODs. When every priority choice has been tried, the tried set clears
+    so the next run starts the week again.
+    """
+    send = post or _post_config
+    jobs = []
+    for sku, url, html in pages:
+        page_total = _configured_cents(html)
+        if page_total is None:
+            continue
+        rank = system_rank(sku, html)
+        seen: set[tuple] = set()
+        for slot in _config_rows(html):
+            signature = tuple(token for token, _text in slot["choices"])
+            if signature in seen:
+                continue
+            seen.add(signature)
+            anchor = next((token for token, text in slot["choices"] if "no default" in text.lower()), "")
+            if not anchor:
+                continue
+            for token, text in slot["choices"]:
+                if _skip_option(text) or token == anchor:
+                    continue
+                key = _price_key(sku, text)
+                if key in state["prices"] or key in state["tried"]:
+                    continue
+                jobs.append(
+                    {
+                        "sku": sku,
+                        "url": url,
+                        "html": html,
+                        "select": slot["name"],
+                        "token": token,
+                        "text": text,
+                        "selected": slot["selected"],
+                        "anchor": anchor,
+                        "signature": "|".join(signature),
+                        "page_total": page_total,
+                        "rank": rank,
+                        "choice": choice_rank(slot["label"], text),
+                    }
+                )
+    if not jobs:
+        if state["tried"]:
+            state["tried"] = []
+        return 0
+    jobs.sort(key=lambda job: (job["rank"], job["choice"], job["sku"], job["text"]))
+    posts = 0
+    for job in jobs:
+        if posts >= budget:
+            break
+        anchor_key = f"{job['sku']}|{job['signature']}"
+        if anchor_key not in state["anchors"]:
+            if job["selected"] == job["anchor"]:
+                state["anchors"][anchor_key] = job["page_total"]
+            else:
+                try:
+                    measured = _configured_cents(send(job["url"], job["html"], job["select"], job["anchor"]))
+                except Exception:
+                    measured = None
+                posts += 1
+                if measured is None:
+                    continue
+                state["anchors"][anchor_key] = measured
+                if posts >= budget:
+                    break
+        anchor_total = state["anchors"].get(anchor_key)
+        if not isinstance(anchor_total, int):
+            continue
+        key = _price_key(job["sku"], job["text"])
+        if job["selected"] == job["token"]:
+            cents = job["page_total"] - anchor_total
+        else:
+            try:
+                changed = _configured_cents(send(job["url"], job["html"], job["select"], job["token"]))
+            except Exception:
+                changed = None
+            posts += 1
+            if changed is None:
+                state["tried"].append(key)
+                continue
+            cents = changed - anchor_total
+        state["tried"].append(key)
+        if cents > 0:
+            state["prices"][key] = cents
+    return posts
+
+
+def prices_for(sku: str, state: dict) -> dict[str, int]:
+    prefix = sku + "\n"
+    return {key[len(prefix) :]: cents for key, cents in state["prices"].items() if key.startswith(prefix)}
+
+
 def _option_space(parent: Node, slots: list[dict], page: str, captured_at: str, prices: dict[str, int] | None = None) -> list[Node]:
     """Each configurator row is a slot. Each real choice is one shared option entity."""
     vendor = parent.entity.entity_id.split(":")[1]
@@ -542,16 +697,18 @@ def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
     captured_at = _now()
     entities: list[Node] = []
     absent: list[str] = []
+    pages: list[tuple[str, str, str]] = []
     for sku, url in COLFAX_PRODUCTS:
         status, html = get(url)
         if status != 200 or not html:
             absent.append(url)
             continue
-        try:
-            prices = configurator_prices(html, url)
-        except Exception:
-            prices = {}
-        entities.extend(parse_colfax_product(html, url, sku, captured_at, prices))
+        pages.append((sku, url, html))
+    state = load_price_state()
+    price_slice(pages, state, budget=SLICE_POSTS)
+    save_price_state(state)
+    for sku, url, html in pages:
+        entities.extend(parse_colfax_product(html, url, sku, captured_at, prices_for(sku, state)))
     icc_status, collection = get(ICC_COLLECTION)
     if icc_status == 200 and collection:
         for url in icc_product_urls(collection):

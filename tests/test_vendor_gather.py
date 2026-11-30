@@ -91,6 +91,58 @@ def test_b200_configurator_keeps_the_option_space_and_refuses_a_zero_price() -> 
     assert all(dimm.entity.entity_id in children(socket) for socket in sockets)
 
 
+def test_a_run_prices_the_gpu_system_before_the_shelf_and_stops_at_the_slice() -> None:
+    from signals_hardware.catalog.vendor_gather import price_slice, prices_for
+
+    gpu = (FIXTURES / "colfax_b200_fragment.html").read_text()
+    shelf = """
+    <p>16-bay JBOD</p>
+    <p>Cost As Configured $2,574.33</p>
+    <tr><td><span id="x_lblPCat_0">Drive</span>
+    <select name="drive">
+    <option selected="selected" value="0|0">A option only, no default</option>
+    <option value="9|0">Cheap disk</option>
+    </select></td></tr>
+    """
+    calls = []
+
+    def post(url, page, select_name, value):
+        calls.append((url, value))
+        if value.startswith("22871"):
+            return "Cost As Configured $421,754.09"
+        return "Cost As Configured $9,999.00"
+
+    state = {"prices": {}, "tried": [], "anchors": {}}
+    posts = price_slice(
+        [
+            ("CX10860s-E9B2", "https://www.colfax-intl.com/Servers/CX10860s-E9B2", gpu),
+            ("CX31612s-E1-JBOD", "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx", shelf),
+        ],
+        state,
+        post,
+        budget=1,
+    )
+    assert posts == 1
+    assert calls[0][0].endswith("CX10860s-E9B2")
+    assert prices_for("CX10860s-E9B2", state)[
+        "AMD EPYC Zen 5 (Turin) 9555 64C/128T 3.2Ghz 256mb 6000Mhz 360W"
+    ] == 394_232
+    assert prices_for("CX31612s-E1-JBOD", state) == {}
+    again = []
+
+    def post_again(url, page, select_name, value):
+        again.append(value)
+        return page
+
+    assert price_slice(
+        [("CX10860s-E9B2", "https://www.colfax-intl.com/Servers/CX10860s-E9B2", gpu)],
+        state,
+        post_again,
+        budget=8,
+    ) == 0
+    assert again == []
+
+
 def test_configurator_price_is_the_change_in_the_configured_total() -> None:
     from signals_hardware.catalog.vendor_gather import configurator_prices
 
