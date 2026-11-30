@@ -149,12 +149,21 @@ def test_the_admin_page_publishes_a_facility(monkeypatch) -> None:
 def test_the_seed_uses_the_faa_airport_reference_point() -> None:
     from pathlib import Path
 
-    from signals_hardware.flows.facility_seed_flow import AIRPORT_LATITUDE, AIRPORT_LONGITUDE, FACILITY_NAME
+    from signals_hardware.flows.facility_seed_flow import AIRPORT_LATITUDE, AIRPORT_LONGITUDE, FACILITY_NAME, SITES
 
     # 38-48-51.1000N 106-07-14.2000W
     assert AIRPORT_LATITUDE == 38 + 48 / 60 + 51.1 / 3600
     assert AIRPORT_LONGITUDE == -(106 + 7 / 60 + 14.2 / 3600)
     assert FACILITY_NAME == "Buena Vista"
+    by_state = {site["state"]: site for site in SITES}
+    assert set(by_state) == {"Arizona", "Colorado", "Nevada", "New Mexico", "Utah", "Wyoming"}
+    assert by_state["New Mexico"]["ident"] == "KABQ"
+    assert by_state["Wyoming"]["ident"] == "KCYS"
+    assert by_state["Utah"]["ident"] == "KCNY"
+    assert by_state["Nevada"]["ident"] == "KEKO"
+    assert by_state["Arizona"]["ident"] == "P33"
+    assert by_state["New Mexico"]["latitude"] == 35 + 2 / 60 + 20.1536 / 3600
+    assert by_state["Wyoming"]["longitude"] == -(104 + 48 / 60 + 37.697 / 3600)
     dag = Path("flows/hardware_facility_seed_dag.py").read_text()
     host = Path("scripts/facility_seed_host.sh").read_text()
     assert 'schedule=None' in dag

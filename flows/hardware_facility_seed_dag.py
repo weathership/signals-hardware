@@ -1,8 +1,7 @@
 """Airflow DAG. Ad hoc only: schedule is unset.
 
-The task publishes the Buena Vista facility at the Central Colorado
-Regional Airport reference point. Trigger it with a dag run. It does not
-repeat.
+The task publishes one procurement facility in each Interwest state,
+on the FAA airport reference point. Trigger it with a dag run.
 """
 
 from __future__ import annotations
