@@ -8,11 +8,12 @@ One megawatt is a soft target. A cluster that needs more power is still
 returned, and the solver prefers a layout on the target when one fits.
 A missing price stays unpublished.
 
-Host counts come from Cloudera's production HA role table. The rack count
-selects the published band, and the worker hosts occupy every one of those
-racks. Flow adds three gateway hosts. Inference adds GPU systems on top of
-that CPU cluster. No stocked asset publishes a dual-socket HA master, so
-that role stays a gap.
+The rack count is a real deployment: one worker system in every rack.
+Cloudera's 80-host column is not a purchase order. Eighty 2U servers are
+160U and do not fit in three 42U racks. The objective is a weighted utility
+of published sockets and DIMM slots, minus nodes to maintain and rack units.
+Flow adds three gateway hosts. Inference adds GPU systems on top.
+No stocked asset publishes a dual-socket HA master, so that role stays a gap.
 """
 
 from __future__ import annotations
@@ -37,6 +38,20 @@ UNPRICED_CENTS = 500_000_000
 CENT_WEIGHT = 1_000_000
 _U = re.compile(r"\b(\d+)\s*U\b", re.IGNORECASE)
 _NODES = re.compile(r"(\d+)\s*-?\s*nodes?\b", re.IGNORECASE)
+_SOCKETS = re.compile(r"(\d+)\s*x\b", re.IGNORECASE)
+_DIMM = re.compile(r"(\d+)")
+# Multi-attribute utility. Sockets and DIMM sockets are the published
+# capability. Each node is a machine to maintain. Rack units are the
+# form factor. Weights make a second chassis a loss once every rack
+# already has a worker, so the model does not buy hosts to hit a quota.
+SOCKET_WEIGHT = 100
+DIMM_WEIGHT = 1
+NODE_WEIGHT = 40
+SPACE_WEIGHT = 5
+# Production HA seats that do not grow with the worker-host column.
+HA_MASTERS = 3
+HA_UTILITY = 2
+HA_GATEWAY = 1
 # CDP Private Cloud Base 7.1.9, Runtime Cluster Hosts and Role Assignments.
 # Production enables HA. Each tuple is the floor of that published band:
 # masters, utility hosts, gateway hosts, worker hosts.
@@ -72,15 +87,53 @@ class Candidate:
     price_cents: int | None
     devices: int | None
     hosts: int = 1
+    sockets: int = 0
+    dimm_slots: int = 0
     slots: tuple[Slot, ...] = field(default_factory=tuple)
 
     @property
     def rank(self) -> int:
         return sum(ord(char) for char in self.sku) % 97
 
+    @property
+    def utility(self) -> int:
+        """Published compute, net of machines to maintain and rack units."""
+        return (
+            self.sockets * SOCKET_WEIGHT
+            + self.dimm_slots * DIMM_WEIGHT
+            - self.hosts * NODE_WEIGHT
+            - self.rack_u * SPACE_WEIGHT
+        )
+
 
 def _specs(asset) -> list[dict]:
     return [{"label": spec.label, "value": spec.value} for spec in asset.captured.specs]
+
+
+def published_capability(specs: list[dict], nodes: int) -> tuple[int, int]:
+    """Total sockets and DIMM sockets. Counts stay 0 when the page does not publish them."""
+    sockets = None
+    dimm = None
+    per_node = False
+    for row in specs:
+        label = row["label"].lower()
+        if label.startswith("cpu") and sockets is None:
+            match = _SOCKETS.search(row["value"])
+            if match:
+                sockets = int(match.group(1))
+        if dimm is None and "dimm" in row["value"].lower():
+            match = _DIMM.search(row["value"])
+            if match:
+                dimm = int(match.group(1))
+                per_node = "per node" in row["value"].lower()
+    total_sockets = sockets * nodes if sockets else 0
+    if dimm is None:
+        total_dimm = 0
+    elif per_node:
+        total_dimm = dimm * nodes
+    else:
+        total_dimm = dimm
+    return total_sockets, total_dimm
 
 
 def published_hosts(specs: list[dict]) -> int | None:
@@ -205,6 +258,8 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
         if role is None or role in {"base-cpu", "host", "fabric"}:
             continue
         rack_u, power_w = _envelope(asset)
+        nodes = published_hosts(_specs(asset)) or 1
+        sockets, dimm_slots = published_capability(_specs(asset), nodes)
         if rack_u is None or power_w is None:
             refused.append(
                 {
@@ -226,7 +281,9 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
                 power_w=power_w,
                 price_cents=_price(asset),
                 devices=_devices(row, asset, indexed),
-                hosts=published_hosts(_specs(asset)) or 1,
+                hosts=nodes,
+                sockets=sockets,
+                dimm_slots=dimm_slots,
                 slots=_slots(row, indexed),
             )
         )
@@ -278,12 +335,22 @@ def _asked(request: dict, key: str, default: int) -> int:
 def _layout(request: dict, racks: int) -> dict:
     band = band_for(racks)
     flow = bool(request.get("flow"))
-    gateway = band["gateway"] + (FLOW_NODE_COUNT if flow else 0)
+    gateway = HA_GATEWAY + (FLOW_NODE_COUNT if flow else 0)
+    # One worker system per rack. worker_hosts remains an explicit system
+    # count for a caller that already chose one. The band's worker column
+    # is not that count.
+    if "worker_systems" in request:
+        workers = _asked(request, "worker_systems", racks)
+    elif "worker_hosts" in request:
+        workers = _asked(request, "worker_hosts", racks)
+    else:
+        workers = racks
     return {
         "band": band["name"],
-        "master": _asked(request, "master_hosts", band["masters"]),
-        "worker": _asked(request, "worker_hosts", band["workers"]),
-        "utility": _asked(request, "utility_hosts", band["utility"]),
+        "band_workers": band["workers"],
+        "master": _asked(request, "master_hosts", HA_MASTERS),
+        "worker": workers,
+        "utility": _asked(request, "utility_hosts", HA_UTILITY),
         "gateway": _asked(request, "gateway_hosts", gateway),
         "storage": _asked(request, "storage_hosts", 1),
         "gpu": 1 if request.get("inference") else 0,
@@ -384,8 +451,10 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     by_role: dict[str, list[Candidate]] = {}
     for item in placeable:
         by_role.setdefault(item.role, []).append(item)
-    hard_hosts = {role: layout[role] for role in ("worker", "storage", "utility", "gateway")}
+    hard_hosts = {role: layout[role] for role in ("storage", "utility", "gateway")}
     missing = [role for role, count in hard_hosts.items() if count and not by_role.get(role)]
+    if layout["worker"] and not by_role.get("worker"):
+        missing.append("worker")
     if layout["gpu"] and not by_role.get("gpu"):
         missing.append("gpu")
     if missing:
@@ -396,7 +465,7 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             refused,
             gaps,
         )
-    bound_u = 0
+    bound_u = layout["worker"] * min(item.rack_u for item in by_role["worker"]) if layout["worker"] and by_role.get("worker") else 0
     for role, count in hard_hosts.items():
         role_u = _span(by_role.get(role, []), count, "rack_u")
         if role_u is None:
@@ -447,7 +516,9 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     for role, count in hard_hosts.items():
         if count <= 0:
             continue
-        model.add(sum(qty_var[index] * item.hosts for index, item in enumerate(placeable) if item.role == role) >= count)
+        model.add(sum(qty_var[index] * item.hosts for index, item in enumerate(placeable) if item.role == role) == count)
+    if layout["worker"]:
+        model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "worker") == layout["worker"])
     if layout["gpu"]:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") >= 1)
     if inference and gpu_units:
@@ -456,13 +527,11 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             model.add(sum(qty_var[index] * item.devices for index, item in known) >= gpu_units)
     if not inference:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") == 0)
-    # A rack without workers is not part of the cluster. GPU systems are extra
-    # and do not satisfy this. Spread applies when the band has a host for every rack.
+    # One worker system in every rack when the deployment has a system per rack.
+    # A GPU does not satisfy the seat. Extra worker systems are not purchased.
     if layout["worker"] >= racks:
         for rack in range(racks):
-            model.add(
-                sum(bin_var[index][rack] * item.hosts for index, item in enumerate(placeable) if item.role == "worker") >= 1
-            )
+            model.add(sum(bin_var[index][rack] for index, item in enumerate(placeable) if item.role == "worker") >= 1)
     power_expr = sum(qty_var[index] * item.power_w for index, item in enumerate(placeable))
     power_ceiling = sum(((racks * RACK_U) // item.rack_u) * item.power_w for item in placeable) or MEGAWATT_W
     over = model.new_int_var(0, power_ceiling, "over")
@@ -471,27 +540,23 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         qty_var[index] * ((item.price_cents if item.price_cents is not None else UNPRICED_CENTS) * CENT_WEIGHT + item.rank)
         for index, item in enumerate(placeable)
     )
+    utility = sum(qty_var[index] * item.utility for index, item in enumerate(placeable))
     solver = _solver()
     model.minimize(over)
     if solver.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
         return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
     model.add(over == solver.value(over))
+    # ε-constraint: power overage is fixed, then utility picks the system.
+    model.minimize(utility * -1)
+    ranked = _solver()
+    if ranked.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
+        return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
+    model.add(utility == -int(round(ranked.objective_value)))
     model.minimize(cost)
     priced = _solver()
     if priced.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
         return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
-    model.add(cost == int(round(priced.objective_value)))
-    host_cap = max((item.hosts for item in placeable if item.role == "worker"), default=1)
-    peak = model.new_int_var(0, racks * RACK_U * host_cap, "peak")
-    for rack in range(racks):
-        model.add(
-            peak >= sum(bin_var[index][rack] * item.hosts for index, item in enumerate(placeable) if item.role == "worker")
-        )
-    model.minimize(peak)
-    spread = _solver()
-    if spread.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
-        return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
-    return _solution(spread, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps)
+    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps)
 
 
 def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str]) -> dict:
@@ -530,6 +595,8 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
                     "power_published": True,
                     "devices": item.devices or 0,
                     "hosts": item.hosts,
+                    "sockets": item.sockets,
+                    "dimm_slots": item.dimm_slots,
                     "options": options,
                 }
             )
@@ -580,11 +647,16 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         else " No inference capacity is on the bill."
     )
     price_note = "" if price_complete else " Some selected systems have no published price."
-    occupy = f"Worker hosts occupy all {racks} racks." if spanned else f"The cluster uses {racks_used} of {racks} racks."
+    sockets = sum(row["quantity"] * row["sockets"] for row in lines if row["role"] == "worker")
+    nodes = sum(row["quantity"] * row["hosts"] for row in lines if row["role"] == "worker")
+    worker_u = sum(row["quantity"] * row["rack_u"] for row in lines if row["role"] == "worker")
+    occupy = f"One worker system occupies each of {racks} racks." if spanned else f"The cluster uses {racks_used} of {racks} racks."
     summary = (
-        f"Cloudera HA band {layout['band']} asks for {layout['worker']} worker hosts, "
-        f"{layout['utility']} utility hosts, and {layout['gateway']} gateway hosts. "
         f"{occupy} "
+        f"Worker systems publish {sockets} sockets across {nodes} nodes in {worker_u}U. "
+        f"The {layout['band']} reference staffs {layout['band_workers']} worker hosts. "
+        f"That headcount is not purchased. "
+        f"Utility hosts {layout['utility']}, gateway hosts {layout['gateway']}. "
         f"Published lines sum to {money(published_cents)}. "
         f"{power_note} "
         f"Base CPU servers stay on the bill.{gpu_note}{price_note}"
