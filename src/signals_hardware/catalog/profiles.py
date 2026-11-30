@@ -252,6 +252,21 @@ def base_cluster_profile() -> snap.HardwareProfile:
             _money("colfax", "CX22865g-X6", COLFAX_WORKER, "static", COLFAX_CX22865G_BASE_CENTS, _COLFAX_WORKER_SPECS),
             _money("icc", "M-02413I-001-V10", ICC_WORKER, "static", None, _ICC_WORKER_SPECS),
             _money("icc", "M-02414A-001-V10", "https://www.icc-usa.com/products/m-02414a-001-v10", "static", None, _ICC_AMD_WORKER_SPECS),
+            _money(
+                "colfax",
+                "CX21460s-NVMe4-E9",
+                "https://www.colfax-intl.com/Servers/cx21460s-nvme4-e9",
+                "static",
+                None,
+                (
+                    ("form", "2U, 4 nodes"),
+                    ("cpu", "1x AMD EPYC 9004/9005 per node, SP5"),
+                    ("tdp", "Up to 290 W"),
+                    ("memory", "12 DDR5 DIMM sockets per node"),
+                    ("drives", "6x 2.5 inch NVMe per node, 2x M.2 per node"),
+                    ("power", "2200 W redundant"),
+                ),
+            ),
         ],
     )
     storage = _component(
@@ -259,6 +274,21 @@ def base_cluster_profile() -> snap.HardwareProfile:
         "2U CPU storage server for the base cluster. No GPU is specified.",
         [
             _money("icc", "S-02124A-002-V10", "https://www.icc-usa.com/products/s-02124a-002-v10", "static", None, _ICC_AMD_STORAGE_SPECS),
+            _money(
+                "colfax",
+                "CX2275s-NVMe4-S24-E9",
+                "https://www.colfax-intl.com/Servers/cx2275s-nvme4-s24-e9",
+                "static",
+                None,
+                (
+                    ("form", "2U, 1 node"),
+                    ("cpu", "2x AMD EPYC 9005, SP5"),
+                    ("tdp", "Up to 500 W. Air cooling above 400 W only under the published conditions."),
+                    ("memory", "24 DDR5 DIMM sockets"),
+                    ("drives", "24x 2.5 inch NVMe, 2x M.2"),
+                    ("power", "1+1 redundant, 1200 W to 2600 W"),
+                ),
+            ),
             _money("icc", "S-02123I-001-V10", "https://www.icc-usa.com/products/s-02123i-001-v10", "static", None, _ICC_INTEL_STORAGE_SPECS),
         ],
     )

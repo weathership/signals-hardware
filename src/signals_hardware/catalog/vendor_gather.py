@@ -38,6 +38,8 @@ ICC_CPU_URLS = (
 )
 COLFAX_PRODUCTS: tuple[tuple[str, str], ...] = (
     ("CX22865g-X6", "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"),
+    ("CX21460s-NVMe4-E9", "https://www.colfax-intl.com/Servers/cx21460s-nvme4-e9"),
+    ("CX2275s-NVMe4-S24-E9", "https://www.colfax-intl.com/Servers/cx2275s-nvme4-s24-e9"),
     ("CX10860s-E9B2", "https://www.colfax-intl.com/Servers/CX10860s-E9B2"),
     ("CX1150s-S4-X6", "https://www.colfax-intl.com/Servers/CX1150s-S4-X6"),
     ("CX31612s-E1-JBOD", "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx"),
@@ -751,6 +753,9 @@ def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
         absent.append("https://vm.massedcompute.com/api/mcp")
     snapshot = snap.VendorSnapshot(captured_at=captured_at, absent_url=absent)
     snapshot.assets.extend(node.pack() for node in entities)
+    from signals_hardware.catalog.alignment import align_base_cluster
+
+    snapshot.alignments.extend(align_base_cluster(entities))
     return snapshot
 
 

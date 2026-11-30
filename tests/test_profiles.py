@@ -39,7 +39,7 @@ def test_the_base_cluster_is_cpu_only_and_keeps_each_vendor_spec() -> None:
     assert hardware_profiles()[0].profile_id == "cloudera-base-cpu"
     worker = next(row for row in profile.components if row.role == "worker")
     by_sku = {item.sku: item for item in worker.fulfillments}
-    assert set(by_sku) == {"CX22865g-X6", "M-02413I-001-V10", "M-02414A-001-V10"}
+    assert set(by_sku) == {"CX22865g-X6", "CX21460s-NVMe4-E9", "M-02413I-001-V10", "M-02414A-001-V10"}
     assert "2x Intel Xeon 6 per node" in _specs(by_sku["CX22865g-X6"])["cpu"]
     assert "1x Intel Xeon 6 per node" in _specs(by_sku["M-02413I-001-V10"])["cpu"]
     assert "1x AMD EPYC 9005 per node" in _specs(by_sku["M-02414A-001-V10"])["cpu"]

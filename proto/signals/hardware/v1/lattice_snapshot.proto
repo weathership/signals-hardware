@@ -92,10 +92,29 @@ message ShippingContainer {
   repeated Asset assets = 5;
 }
 
+message VendorMatch {
+  string vendor = 1;
+  string sku = 2;
+  string source = 3;
+  string summary = 4;
+}
+
+// Two or more vendors filling one Cloudera base role. differences records
+// the socket, DIMM, drive, or power gaps that are still acceptable.
+message Alignment {
+  string role = 1;
+  string family = 2;
+  string form = 3;
+  uint32 nodes = 4;
+  repeated VendorMatch vendors = 5;
+  string differences = 6;
+}
+
 message VendorSnapshot {
   string captured_at = 1;
   repeated Asset assets = 2;
   repeated string absent_url = 3;
+  repeated Alignment alignments = 4;
 }
 
 // One way a vendor fills a profile component.
