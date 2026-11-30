@@ -354,6 +354,9 @@ def _layout(request: dict, racks: int) -> dict:
         "gateway": _asked(request, "gateway_hosts", gateway),
         "storage": _asked(request, "storage_hosts", 1),
         "gpu": 1 if request.get("inference") else 0,
+        # Three worker hosts is the production HA floor. An explicit system
+        # count is a packing test, not that floor.
+        "worker_host_floor": 0 if ("worker_systems" in request or "worker_hosts" in request) else 3,
     }
 
 
@@ -365,12 +368,25 @@ def _with_gateway(placeable: list[Candidate]) -> list[Candidate]:
     return [*placeable, *extra]
 
 
-def _gaps(layout: dict, placed_master: bool) -> list[str]:
-    if layout["master"] <= 0 or placed_master:
+def _with_masters(placeable: list[Candidate]) -> list[Candidate]:
+    """A dual-socket 1-node server can fill an HA master seat. A 4-node sled cannot."""
+    if any(item.role == "master" for item in placeable):
+        return placeable
+    extra = [replace(item, role="master") for item in placeable if item.hosts == 1 and item.sockets >= 2]
+    return [*placeable, *extra]
+
+
+def _gaps(layout: dict, has_master: bool) -> list[str]:
+    if layout["master"] <= 0:
         return []
+    if not has_master:
+        return [
+            f"The layout publishes {layout['master']} HA master hosts. "
+            "No stocked asset publishes a dual-socket 1-node server."
+        ]
     return [
-        f"The {layout['band']} layout publishes {layout['master']} HA master hosts. "
-        "No stocked asset publishes a dual-socket master with cores and memory."
+        f"The {layout['master']} HA master hosts are dual-socket 1-node servers. "
+        "Core counts and installed memory are not published."
     ]
 
 
@@ -444,10 +460,10 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     racks = _racks(request)
     inference = bool(request.get("inference"))
     layout = _layout({**request, "inference": inference}, racks)
-    gaps = _gaps(layout, placed_master=False)
     gpu_units = _gpu_needed({**request, "inference": inference})
     placeable, refused = candidates_from(snapshot)
-    placeable = _with_gateway(placeable)
+    placeable = _with_masters(_with_gateway(placeable))
+    gaps = _gaps(layout, any(item.role == "master" for item in placeable))
     by_role: dict[str, list[Candidate]] = {}
     for item in placeable:
         by_role.setdefault(item.role, []).append(item)
@@ -466,6 +482,8 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             gaps,
         )
     bound_u = layout["worker"] * min(item.rack_u for item in by_role["worker"]) if layout["worker"] and by_role.get("worker") else 0
+    if by_role.get("master") and layout["master"]:
+        bound_u += layout["master"] * min(item.rack_u for item in by_role["master"])
     for role, count in hard_hosts.items():
         role_u = _span(by_role.get(role, []), count, "rack_u")
         if role_u is None:
@@ -479,7 +497,7 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         bound_u += gpu_copies * min(item.rack_u for item in by_role["gpu"])
     if bound_u > racks * RACK_U:
         return _infeasible(
-            f"The smallest complete cluster is {bound_u}U. {racks} racks hold {racks * RACK_U}U.",
+            f"The Cloudera base and its inference servers need {bound_u}U. {racks} racks hold {racks * RACK_U}U.",
             racks,
             refused,
             gaps,
@@ -519,6 +537,16 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         model.add(sum(qty_var[index] * item.hosts for index, item in enumerate(placeable) if item.role == role) == count)
     if layout["worker"]:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "worker") == layout["worker"])
+    if layout.get("worker_host_floor"):
+        model.add(
+            sum(qty_var[index] * item.hosts for index, item in enumerate(placeable) if item.role == "worker")
+            >= layout["worker_host_floor"]
+        )
+    if by_role.get("master") and layout["master"]:
+        model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "master") == layout["master"])
+        if 2 <= racks <= layout["master"]:
+            for rack in range(racks):
+                model.add(sum(bin_var[index][rack] for index, item in enumerate(placeable) if item.role == "master") >= 1)
     if layout["gpu"]:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") >= 1)
     if inference and gpu_units:
@@ -641,8 +669,10 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
     for rack in range(1, racks + 1):
         rack_workers.append(sum(row["quantity"] * row["hosts"] for row in lines if row["rack"] == rack and row["role"] == "worker"))
     spanned = racks_used == racks and all(hosts > 0 for hosts in rack_workers)
+    inference_u = sum(row["quantity"] * row["rack_u"] for row in lines if row["role"] == "gpu")
+    residual_u = racks * RACK_U - published_rack_u
     gpu_note = (
-        " Inference capacity is additional and does not replace those CPU servers."
+        f" Inference servers occupy {inference_u}U inside those racks, with {residual_u}U left."
         if inference
         else " No inference capacity is on the bill."
     )
@@ -670,6 +700,8 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         "rack_workers": rack_workers,
         "published_cents": published_cents,
         "published_rack_u": published_rack_u,
+        "inference_u": inference_u,
+        "residual_u": residual_u,
         "published_power_w": published_power_w,
         "power_graph": [{"label": label, "watts": graph[label], "published": seen[label]} for label in graph],
         "price_complete": price_complete,

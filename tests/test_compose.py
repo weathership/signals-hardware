@@ -154,7 +154,7 @@ def test_inference_adds_gpu_systems_without_removing_the_workers() -> None:
     assert sum(row["quantity"] for row in armed["lines"] if row["role"] == "worker") == 2
     assert sum(row["quantity"] for row in armed["lines"] if row["role"] == "gpu") == 2
     assert armed["published_power_w"] < 1_000_000
-    assert "additional" in armed["summary"]
+    assert "inside those racks" in armed["summary"]
 
 
 def test_a_megawatt_of_workers_is_refused() -> None:
@@ -201,6 +201,7 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     assert sum(row["quantity"] * row["sockets"] for row in plain["lines"] if row["role"] == "worker") == 24
     assert sum(row["quantity"] * row["rack_u"] for row in plain["lines"] if row["role"] == "worker") == 6
     assert counts[("storage", "S-02123I-001-V10")] == 1
+    assert counts[("master", "S-02123I-001-V10")] == 3
     assert counts[("utility", "CX1150s-S4-X6")] == 2
     assert counts[("gateway", "CX1150s-S4-X6")] == 1
     assert ("gpu", "CX10860s-E9B2") not in counts
@@ -222,8 +223,39 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "gateway") == 4
     assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "worker") == 2
     assert inference["published_cents"] == 2 * 925_650 + liqid_msrp_cents(4)
-    assert "additional" in inference["summary"]
-    assert "each of 2 racks" in inference["summary"]
+    assert "inside those racks" in inference["summary"]
+    assert inference["published_rack_u"] <= 2 * 42
+    assert inference["residual_u"] == 2 * 42 - inference["published_rack_u"]
+    assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "master") == 3
+
+
+def test_one_rack_holds_the_base_and_rejects_a_gpu_that_does_not_fit() -> None:
+    shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
+    fitted = compose(shelf, {"racks": 1, "inference": True, "gpu_units": 4})
+    assert fitted["feasible"] is True
+    assert fitted["published_rack_u"] <= 42
+    assert fitted["inference_u"] == 6
+    assert sum(row["quantity"] for row in fitted["lines"] if row["role"] == "master") == 3
+    crowded = _shelf(
+        _node("colfax", "worker-a", rack_u=10, power_w=1000, price=100),
+        _node("icc", "master-a", rack_u=4, power_w=1000, price=100),
+        _node("colfax", "utility-a", rack_u=1, power_w=100, price=100),
+        _node("icc", "storage-a", rack_u=2, power_w=100, price=100),
+        _node("liqid", "gpu-big", rack_u=16, power_w=1000, price=100, devices=4),
+        roles=[
+            ("worker", "colfax", "worker-a"),
+            ("master", "icc", "master-a"),
+            ("utility", "colfax", "utility-a"),
+            ("storage", "icc", "storage-a"),
+            ("gpu", "liqid", "gpu-big"),
+        ],
+    )
+    bill = compose(crowded, {"racks": 1, "inference": True, "gpu_units": 4, "worker_systems": 1, "master_hosts": 3})
+    assert bill["feasible"] is False
+    assert "42U" in bill["summary"]
+    wider = compose(crowded, {"racks": 2, "inference": True, "gpu_units": 4, "worker_systems": 2, "master_hosts": 3})
+    assert wider["feasible"] is True
+    assert wider["published_rack_u"] <= 84
 
 
 def test_the_shelf_builds_one_two_and_three_rack_clusters_with_inference() -> None:
