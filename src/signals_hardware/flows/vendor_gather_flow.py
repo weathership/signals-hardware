@@ -19,6 +19,13 @@ class VendorGatherFlow(FlowSpec):
     def start(self):
         self.record = gather()
         self.path = str(write_snapshot(self.record))
+        self.next(self.ground)
+
+    @step
+    def ground(self):
+        from signals_hardware.catalog.ground import ground_snapshot
+
+        self.grounding = ground_snapshot(self.record)
         try:
             self.zettle = publish_snapshot(self.record, rustfs_store())
         except Exception as exc:
@@ -29,7 +36,9 @@ class VendorGatherFlow(FlowSpec):
     def end(self):
         print(
             f"VendorGatherFlow entities={len(self.record.assets)} "
-            f"absent={len(self.record.absent_url)} -> {self.path} zettle={self.zettle.get('status')}"
+            f"absent={len(self.record.absent_url)} -> {self.path} "
+            f"grounded={len(self.grounding.get('grounded') or [])} "
+            f"agent={self.grounding.get('status')} zettle={self.zettle.get('status')}"
         )
 
 
