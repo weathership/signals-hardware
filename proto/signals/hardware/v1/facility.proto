@@ -3,6 +3,7 @@ syntax = "proto3";
 package signals.hardware.v1;
 
 import "anduril/entitymanager/v1/entity.proto";
+import "google/protobuf/wrappers.proto";
 
 // Intra-facility exchange on this peer's engine.
 // PublishEntity, PublishEntities, and GetEntity follow
@@ -15,6 +16,7 @@ service FacilityExchange {
   rpc PublishEntities(stream PublishEntityRequest) returns (PublishEntitiesResponse);
   rpc GetEntity(GetEntityRequest) returns (GetEntityResponse);
   rpc ListFacilities(ListFacilitiesRequest) returns (ListFacilitiesResponse);
+  rpc ListInventory(ListInventoryRequest) returns (ListInventoryResponse);
 }
 
 message PublishEntityRequest {
@@ -53,4 +55,27 @@ message FacilityRecord {
 
 message ListFacilitiesResponse {
   repeated FacilityRecord facilities = 1;
+}
+
+message ListInventoryRequest {}
+
+// A vendor listing we accept. available is true for what the vendor page
+// lists. verified_at is the workflow clock. on_hand and lead_time_days stay
+// unset until a count or a lead time is known. Unset is not zero.
+message InventoryLine {
+  string entity_id = 1;
+  string vendor = 2;
+  string sku = 3;
+  string name = 4;
+  bool available = 5;
+  string verified_at = 6;
+  google.protobuf.Int32Value on_hand = 7;
+  google.protobuf.Int32Value lead_time_days = 8;
+  string source = 9;
+  string known = 10;
+}
+
+message ListInventoryResponse {
+  string verified_at = 1;
+  repeated InventoryLine lines = 2;
 }

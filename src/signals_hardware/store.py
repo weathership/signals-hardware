@@ -46,6 +46,11 @@ CREATE TABLE IF NOT EXISTS profiles (
   code_hash bytea,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS inventory_stock (
+  entity_id text PRIMARY KEY,
+  on_hand integer,
+  lead_time_days integer
+);
 CREATE TABLE IF NOT EXISTS comments (
   id text PRIMARY KEY,
   profile_id text NOT NULL REFERENCES profiles(id),
@@ -86,6 +91,7 @@ class MemoryStore:
         self._comments: list[dict] = []
         self._facilities: dict[str, dict] = {}
         self._messages: dict[tuple[str, str], bytes] = {}
+        self._inventory: dict[str, dict] = {}
 
     def save(self, profile: dict) -> None:
         self._profiles[profile["id"]] = json.loads(json.dumps(profile))
@@ -153,6 +159,13 @@ class MemoryStore:
                 }
             )
         return sorted(rows, key=lambda item: item["name"])
+
+    def inventory_stock(self) -> dict[str, dict]:
+        return {key: dict(value) for key, value in self._inventory.items()}
+
+    def remember_inventory(self, entity_id: str, *, on_hand: int | None = None, lead_time_days: int | None = None) -> None:
+        """Store a later count or lead time. Callers leave both unset for now."""
+        self._inventory[entity_id] = {"on_hand": on_hand, "lead_time_days": lead_time_days}
 
 
 class PostgresStore:
@@ -352,6 +365,28 @@ class PostgresStore:
             }
             for row in rows
         ]
+
+    def inventory_stock(self) -> dict[str, dict]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT entity_id, on_hand, lead_time_days FROM inventory_stock").fetchall()
+        return {
+            row[0]: {"on_hand": row[1], "lead_time_days": row[2]}
+            for row in rows
+        }
+
+    def remember_inventory(self, entity_id: str, *, on_hand: int | None = None, lead_time_days: int | None = None) -> None:
+        """Store a later count or lead time. Both stay null until then."""
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO inventory_stock (entity_id, on_hand, lead_time_days)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (entity_id) DO UPDATE SET
+                  on_hand = EXCLUDED.on_hand,
+                  lead_time_days = EXCLUDED.lead_time_days
+                """,
+                (entity_id, on_hand, lead_time_days),
+            )
 
 
 def open_store() -> ProfileStore:

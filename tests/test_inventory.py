@@ -1,0 +1,74 @@
+"""Accepted vendor listings. On hand and lead time stay unset."""
+
+from signals_hardware.catalog.inventory import accept, page
+from signals_hardware.catalog.lattice_bill import entity, relate
+from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
+from signals_hardware.store import MemoryStore
+
+WHEN = "2026-11-30T18:00:00Z"
+
+
+def _shelf() -> snap.VendorSnapshot:
+    record = snap.VendorSnapshot(captured_at=WHEN)
+    parent = entity(
+        vendor="icc",
+        sku="S1206-01",
+        name="S1206-01",
+        platform_type="compute",
+        specific_type="S1206-01",
+        data_type="icc",
+        source_id="https://www.icc-usa.com/products/s1206-01",
+        source_update_time=WHEN,
+    )
+    parent.captured.rack_u.value = 1
+    parent.captured.power_w.value = 1300
+    child = entity(
+        vendor="icc",
+        sku="dimm",
+        name="DIMM",
+        platform_type="memory",
+        specific_type="dimm",
+        data_type="icc",
+        source_id="dimm",
+        source_update_time=WHEN,
+    )
+    relate(parent, child)
+    record.assets.add().CopyFrom(parent.pack())
+    record.assets.add().CopyFrom(child.pack())
+    return record
+
+
+def test_vendor_listings_are_available_and_verified_at_the_workflow_clock() -> None:
+    payload = accept(_shelf(), MemoryStore().inventory_stock())
+    assert payload["verified_at"] == WHEN
+    assert len(payload["lines"]) == 1
+    line = payload["lines"][0]
+    assert line["vendor"] == "icc"
+    assert line["sku"] == "S1206-01"
+    assert line["available"] is True
+    assert line["verified_at"] == WHEN
+    assert line["on_hand"] is None
+    assert line["lead_time_days"] is None
+    assert line["known"] == "1U · 1300 W"
+
+
+def test_a_stored_count_is_separate_from_the_vendor_list() -> None:
+    store = MemoryStore()
+    shelf = _shelf()
+    ident = "signals-hardware:icc:S1206-01"
+    store.remember_inventory(ident, on_hand=2, lead_time_days=21)
+    line = accept(shelf, store.inventory_stock())["lines"][0]
+    assert line["on_hand"] == 2
+    assert line["lead_time_days"] == 21
+    assert line["available"] is True
+
+
+def test_the_inventory_page_leaves_on_hand_and_lead_time_blank() -> None:
+    body = page(accept(_shelf())).decode()
+    assert "Inventory" in body
+    assert "S1206-01" in body
+    assert WHEN in body
+    assert ">yes<" in body
+    assert "On hand" in body
+    assert "Lead time" in body
+    assert f"<td class='mono'>{WHEN}</td><td class='mono'></td><td class='mono'></td>" in body

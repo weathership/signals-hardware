@@ -23,31 +23,38 @@ _sym_db = _symbol_database.Default()
 
 
 from signals_hardware.hwpb.anduril.entitymanager.v1 import entity_pb2 as anduril_dot_entitymanager_dot_v1_dot_entity__pb2
+from google.protobuf import wrappers_pb2 as google_dot_protobuf_dot_wrappers__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"signals/hardware/v1/facility.proto\x12\x13signals.hardware.v1\x1a%anduril/entitymanager/v1/entity.proto\"H\n\x14PublishEntityRequest\x12\x30\n\x06\x65ntity\x18\x01 \x01(\x0b\x32 .anduril.entitymanager.v1.Entity\"\x17\n\x15PublishEntityResponse\"+\n\x17PublishEntitiesResponse\x12\x10\n\x08\x61\x63\x63\x65pted\x18\x01 \x01(\r\"%\n\x10GetEntityRequest\x12\x11\n\tentity_id\x18\x01 \x01(\t\"E\n\x11GetEntityResponse\x12\x30\n\x06\x65ntity\x18\x01 \x01(\x0b\x32 .anduril.entitymanager.v1.Entity\"c\n\x15ListFacilitiesRequest\x12\x18\n\x10latitude_degrees\x18\x01 \x01(\x01\x12\x19\n\x11longitude_degrees\x18\x02 \x01(\x01\x12\x15\n\rradius_meters\x18\x03 \x01(\x01\"x\n\x0e\x46\x61\x63ilityRecord\x12\x11\n\tentity_id\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x18\n\x10latitude_degrees\x18\x03 \x01(\x01\x12\x19\n\x11longitude_degrees\x18\x04 \x01(\x01\x12\x10\n\x08messages\x18\x05 \x01(\r\"Q\n\x16ListFacilitiesResponse\x12\x37\n\nfacilities\x18\x01 \x03(\x0b\x32#.signals.hardware.v1.FacilityRecord2\xaf\x03\n\x10\x46\x61\x63ilityExchange\x12\x66\n\rPublishEntity\x12).signals.hardware.v1.PublishEntityRequest\x1a*.signals.hardware.v1.PublishEntityResponse\x12l\n\x0fPublishEntities\x12).signals.hardware.v1.PublishEntityRequest\x1a,.signals.hardware.v1.PublishEntitiesResponse(\x01\x12Z\n\tGetEntity\x12%.signals.hardware.v1.GetEntityRequest\x1a&.signals.hardware.v1.GetEntityResponse\x12i\n\x0eListFacilities\x12*.signals.hardware.v1.ListFacilitiesRequest\x1a+.signals.hardware.v1.ListFacilitiesResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"signals/hardware/v1/facility.proto\x12\x13signals.hardware.v1\x1a%anduril/entitymanager/v1/entity.proto\x1a\x1egoogle/protobuf/wrappers.proto\"H\n\x14PublishEntityRequest\x12\x30\n\x06\x65ntity\x18\x01 \x01(\x0b\x32 .anduril.entitymanager.v1.Entity\"\x17\n\x15PublishEntityResponse\"+\n\x17PublishEntitiesResponse\x12\x10\n\x08\x61\x63\x63\x65pted\x18\x01 \x01(\r\"%\n\x10GetEntityRequest\x12\x11\n\tentity_id\x18\x01 \x01(\t\"E\n\x11GetEntityResponse\x12\x30\n\x06\x65ntity\x18\x01 \x01(\x0b\x32 .anduril.entitymanager.v1.Entity\"c\n\x15ListFacilitiesRequest\x12\x18\n\x10latitude_degrees\x18\x01 \x01(\x01\x12\x19\n\x11longitude_degrees\x18\x02 \x01(\x01\x12\x15\n\rradius_meters\x18\x03 \x01(\x01\"x\n\x0e\x46\x61\x63ilityRecord\x12\x11\n\tentity_id\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x18\n\x10latitude_degrees\x18\x03 \x01(\x01\x12\x19\n\x11longitude_degrees\x18\x04 \x01(\x01\x12\x10\n\x08messages\x18\x05 \x01(\r\"Q\n\x16ListFacilitiesResponse\x12\x37\n\nfacilities\x18\x01 \x03(\x0b\x32#.signals.hardware.v1.FacilityRecord\"\x16\n\x14ListInventoryRequest\"\xf7\x01\n\rInventoryLine\x12\x11\n\tentity_id\x18\x01 \x01(\t\x12\x0e\n\x06vendor\x18\x02 \x01(\t\x12\x0b\n\x03sku\x18\x03 \x01(\t\x12\x0c\n\x04name\x18\x04 \x01(\t\x12\x11\n\tavailable\x18\x05 \x01(\x08\x12\x13\n\x0bverified_at\x18\x06 \x01(\t\x12,\n\x07on_hand\x18\x07 \x01(\x0b\x32\x1b.google.protobuf.Int32Value\x12\x33\n\x0elead_time_days\x18\x08 \x01(\x0b\x32\x1b.google.protobuf.Int32Value\x12\x0e\n\x06source\x18\t \x01(\t\x12\r\n\x05known\x18\n \x01(\t\"_\n\x15ListInventoryResponse\x12\x13\n\x0bverified_at\x18\x01 \x01(\t\x12\x31\n\x05lines\x18\x02 \x03(\x0b\x32\".signals.hardware.v1.InventoryLine2\x97\x04\n\x10\x46\x61\x63ilityExchange\x12\x66\n\rPublishEntity\x12).signals.hardware.v1.PublishEntityRequest\x1a*.signals.hardware.v1.PublishEntityResponse\x12l\n\x0fPublishEntities\x12).signals.hardware.v1.PublishEntityRequest\x1a,.signals.hardware.v1.PublishEntitiesResponse(\x01\x12Z\n\tGetEntity\x12%.signals.hardware.v1.GetEntityRequest\x1a&.signals.hardware.v1.GetEntityResponse\x12i\n\x0eListFacilities\x12*.signals.hardware.v1.ListFacilitiesRequest\x1a+.signals.hardware.v1.ListFacilitiesResponse\x12\x66\n\rListInventory\x12).signals.hardware.v1.ListInventoryRequest\x1a*.signals.hardware.v1.ListInventoryResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'signals.hardware.v1.facility_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_PUBLISHENTITYREQUEST']._serialized_start=98
-  _globals['_PUBLISHENTITYREQUEST']._serialized_end=170
-  _globals['_PUBLISHENTITYRESPONSE']._serialized_start=172
-  _globals['_PUBLISHENTITYRESPONSE']._serialized_end=195
-  _globals['_PUBLISHENTITIESRESPONSE']._serialized_start=197
-  _globals['_PUBLISHENTITIESRESPONSE']._serialized_end=240
-  _globals['_GETENTITYREQUEST']._serialized_start=242
-  _globals['_GETENTITYREQUEST']._serialized_end=279
-  _globals['_GETENTITYRESPONSE']._serialized_start=281
-  _globals['_GETENTITYRESPONSE']._serialized_end=350
-  _globals['_LISTFACILITIESREQUEST']._serialized_start=352
-  _globals['_LISTFACILITIESREQUEST']._serialized_end=451
-  _globals['_FACILITYRECORD']._serialized_start=453
-  _globals['_FACILITYRECORD']._serialized_end=573
-  _globals['_LISTFACILITIESRESPONSE']._serialized_start=575
-  _globals['_LISTFACILITIESRESPONSE']._serialized_end=656
-  _globals['_FACILITYEXCHANGE']._serialized_start=659
-  _globals['_FACILITYEXCHANGE']._serialized_end=1090
+  _globals['_PUBLISHENTITYREQUEST']._serialized_start=130
+  _globals['_PUBLISHENTITYREQUEST']._serialized_end=202
+  _globals['_PUBLISHENTITYRESPONSE']._serialized_start=204
+  _globals['_PUBLISHENTITYRESPONSE']._serialized_end=227
+  _globals['_PUBLISHENTITIESRESPONSE']._serialized_start=229
+  _globals['_PUBLISHENTITIESRESPONSE']._serialized_end=272
+  _globals['_GETENTITYREQUEST']._serialized_start=274
+  _globals['_GETENTITYREQUEST']._serialized_end=311
+  _globals['_GETENTITYRESPONSE']._serialized_start=313
+  _globals['_GETENTITYRESPONSE']._serialized_end=382
+  _globals['_LISTFACILITIESREQUEST']._serialized_start=384
+  _globals['_LISTFACILITIESREQUEST']._serialized_end=483
+  _globals['_FACILITYRECORD']._serialized_start=485
+  _globals['_FACILITYRECORD']._serialized_end=605
+  _globals['_LISTFACILITIESRESPONSE']._serialized_start=607
+  _globals['_LISTFACILITIESRESPONSE']._serialized_end=688
+  _globals['_LISTINVENTORYREQUEST']._serialized_start=690
+  _globals['_LISTINVENTORYREQUEST']._serialized_end=712
+  _globals['_INVENTORYLINE']._serialized_start=715
+  _globals['_INVENTORYLINE']._serialized_end=962
+  _globals['_LISTINVENTORYRESPONSE']._serialized_start=964
+  _globals['_LISTINVENTORYRESPONSE']._serialized_end=1059
+  _globals['_FACILITYEXCHANGE']._serialized_start=1062
+  _globals['_FACILITYEXCHANGE']._serialized_end=1597
 # @@protoc_insertion_point(module_scope)

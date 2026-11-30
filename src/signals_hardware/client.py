@@ -91,3 +91,31 @@ class HardwareClient:
             }
             for row in reply.facilities
         ]
+
+    def list_inventory(self) -> dict:
+        channel = self._channel()
+        try:
+            reply = facility_pb2_grpc.FacilityExchangeStub(channel).ListInventory(
+                facility_pb2.ListInventoryRequest(),
+                timeout=30,
+            )
+        finally:
+            channel.close()
+        return {
+            "verified_at": reply.verified_at,
+            "lines": [
+                {
+                    "entity_id": row.entity_id,
+                    "vendor": row.vendor,
+                    "sku": row.sku,
+                    "name": row.name,
+                    "available": row.available,
+                    "verified_at": row.verified_at,
+                    "on_hand": row.on_hand.value if row.HasField("on_hand") else None,
+                    "lead_time_days": row.lead_time_days.value if row.HasField("lead_time_days") else None,
+                    "source": row.source,
+                    "known": row.known,
+                }
+                for row in reply.lines
+            ],
+        }

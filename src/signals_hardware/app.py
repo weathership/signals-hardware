@@ -271,6 +271,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             self._send(200, "text/plain; charset=utf-8", b"ok\n")
             return
+        if path == "/inventory":
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            self._send(200, "text/html; charset=utf-8", self._inventory_page())
+            return
         if path == "/facilities":
             if urlparse(self.path).query:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
@@ -345,6 +351,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", page(extra=f"<p>{escape(str(exc))}</p>"))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
+
+    def _inventory_page(self, notice: str = "") -> bytes:
+        from signals_hardware.catalog.inventory import page as inventory_page
+
+        try:
+            payload = _client().list_inventory()
+        except Exception:
+            payload = {"verified_at": "", "lines": []}
+            notice = notice or "The engine did not return the inventory."
+        return inventory_page(payload, notice)
 
     def _facilities_page(self, notice: str = "") -> bytes:
         from signals_hardware.facilities import page as facilities_page

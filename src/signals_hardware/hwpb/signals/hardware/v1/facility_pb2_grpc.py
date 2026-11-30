@@ -60,6 +60,11 @@ class FacilityExchangeStub:
                 request_serializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListFacilitiesRequest.SerializeToString,
                 response_deserializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListFacilitiesResponse.FromString,
                 _registered_method=True)
+        self.ListInventory = channel.unary_unary(
+                '/signals.hardware.v1.FacilityExchange/ListInventory',
+                request_serializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListInventoryRequest.SerializeToString,
+                response_deserializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListInventoryResponse.FromString,
+                _registered_method=True)
 
 
 class FacilityExchangeServicer:
@@ -95,6 +100,12 @@ class FacilityExchangeServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ListInventory(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_FacilityExchangeServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -117,6 +128,11 @@ def add_FacilityExchangeServicer_to_server(servicer, server):
                     servicer.ListFacilities,
                     request_deserializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListFacilitiesRequest.FromString,
                     response_serializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListFacilitiesResponse.SerializeToString,
+            ),
+            'ListInventory': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListInventory,
+                    request_deserializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListInventoryRequest.FromString,
+                    response_serializer=signals_dot_hardware_dot_v1_dot_facility__pb2.ListInventoryResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -233,6 +249,33 @@ class FacilityExchange:
             '/signals.hardware.v1.FacilityExchange/ListFacilities',
             signals_dot_hardware_dot_v1_dot_facility__pb2.ListFacilitiesRequest.SerializeToString,
             signals_dot_hardware_dot_v1_dot_facility__pb2.ListFacilitiesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListInventory(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/signals.hardware.v1.FacilityExchange/ListInventory',
+            signals_dot_hardware_dot_v1_dot_facility__pb2.ListInventoryRequest.SerializeToString,
+            signals_dot_hardware_dot_v1_dot_facility__pb2.ListInventoryResponse.FromString,
             options,
             channel_credentials,
             insecure,

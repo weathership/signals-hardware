@@ -63,6 +63,29 @@ class FacilityExchangeServicer(facility_pb2_grpc.FacilityExchangeServicer):
             )
         return reply
 
+    def ListInventory(self, request, context):
+        from signals_hardware.catalog.compose import load_shelf
+        from signals_hardware.catalog.inventory import accept
+
+        payload = accept(load_shelf(), self.store.inventory_stock())
+        reply = facility_pb2.ListInventoryResponse(verified_at=payload["verified_at"])
+        for row in payload["lines"]:
+            line = reply.lines.add(
+                entity_id=row["entity_id"],
+                vendor=row["vendor"],
+                sku=row["sku"],
+                name=row["name"],
+                available=row["available"],
+                verified_at=row["verified_at"],
+                source=row["source"],
+                known=row["known"],
+            )
+            if row["on_hand"] is not None:
+                line.on_hand.value = row["on_hand"]
+            if row["lead_time_days"] is not None:
+                line.lead_time_days.value = row["lead_time_days"]
+        return reply
+
 
 def native_facilities(store) -> NativeService:
     return NativeService(

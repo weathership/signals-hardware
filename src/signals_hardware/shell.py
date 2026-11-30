@@ -116,7 +116,8 @@ pre.card { overflow: auto; font-size: 0.78rem; }
 
 
 def document(*, title: str, active: str, body: str) -> str:
-    """Full page. ``active`` is ``configuration`` or ``facilities``."""
+    """Full page. ``active`` is ``inventory``, ``facilities``, or ``configuration``."""
+    inv = "active" if active == "inventory" else ""
     conf = "active" if active == "configuration" else ""
     fac = "active" if active == "facilities" else ""
     return f"""<!DOCTYPE html>
@@ -131,8 +132,9 @@ def document(*, title: str, active: str, body: str) -> str:
   <header class="atelier-chrome">
     <a class="brand" href="/"><span class="brand-mark"></span><span class="brand-name">Hardware</span></a>
     <nav class="nav">
-      <a href="/" class="{conf}">Configuration</a>
+      <a href="/inventory" class="{inv}">Inventory</a>
       <a href="/facilities" class="{fac}">Facilities</a>
+      <a href="/" class="{conf}">Configuration</a>
     </nav>
   </header>
   <main class="shell-main">
