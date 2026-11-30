@@ -9,9 +9,10 @@ returned, and the solver prefers a layout on the target when one fits.
 A missing price stays unpublished.
 
 Host counts come from Cloudera's production HA role table. The rack count
-selects the published band. Flow adds three gateway hosts. Inference adds
-GPU systems beside the CPU servers. No stocked asset publishes a dual-socket
-HA master, so that role stays a gap.
+selects the published band, and the worker hosts occupy every one of those
+racks. Flow adds three gateway hosts. Inference adds GPU systems on top of
+that CPU cluster. No stocked asset publishes a dual-socket HA master, so
+that role stays a gap.
 """
 
 from __future__ import annotations
@@ -455,6 +456,13 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             model.add(sum(qty_var[index] * item.devices for index, item in known) >= gpu_units)
     if not inference:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") == 0)
+    # A rack without workers is not part of the cluster. GPU systems are extra
+    # and do not satisfy this. Spread applies when the band has a host for every rack.
+    if layout["worker"] >= racks:
+        for rack in range(racks):
+            model.add(
+                sum(bin_var[index][rack] * item.hosts for index, item in enumerate(placeable) if item.role == "worker") >= 1
+            )
     power_expr = sum(qty_var[index] * item.power_w for index, item in enumerate(placeable))
     power_ceiling = sum(((racks * RACK_U) // item.rack_u) * item.power_w for item in placeable) or MEGAWATT_W
     over = model.new_int_var(0, power_ceiling, "over")
@@ -472,7 +480,18 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     priced = _solver()
     if priced.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
         return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
-    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps)
+    model.add(cost == int(round(priced.objective_value)))
+    host_cap = max((item.hosts for item in placeable if item.role == "worker"), default=1)
+    peak = model.new_int_var(0, racks * RACK_U * host_cap, "peak")
+    for rack in range(racks):
+        model.add(
+            peak >= sum(bin_var[index][rack] * item.hosts for index, item in enumerate(placeable) if item.role == "worker")
+        )
+    model.minimize(peak)
+    spread = _solver()
+    if spread.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
+        return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
+    return _solution(spread, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps)
 
 
 def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str]) -> dict:
@@ -551,12 +570,21 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         if on_target
         else f"Published power is {published_power_w} W, {over_w} W over the 1 MW target."
     )
-    gpu_note = " The GPU system is additional to the base CPU servers." if inference else " No inference GPU is on the bill."
+    rack_workers = []
+    for rack in range(1, racks + 1):
+        rack_workers.append(sum(row["quantity"] * row["hosts"] for row in lines if row["rack"] == rack and row["role"] == "worker"))
+    spanned = racks_used == racks and all(hosts > 0 for hosts in rack_workers)
+    gpu_note = (
+        " Inference capacity is additional and does not replace those CPU servers."
+        if inference
+        else " No inference capacity is on the bill."
+    )
     price_note = "" if price_complete else " Some selected systems have no published price."
+    occupy = f"Worker hosts occupy all {racks} racks." if spanned else f"The cluster uses {racks_used} of {racks} racks."
     summary = (
         f"Cloudera HA band {layout['band']} asks for {layout['worker']} worker hosts, "
         f"{layout['utility']} utility hosts, and {layout['gateway']} gateway hosts. "
-        f"The cluster uses {racks_used} of {racks} racks. "
+        f"{occupy} "
         f"Published lines sum to {money(published_cents)}. "
         f"{power_note} "
         f"Base CPU servers stay on the bill.{gpu_note}{price_note}"
@@ -567,6 +595,7 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         "summary": summary,
         "racks_available": racks,
         "racks_used": racks_used,
+        "rack_workers": rack_workers,
         "published_cents": published_cents,
         "published_rack_u": published_rack_u,
         "published_power_w": published_power_w,
@@ -644,6 +673,24 @@ def load_shelf(path=None) -> snap.VendorSnapshot:
     if target.exists():
         record.ParseFromString(target.read_bytes())
     return stock(record)
+
+
+def designs(snapshot: snap.VendorSnapshot | None = None) -> list[dict]:
+    """The multi-rack designs the shelf must be able to build.
+
+    One, two, and three racks, each with and without inference. Inference
+    adds GPU systems on top of the CPU cluster and still occupies every rack.
+    """
+    shelf = snapshot if snapshot is not None else load_shelf()
+    rows = []
+    for racks in (1, 2, 3):
+        for inference in (False, True):
+            bill = compose(
+                shelf,
+                {"racks": racks, "inference": inference, "gpu_units": 4 if inference else 0},
+            )
+            rows.append({"racks": racks, "inference": inference, **bill})
+    return rows
 
 
 def optimize(request: dict, snapshot: snap.VendorSnapshot | None = None) -> dict:

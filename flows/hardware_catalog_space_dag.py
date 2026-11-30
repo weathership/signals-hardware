@@ -1,7 +1,8 @@
 """Airflow DAG. Signals Airflow runs CatalogSpaceFlow on a weekly schedule.
 
-Install this file on the Signals Airflow DAG path. The flow writes the
-prototext the optimizer reads. It does not call the acquisition agent.
+Install this file on the Signals Airflow DAG path. The flow checks that the
+stocked shelf builds one, two, and three rack clusters, with and without
+inference. It does not call the acquisition agent.
 """
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ def run_catalog_space(**_context) -> str:
 
 with DAG(
     dag_id="hardware_catalog_space",
-    description="Weekly Metaflow write of the hardware selection prototext",
+    description="Weekly check that the shelf builds multi-rack clusters, with and without inference",
     default_args=DEFAULT_ARGS,
     schedule="0 6 * * 1",
     start_date=datetime(2026, 1, 1),

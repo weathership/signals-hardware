@@ -1,4 +1,4 @@
-from signals_hardware.catalog.compose import compose, stock
+from signals_hardware.catalog.compose import compose, designs, stock
 from signals_hardware.catalog.lattice_bill import entity, measure, relate
 from signals_hardware.catalog.prices import liqid_msrp_cents
 from signals_hardware.catalog.profiles import CAPTURED_AT
@@ -186,6 +186,8 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     plain = compose(shelf, {"racks": 3})
     assert plain["feasible"] is True
     assert plain["racks_available"] == 3
+    assert plain["racks_used"] == 3
+    assert all(hosts > 0 for hosts in plain["rack_workers"])
     assert plain["sub_megawatt"] is True
     assert plain["published_power_w"] <= 1_000_000
     assert "80-200" in plain["summary"]
@@ -210,6 +212,8 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     assert len(again.assets) == len(shelf.assets)
     inference = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "flow": True})
     assert inference["feasible"] is True
+    assert inference["racks_used"] == 2
+    assert all(hosts > 0 for hosts in inference["rack_workers"])
     gpu = [row for row in inference["lines"] if row["role"] == "gpu"]
     assert sum(row["quantity"] for row in gpu) == 1
     assert gpu[0]["sku"] == "mi350-composable"
@@ -218,3 +222,26 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "worker") == 5
     assert inference["published_cents"] == 5 * 925_650 + liqid_msrp_cents(4)
     assert "additional" in inference["summary"]
+    assert "occupy all 2 racks" in inference["summary"]
+
+
+def test_the_shelf_builds_one_two_and_three_rack_clusters_with_inference() -> None:
+    rows = designs(stock(snap.VendorSnapshot(captured_at=CAPTURED_AT)))
+    assert [(row["racks"], row["inference"]) for row in rows] == [
+        (1, False),
+        (1, True),
+        (2, False),
+        (2, True),
+        (3, False),
+        (3, True),
+    ]
+    for row in rows:
+        assert row["feasible"] is True
+        assert row["racks_used"] == row["racks"]
+        assert all(hosts > 0 for hosts in row["rack_workers"])
+        gpus = [line for line in row["lines"] if line["role"] == "gpu"]
+        if row["inference"]:
+            assert gpus
+            assert sum(line["quantity"] for line in row["lines"] if line["role"] == "worker") > 0
+        else:
+            assert gpus == []
