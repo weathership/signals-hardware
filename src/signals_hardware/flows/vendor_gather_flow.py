@@ -2,9 +2,10 @@
 
 Colfax and ICC pages supply the bill, the specs, and any published price.
 Massed Compute is the same read-only gpu_inventory_list the hourly flow
-uses. ``ground`` asks ACP to name a processor class, then HermiT entails
-the supported cores and memory. The flow writes one snapshot. It does not
-launch a virtual machine.
+uses. ``ground`` opens one Grok agent ACP session. HermiT entails the
+supported cores and memory from the class the page names. A dead harness
+fails the run. The flow writes one snapshot. It does not launch a virtual
+machine.
 """
 
 from __future__ import annotations

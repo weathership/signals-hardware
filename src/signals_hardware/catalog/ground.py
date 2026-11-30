@@ -1,10 +1,10 @@
-"""Ground a gathered shelf in the hardware socket module.
+"""Ground a gathered shelf with one Grok agent session, then HermiT.
 
-The ACP step may name a processor or a socket. The name has to be one of
-the individuals in that module, and the published page text has to name
-the same class. HermiT then entails the core counts, module sizes, and
-memory kinds. A wrong class from the agent is dropped. An installed core
-count is not written.
+The session is asked to judge the shelf against the deployment: which
+systems belong in the Cloudera base, which processor class the published
+text names, and which physical questions the ontology should answer.
+HermiT entails the core counts and memory kinds. The agent cannot invent
+a class or a number. If the harness does not answer, the step raises.
 """
 
 from __future__ import annotations
@@ -19,6 +19,17 @@ from signals_hardware.catalog.socket_inference import classify_listing
 HARDWARE = "https://signals.zndx.org/sdg/hardware#"
 PROCESSORS = {"EPYC9004": "EPYC 9004", "EPYC9005": "EPYC 9005", "Xeon6": "Xeon 6"}
 SOCKETS = {"SP5": "SP5", "LGA4710": "LGA 4710"}
+QUESTIONS = (
+    "supports_core_16",
+    "supports_core_64",
+    "supports_module_128_gb",
+    "supports_ddr5_rdimm",
+)
+ROLES = {"base", "inference", "hourly", "aside"}
+
+
+class GroundingError(RuntimeError):
+    """The agent session did not return a judgment HermiT can check."""
 
 
 def individuals() -> tuple[dict, ...]:
@@ -33,12 +44,17 @@ def individuals() -> tuple[dict, ...]:
 def instruction(subjects: list[dict]) -> str:
     return "\n".join(
         [
-            "These gathered systems name a processor in their published specs.",
-            "Choose a processor and a socket only from the individuals listed.",
-            "If the page does not name one of those classes, use null.",
-            "Do not invent a core count or a DIMM size.",
+            "You are the hardware grounding session for a Weathership Cloudera deployment.",
+            "The shelf was gathered from vendor pages. The SDG hardware ontology and HermiT",
+            "entail which core counts and DIMM kinds a processor class supports.",
+            "Your job is the judgment those tools cannot make: which of these systems belong",
+            "in the on-prem base cluster, which are the inference addition, and which physical",
+            "questions this shelf needs answered. Do not invent a core count, a DIMM size,",
+            "or a class that is not in the individual list. Null means the page does not say.",
             "Reply with one JSON object of the form",
-            '{"bindings":[{"sku":"","processor":"EPYC9005","socket":"SP5"}]}',
+            '{"assessment":"","place":[{"sku":"","role":"base"}],"bindings":[{"sku":"","processor":"EPYC9005","socket":"SP5"}],"questions":["supports_core_16"]}',
+            "Roles are base, inference, hourly, or aside.",
+            "Questions are only: " + ", ".join(QUESTIONS) + ".",
             "Individuals:",
             json.dumps(list(individuals())),
             "Systems:",
@@ -72,16 +88,40 @@ def accept(payload: dict) -> list[dict]:
     return bindings
 
 
-def _questions(found: dict) -> dict[str, bool]:
+def judgment(payload: dict) -> dict:
+    assessment = str(payload.get("assessment") or "").strip()
+    if len(assessment) < 20:
+        raise GroundingError("agent assessment is missing")
+    questions = [name for name in payload.get("questions") or [] if name in QUESTIONS]
+    if not questions:
+        raise GroundingError("agent asked no ontology question")
+    placed = []
+    for row in payload.get("place") or []:
+        if not isinstance(row, dict):
+            continue
+        sku = str(row.get("sku") or "").strip()
+        role = str(row.get("role") or "").strip()
+        if sku and role in ROLES:
+            placed.append({"sku": sku, "role": role})
+    return {
+        "assessment": assessment[:2000],
+        "questions": questions,
+        "bindings": accept(payload),
+        "place": placed,
+    }
+
+
+def _answers(found: dict, questions: list[str]) -> dict[str, bool]:
     cores = found.get("cores") or []
     modules = found.get("module_gb") or []
     kinds = found.get("memory_kinds") or []
-    return {
+    catalog = {
         "supports_core_16": any(core >= 16 for core in cores),
         "supports_core_64": any(core >= 64 for core in cores),
         "supports_module_128_gb": any(size >= 128 for size in modules),
         "supports_ddr5_rdimm": "DDR5 RDIMM" in kinds,
     }
+    return {name: catalog[name] for name in questions}
 
 
 def _subjects(snapshot) -> list[dict]:
@@ -90,7 +130,6 @@ def _subjects(snapshot) -> list[dict]:
         row = decode_entity(asset.entity)
         if any(link.relationship_type.WhichOneof("type") == "group_parent" for link in row.relationships.relationships):
             continue
-        specs = [{"label": spec.label, "value": spec.value} for spec in asset.captured.specs]
         text = " ".join(spec.value for spec in asset.captured.specs)
         if not text.strip():
             continue
@@ -99,7 +138,6 @@ def _subjects(snapshot) -> list[dict]:
                 "sku": row.ontology.specific_type,
                 "vendor": row.provenance.data_type,
                 "text": text,
-                "specs": specs,
             }
         )
     return rows
@@ -113,29 +151,17 @@ def _agrees(binding: dict, found: dict) -> bool:
 
 
 def ground_snapshot(snapshot, complete=None) -> dict:
-    """One agent step, then HermiT. Page text decides the class."""
+    """One Grok agent session, then HermiT. A dead harness fails the step."""
     subjects = _subjects(snapshot)
-    base = {
-        "mode": "agent-mediated",
-        "transport": "acp",
-        "harness": "grok",
-        "model_capability": "thinking",
-        "billing": "local",
-        "runner": "metaflow",
-        "reasoner": "HermiT",
-        "individuals": [row["iri"] for row in individuals()],
-    }
-    proposals: list[dict] = []
-    agent_status = "ok"
-    reason = ""
     call = complete or complete_with_harness
     try:
-        proposals = accept(parse_object(call(instruction(subjects))))
+        decided = judgment(parse_object(call(instruction(subjects))))
     except (AcpError, OSError) as exc:
-        agent_status, reason = "unavailable", type(exc).__name__
+        raise GroundingError("ACP harness is not running") from exc
     except (ValueError, json.JSONDecodeError) as exc:
-        agent_status, reason = "rejected", type(exc).__name__
-    by_sku = {row["sku"]: row for row in proposals}
+        raise GroundingError("agent session returned no judgment") from exc
+    by_sku = {row["sku"]: row for row in decided["bindings"]}
+    roles = {row["sku"]: row["role"] for row in decided["place"]}
     grounded = []
     for subject in subjects:
         found = classify_listing(subject["text"])
@@ -147,18 +173,31 @@ def ground_snapshot(snapshot, complete=None) -> dict:
             "socket": SOCKETS.get(found["socket"], found["socket"]),
         }
         binding = by_sku.get(subject["sku"])
-        agreed = bool(binding and _agrees(binding, found))
         grounded.append(
             {
                 "sku": subject["sku"],
                 "vendor": subject["vendor"],
+                "role": roles.get(subject["sku"], ""),
                 "processor": found["processor"],
                 "socket": found["socket"],
-                "agent_agreed": agreed,
+                "agent_agreed": bool(binding and _agrees(binding, found)),
                 "cores": found["cores"],
                 "module_gb": found["module_gb"],
                 "memory_kinds": found["memory_kinds"],
-                "questions": _questions(found),
+                "questions": _answers(found, decided["questions"]),
             }
         )
-    return {**base, "status": agent_status, "reason": reason, "grounded": grounded}
+    return {
+        "mode": "agent-mediated",
+        "status": "ok",
+        "transport": "acp",
+        "harness": "grok",
+        "model_capability": "thinking",
+        "billing": "local",
+        "runner": "metaflow",
+        "reasoner": "HermiT",
+        "assessment": decided["assessment"],
+        "questions": decided["questions"],
+        "individuals": [row["iri"] for row in individuals()],
+        "grounded": grounded,
+    }

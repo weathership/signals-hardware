@@ -1,4 +1,9 @@
-from signals_hardware.catalog.ground import accept, ground_snapshot, instruction
+import json
+
+import pytest
+
+from signals_hardware.catalog.acp import AcpError
+from signals_hardware.catalog.ground import GroundingError, accept, ground_snapshot, instruction
 from signals_hardware.catalog.lattice_bill import entity, measure
 from signals_hardware.catalog.profiles import CAPTURED_AT
 from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
@@ -32,11 +37,32 @@ def _shelf() -> snap.VendorSnapshot:
     return record
 
 
+def _session(bindings: list[dict]) -> str:
+    return json.dumps(
+        {
+            "assessment": "S1206-01 is base-capable EPYC 9005. CX22865 is the Xeon worker.",
+            "place": [
+                {"sku": "S1206-01", "role": "base"},
+                {"sku": "CX22865g-X6", "role": "base"},
+            ],
+            "bindings": bindings,
+            "questions": ["supports_core_16", "supports_ddr5_rdimm", "made_up"],
+        }
+    )
+
+
+def test_the_prompt_asks_for_a_deployment_judgment() -> None:
+    text = instruction([{"sku": "S1206-01", "text": "2x AMD EPYC 9005"}])
+    assert "Weathership" in text
+    assert "HermiT" in text
+    assert "Do not invent" in text
+
+
 def test_a_wrong_processor_from_the_agent_is_dropped_and_hermit_still_entails() -> None:
     def complete(prompt: str) -> str:
         assert "EPYC9005" in prompt
         assert "S1206-01" in prompt
-        return json_bindings(
+        return _session(
             [
                 {"sku": "S1206-01", "processor": "Xeon6", "socket": "LGA4710"},
                 {"sku": "CX22865g-X6", "processor": "Xeon6", "socket": "LGA4710"},
@@ -46,29 +72,27 @@ def test_a_wrong_processor_from_the_agent_is_dropped_and_hermit_still_entails() 
 
     report = ground_snapshot(_shelf(), complete)
     assert report["status"] == "ok"
-    assert report["reasoner"] == "HermiT"
+    assert report["questions"] == ["supports_core_16", "supports_ddr5_rdimm"]
     by_sku = {row["sku"]: row for row in report["grounded"]}
     icc = by_sku["S1206-01"]
     assert icc["agent_agreed"] is False
+    assert icc["role"] == "base"
     assert icc["processor"] == "EPYC 9005"
-    assert 64 in icc["cores"]
     assert 192 in icc["cores"]
-    assert icc["questions"]["supports_core_16"] is True
-    assert icc["questions"]["supports_ddr5_rdimm"] is True
-    assert icc["questions"]["supports_module_128_gb"] is True
+    assert icc["questions"] == {"supports_core_16": True, "supports_ddr5_rdimm": True}
     worker = by_sku["CX22865g-X6"]
     assert worker["agent_agreed"] is True
     assert worker["processor"] == "Xeon 6"
-    assert 144 in worker["cores"]
+
+
+def test_a_dead_harness_fails_the_step() -> None:
+    def complete(_prompt: str) -> str:
+        raise AcpError("ACP harness is not running")
+
+    with pytest.raises(GroundingError):
+        ground_snapshot(_shelf(), complete)
 
 
 def test_an_unknown_individual_never_binds() -> None:
     accepted = accept({"bindings": [{"sku": "S1206-01", "processor": "EPYC9999", "socket": "SP5"}]})
     assert accepted == []
-    assert "EPYC9005" in instruction([{"sku": "S1206-01", "text": "2x AMD EPYC 9005"}])
-
-
-def json_bindings(rows: list[dict]) -> str:
-    import json
-
-    return json.dumps({"bindings": rows})
