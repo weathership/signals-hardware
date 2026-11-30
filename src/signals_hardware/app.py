@@ -271,6 +271,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             self._send(200, "text/plain; charset=utf-8", b"ok\n")
             return
+        if path == "/vendors":
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            from signals_hardware.catalog.vendors import page as vendors_page
+
+            self._send(200, "text/html; charset=utf-8", vendors_page())
+            return
         if path == "/inventory":
             if urlparse(self.path).query:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
