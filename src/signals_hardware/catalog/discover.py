@@ -34,8 +34,12 @@ POLL_ATTEMPTS = 60
 SEEDS = (
     {
         "vendor": "colfax",
-        "url": "https://www.colfax-intl.com/Servers/",
-        "include": ["https://www.colfax-intl.com/Servers/**", "https://www.colfax-intl.com/servers/**"],
+        "url": "https://www.colfax-intl.com/ServerList",
+        "include": [
+            "https://www.colfax-intl.com/ServerList",
+            "https://www.colfax-intl.com/Servers/**",
+            "https://www.colfax-intl.com/servers/**",
+        ],
     },
     {
         "vendor": "icc",
@@ -91,9 +95,14 @@ def crawl_request(seed: dict, *, limit: int = PAGE_LIMIT) -> dict:
 
 
 def unexpected(record: dict) -> bool:
-    """A record the crawl did not finish as a titled page."""
+    """A fetched record the crawl did not finish as a titled page.
+
+    ``skipped`` is a link the crawler did not open. It has no content to read.
+    """
     status = str(record.get("status") or "")
     outcome = record.get("outcome")
+    if status == "skipped":
+        return False
     if status in {"errored", "cancelled", "disallowed"}:
         return True
     if outcome not in (None, "success"):
@@ -108,6 +117,8 @@ def products_from_records(vendor: str, records: list[dict], complete) -> tuple[l
     found = []
     notes = []
     for record in records:
+        if str(record.get("status") or "") == "skipped":
+            continue
         if unexpected(record):
             product, note = _from_agent(vendor, record, complete)
             notes.append(note)
@@ -194,9 +205,9 @@ def _from_record(vendor: str, record: dict) -> dict | None:
     url = str((record.get("metadata") or {}).get("url") or record.get("url") or "")
     title = str((record.get("metadata") or {}).get("title") or "").strip()
     sku = _sku(url)
-    if not sku:
+    if not sku or not title:
         return None
-    return _line(vendor, sku, title or sku, url)
+    return _line(vendor, sku, title, url)
 
 
 def _from_agent(vendor: str, record: dict, complete) -> tuple[dict | None, dict]:

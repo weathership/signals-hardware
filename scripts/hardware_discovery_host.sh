@@ -12,7 +12,11 @@ if [ "$USERNAME" = "root" ]; then export USERNAME=rch; fi
 export LOGNAME="${LOGNAME:-$USER}"
 # Metaflow refuses the name root, and its config lives under this home.
 export HOME=/home/rch
-export PATH="${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
+export PATH="/home/rch/.local/bin:/home/rch/.grok/bin:${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
+# ACP reads unexpected crawl records. The binary is static and lives on this home mount.
+if [ -x /home/rch/.local/bin/grok ]; then
+  export HARDWARE_GROK_BIN=/home/rch/.local/bin/grok
+fi
 export HARDWARE_DATABASE_URL="${HARDWARE_DATABASE_URL:-postgresql://rch@127.0.0.1:5600/signals_hardware}"
 export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 

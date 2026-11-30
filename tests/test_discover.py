@@ -6,6 +6,7 @@ import pytest
 
 from signals_hardware.catalog.acp import AcpError
 from signals_hardware.catalog.discover import (
+    SEEDS,
     DiscoveryError,
     browser_token,
     crawl_request,
@@ -26,6 +27,8 @@ def test_the_crawl_request_is_a_bounded_reference_read() -> None:
     assert body["limit"] == 25
     assert body["depth"] == 2
     assert "ai-train" not in body["crawlPurposes"]
+    colfax = next(seed for seed in SEEDS if seed["vendor"] == "colfax")
+    assert colfax["url"] == "https://www.colfax-intl.com/ServerList"
 
 
 def test_a_completed_page_becomes_hidden_hardware_without_acp() -> None:
@@ -50,6 +53,30 @@ def test_a_completed_page_becomes_hidden_hardware_without_acp() -> None:
     assert found[0]["sku"] == "CX9999"
     assert found[0]["hidden"] is True
     assert found[0]["assigned"] is False
+
+
+def test_skipped_links_and_an_untitled_index_are_not_products() -> None:
+    calls = []
+
+    def complete(prompt):
+        calls.append(prompt)
+        return "{}"
+
+    records = [
+        {"url": "https://www.colfax-intl.com/about/contact.aspx", "status": "skipped"},
+        {
+            "url": "https://www.colfax-intl.com/ServerList",
+            "status": "completed",
+            "outcome": "success",
+            "markdown": "many servers",
+            "metadata": {"title": "", "url": "https://www.colfax-intl.com/ServerList"},
+        },
+    ]
+    found, notes = products_from_records("colfax", records, complete)
+    assert found == []
+    assert notes == []
+    assert calls == []
+    assert unexpected(records[0]) is False
 
 
 def test_an_errored_record_asks_acp_and_keeps_only_a_name_on_the_page() -> None:
@@ -140,5 +167,6 @@ def test_the_browser_token_comes_from_secretspec_not_the_script(monkeypatch) -> 
     assert "--provider" in host
     assert "dotenv:///home/rch/local/.env" in host
     assert "0.17.0" in host
+    assert "HARDWARE_GROK_BIN=/home/rch/.local/bin/grok" in host
     assert 'schedule="0 8 * * 1"' in dag
     assert "Bearer" not in host
