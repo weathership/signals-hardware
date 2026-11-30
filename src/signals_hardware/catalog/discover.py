@@ -1,0 +1,300 @@
+"""Survey vendor sites with the Cloudflare Browser Run /crawl endpoint.
+
+The crawl is the primary read. ACP runs only when a record is unexpected:
+an errored outcome, or a completed page with no title and no markdown.
+Every product this survey records is hidden. A SKU a profile role already
+assigns is left unchanged so an offered system is not concealed.
+
+The API token is CLOUDFLARE_BROWSER_USE, injected by secretspec. This
+module does not log the token or the account id.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from urllib.parse import urlparse
+
+from signals_hardware.catalog.acp import AcpError
+from signals_hardware.catalog.extensions import CEREBRAS_URL, GALAXY_URL
+from signals_hardware.catalog.lattice_bill import slug
+from signals_hardware.catalog.profiles import LIQID_URL
+from signals_hardware.catalog.vendor_gather import ICC_COLLECTION
+
+API = "https://api.cloudflare.com/client/v4"
+PAGE_LIMIT = 25
+DEPTH = 2
+POLL_SECONDS = 5
+POLL_ATTEMPTS = 60
+
+# Web catalogs. Massed is an API inventory, not a crawl target.
+SEEDS = (
+    {
+        "vendor": "colfax",
+        "url": "https://www.colfax-intl.com/Servers/",
+        "include": ["https://www.colfax-intl.com/Servers/**", "https://www.colfax-intl.com/servers/**"],
+    },
+    {
+        "vendor": "icc",
+        "url": ICC_COLLECTION,
+        "include": ["https://www.icc-usa.com/products/**", "https://www.icc-usa.com/collections/**"],
+    },
+    {
+        "vendor": "liqid",
+        "url": LIQID_URL,
+        "include": ["https://www.liqid.com/products/**"],
+    },
+    {
+        "vendor": "tenstorrent",
+        "url": GALAXY_URL,
+        "include": ["https://tenstorrent.com/hardware/**"],
+    },
+    {
+        "vendor": "cerebras",
+        "url": CEREBRAS_URL,
+        "include": ["https://www.cerebras.ai/blog/**"],
+    },
+)
+
+
+class DiscoveryError(RuntimeError):
+    """The crawl or the unexpected-content session did not finish."""
+
+
+def browser_token() -> str:
+    token = (os.environ.get("CLOUDFLARE_BROWSER_USE") or "").strip()
+    if not token:
+        raise DiscoveryError("CLOUDFLARE_BROWSER_USE is unset")
+    return token
+
+
+def crawl_request(seed: dict, *, limit: int = PAGE_LIMIT) -> dict:
+    """Body for POST /accounts/{account}/browser-run/crawl."""
+    return {
+        "url": seed["url"],
+        "limit": limit,
+        "depth": DEPTH,
+        "formats": ["markdown"],
+        "render": True,
+        "crawlPurposes": ["search"],
+        "contentUse": "reference",
+        "rejectResourceTypes": ["image", "media", "font"],
+        "options": {
+            "includeExternalLinks": False,
+            "includeSubdomains": False,
+            "includePatterns": list(seed["include"]),
+        },
+    }
+
+
+def unexpected(record: dict) -> bool:
+    """A record the crawl did not finish as a titled page."""
+    status = str(record.get("status") or "")
+    outcome = record.get("outcome")
+    if status in {"errored", "cancelled", "disallowed"}:
+        return True
+    if outcome not in (None, "success"):
+        return True
+    title = ((record.get("metadata") or {}).get("title") or "").strip()
+    markdown = (record.get("markdown") or "").strip()
+    return not title and not markdown
+
+
+def products_from_records(vendor: str, records: list[dict], complete) -> tuple[list[dict], list[dict]]:
+    """Hidden products. complete is called only for unexpected records."""
+    found = []
+    notes = []
+    for record in records:
+        if unexpected(record):
+            product, note = _from_agent(vendor, record, complete)
+            notes.append(note)
+            if product:
+                found.append(product)
+            continue
+        product = _from_record(vendor, record)
+        if product:
+            found.append(product)
+    return found, notes
+
+
+def survey(post, get, complete, sleep=time.sleep) -> dict:
+    """Crawl each seed and return a hidden manifest. post and get hide the token."""
+    lines = []
+    notes = []
+    jobs = []
+    for seed in SEEDS:
+        body = crawl_request(seed)
+        started = post("/browser-run/crawl", body)
+        job = str(started.get("result") or "")
+        if not job:
+            raise DiscoveryError(f"{seed['vendor']} crawl did not return a job id")
+        result = _wait(get, job, sleep)
+        records = list(result.get("records") or [])
+        products, extra = products_from_records(seed["vendor"], records, complete)
+        for row in products:
+            row["hidden"] = True
+            row["assigned"] = False
+        lines.extend(products)
+        notes.extend(extra)
+        jobs.append({"vendor": seed["vendor"], "job": job, "status": result.get("status"), "records": len(records)})
+    return {"lines": lines, "notes": notes, "jobs": jobs}
+
+
+def store_manifest(store, manifest: dict) -> int:
+    """Persist discovered products as hidden. Offered role SKUs stay as they are."""
+    from signals_hardware.catalog.inventory import role_assignments
+
+    offered = role_assignments()
+    stored = 0
+    for line in manifest.get("lines") or []:
+        if (line["vendor"], line["sku"]) in offered:
+            continue
+        store.remember_assignment(line["entity_id"], False, True)
+        stored += 1
+    return stored
+
+
+def live_survey(complete=None) -> dict:
+    """Crawl with CLOUDFLARE_BROWSER_USE. ACP runs only for unexpected records."""
+    from signals_hardware.catalog.acp import complete_with_harness
+
+    token = browser_token()
+    account = _account(token)
+    call = complete or complete_with_harness
+
+    def post(path: str, payload: dict) -> dict:
+        body = _request("POST", f"{API}/accounts/{account}{path}", token, payload)
+        if not body.get("success", True):
+            raise DiscoveryError("Cloudflare crawl was rejected")
+        return body
+
+    def get(path: str) -> dict:
+        body = _request("GET", f"{API}/accounts/{account}{path}", token, None)
+        return body.get("result") or body
+
+    return survey(post, get, call)
+
+
+def _wait(get, job: str, sleep) -> dict:
+    for _ in range(POLL_ATTEMPTS):
+        result = get(f"/browser-run/crawl/{job}?limit=1")
+        status = str(result.get("status") or "")
+        if status and status != "running":
+            if status != "completed":
+                raise DiscoveryError(f"crawl finished as {status}")
+            return get(f"/browser-run/crawl/{job}")
+        sleep(POLL_SECONDS)
+    raise DiscoveryError("crawl did not finish")
+
+
+def _from_record(vendor: str, record: dict) -> dict | None:
+    url = str((record.get("metadata") or {}).get("url") or record.get("url") or "")
+    title = str((record.get("metadata") or {}).get("title") or "").strip()
+    sku = _sku(url)
+    if not sku:
+        return None
+    return _line(vendor, sku, title or sku, url)
+
+
+def _from_agent(vendor: str, record: dict, complete) -> tuple[dict | None, dict]:
+    url = str(record.get("url") or "")
+    prompt = (
+        "A vendor crawl record was unexpected. Decide whether it names a hardware product. "
+        "Reply with one JSON object: {\"offer\": false} or "
+        "{\"offer\": true, \"name\": \"...\", \"sku\": \"...\"}. "
+        "The sku and name must already appear in the record. Do not invent a price, a wattage, or a core count.\n\n"
+        + json.dumps(
+            {
+                "url": url,
+                "status": record.get("status"),
+                "outcome": record.get("outcome"),
+                "title": (record.get("metadata") or {}).get("title"),
+                "markdown": (record.get("markdown") or "")[:1500],
+            }
+        )
+    )
+    try:
+        raw = complete(prompt)
+    except (AcpError, OSError) as exc:
+        raise DiscoveryError("ACP did not answer an unexpected crawl record") from exc
+    parsed = _json_object(raw)
+    note = {"url": url, "offer": bool(parsed.get("offer"))}
+    if not parsed.get("offer"):
+        return None, note
+    name = str(parsed.get("name") or "").strip()
+    sku = str(parsed.get("sku") or "").strip()
+    text = json.dumps(record)
+    if not name or not sku or name not in text or sku not in text:
+        note["offer"] = False
+        return None, note
+    return _line(vendor, sku, name, url), note
+
+
+def _line(vendor: str, sku: str, name: str, url: str) -> dict:
+    return {
+        "entity_id": f"signals-hardware:{vendor}:{slug(sku)}",
+        "vendor": vendor,
+        "sku": sku,
+        "name": name,
+        "hidden": True,
+        "assigned": False,
+        "source": url,
+        "known": "Discovered by the vendor crawl. Hidden until we choose to offer it.",
+    }
+
+
+def _sku(url: str) -> str:
+    path = urlparse(url).path.rstrip("/")
+    if not path:
+        return ""
+    leaf = path.split("/")[-1]
+    if leaf.lower().endswith(".aspx"):
+        leaf = leaf[:-5]
+    return leaf
+
+
+def _json_object(raw: str) -> dict:
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start < 0 or end <= start:
+        raise DiscoveryError("ACP reply was not JSON")
+    try:
+        parsed = json.loads(raw[start : end + 1])
+    except json.JSONDecodeError as exc:
+        raise DiscoveryError("ACP reply was not JSON") from exc
+    if not isinstance(parsed, dict):
+        raise DiscoveryError("ACP reply was not a JSON object")
+    return parsed
+
+
+def _account(token: str) -> str:
+    explicit = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or os.environ.get("ZCFG_ACCOUNT_ID") or "").strip()
+    if explicit:
+        return explicit
+    body = _request("GET", f"{API}/accounts", token, None)
+    accounts = body.get("result") or []
+    if not accounts:
+        raise DiscoveryError("Cloudflare token listed no accounts")
+    return str(accounts[0].get("id") or "")
+
+
+def _request(method: str, url: str, token: str, payload: dict | None) -> dict:
+    data = None if payload is None else json.dumps(payload).encode()
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return json.loads(response.read().decode())
+    except urllib.error.HTTPError as exc:
+        raise DiscoveryError(f"Cloudflare crawl {method} returned {exc.code}") from exc
+    except urllib.error.URLError as exc:
+        raise DiscoveryError("Cloudflare crawl request failed") from exc
+
+

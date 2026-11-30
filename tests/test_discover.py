@@ -1,0 +1,141 @@
+"""Vendor discovery crawl. New hardware is hidden. ACP sees only unexpected records."""
+
+from pathlib import Path
+
+import pytest
+
+from signals_hardware.catalog.acp import AcpError
+from signals_hardware.catalog.discover import (
+    DiscoveryError,
+    browser_token,
+    crawl_request,
+    products_from_records,
+    store_manifest,
+    survey,
+    unexpected,
+)
+from signals_hardware.store import MemoryStore
+
+
+def test_the_crawl_request_is_a_bounded_reference_read() -> None:
+    body = crawl_request({"vendor": "colfax", "url": "https://www.colfax-intl.com/Servers/", "include": ["https://www.colfax-intl.com/Servers/**"]})
+    assert body["url"].startswith("https://www.colfax-intl.com/")
+    assert body["formats"] == ["markdown"]
+    assert body["contentUse"] == "reference"
+    assert body["crawlPurposes"] == ["search"]
+    assert body["limit"] == 25
+    assert body["depth"] == 2
+    assert "ai-train" not in body["crawlPurposes"]
+
+
+def test_a_completed_page_becomes_hidden_hardware_without_acp() -> None:
+    calls = []
+
+    def complete(prompt):
+        calls.append(prompt)
+        return "{}"
+
+    records = [
+        {
+            "url": "https://www.colfax-intl.com/Servers/CX9999.aspx",
+            "status": "completed",
+            "outcome": "success",
+            "markdown": "CX9999 tower",
+            "metadata": {"title": "CX9999", "url": "https://www.colfax-intl.com/Servers/CX9999.aspx"},
+        }
+    ]
+    found, notes = products_from_records("colfax", records, complete)
+    assert calls == []
+    assert notes == []
+    assert found[0]["sku"] == "CX9999"
+    assert found[0]["hidden"] is True
+    assert found[0]["assigned"] is False
+
+
+def test_an_errored_record_asks_acp_and_keeps_only_a_name_on_the_page() -> None:
+    record = {
+        "url": "https://www.icc-usa.com/products/s-99999",
+        "status": "errored",
+        "outcome": "page_error",
+        "markdown": "S-99999 rack server",
+        "metadata": {"title": ""},
+    }
+    assert unexpected(record) is True
+
+    def complete(prompt):
+        assert "unexpected" in prompt
+        return '{"offer": true, "name": "S-99999 rack server", "sku": "S-99999", "watts": 99999}'
+
+    found, notes = products_from_records("icc", [record], complete)
+    assert found[0]["sku"] == "S-99999"
+    assert found[0]["hidden"] is True
+    assert "99999" not in found[0]["known"]
+    assert notes[0]["offer"] is True
+
+
+def test_a_dead_harness_fails_the_unexpected_record() -> None:
+    def complete(prompt):
+        raise AcpError("harness down")
+
+    with pytest.raises(DiscoveryError):
+        products_from_records("liqid", [{"url": "https://www.liqid.com/x", "status": "errored"}], complete)
+
+
+def test_survey_polls_until_completed_and_does_not_hide_an_offered_sku(monkeypatch) -> None:
+    jobs = {}
+
+    def post(path, payload):
+        assert path == "/browser-run/crawl"
+        assert payload["contentUse"] == "reference"
+        job = "job-" + payload["url"].split("/")[2]
+        jobs[job] = payload["url"]
+        return {"result": job}
+
+    def get(path):
+        job = path.split("/")[3].split("?")[0]
+        if "limit=1" in path:
+            return {"status": "completed"}
+        host = jobs[job].split("/")[2]
+        if "colfax" in host:
+            url = "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"
+            sku_title = "CX22865g-X6"
+        else:
+            leaf = host.split(".")[0]
+            url = f"https://{host}/products/{leaf}-board"
+            sku_title = f"{leaf}-board"
+        return {
+            "status": "completed",
+            "records": [
+                {
+                    "url": url,
+                    "status": "completed",
+                    "outcome": "success",
+                    "markdown": sku_title,
+                    "metadata": {"title": sku_title, "url": url},
+                }
+            ],
+        }
+
+    manifest = survey(post, get, lambda prompt: "{}", sleep=lambda _seconds: None)
+    assert len(manifest["jobs"]) == 5
+    store = MemoryStore()
+    stored = store_manifest(store, manifest)
+    hidden = [row for row in store.inventory_stock().values() if row["hidden"]]
+    assert stored == len(hidden)
+    assert all(row["assigned"] is False for row in hidden)
+    offered = [line for line in manifest["lines"] if line["sku"] == "CX22865g-X6"]
+    assert offered and offered[0]["hidden"] is True
+    assert not any(key.endswith("cx22865g-x6") for key in store.inventory_stock())
+
+
+def test_the_browser_token_comes_from_secretspec_not_the_script(monkeypatch) -> None:
+    monkeypatch.delenv("CLOUDFLARE_BROWSER_USE", raising=False)
+    with pytest.raises(DiscoveryError, match="CLOUDFLARE_BROWSER_USE"):
+        browser_token()
+    spec = Path("secretspec.toml").read_text()
+    host = Path("scripts/hardware_discovery_host.sh").read_text()
+    dag = Path("flows/hardware_discovery_dag.py").read_text()
+    assert "CLOUDFLARE_BROWSER_USE" in spec
+    assert "secretspec run" in host
+    assert "schedule=None" in dag
+    assert "Bearer" not in host
