@@ -234,9 +234,32 @@ _ICC_EPYC_SPECS = (
     ("cpu", "1x AMD EPYC 9005, SP5"),
     ("tdp", "Up to 500 W"),
     ("memory", "12 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s"),
+    ("system_gb", "256"),
     ("drives", "12 bays, 12 NVMe, 12 SATA/SAS, 2 M.2"),
     ("expansion", "6 full-height x16 slots"),
     ("power", "3000 W redundant"),
+)
+# AMD collection, 2026-11-30. The card publishes 256 GB and 24 DIMMs.
+# 256 does not divide across 24, so no module size is stored.
+_ICC_1U_SPECS = (
+    ("form", "1U, 1 node"),
+    ("cpu", "2x AMD EPYC 9005, SP5"),
+    ("tdp", "Up to 360 W"),
+    ("memory", "24 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s"),
+    ("system_gb", "256"),
+    ("drives", "12 bays, 12 NVMe, 2 M.2"),
+    ("network", "2x 1GbE"),
+    ("power", "1300 W redundant"),
+)
+# Single-socket 24-bay NVMe server from the same collection.
+_ICC_24NVME_SPECS = (
+    ("form", "2U, 1 node"),
+    ("cpu", "1x AMD EPYC 9005, SP5"),
+    ("tdp", "Up to 500 W"),
+    ("memory", "24 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 4400 MT/s"),
+    ("system_gb", "256"),
+    ("drives", "24 bays, 24 NVMe, 2 M.2"),
+    ("power", "2000 W redundant"),
 )
 _COLFAX_UTILITY_SPECS = (
     ("form", "1U, 1 node"),
@@ -306,6 +329,7 @@ def base_cluster_profile() -> snap.HardwareProfile:
                 ),
             ),
             _money("icc", "S-02123I-001-V10", "https://www.icc-usa.com/products/s-02123i-001-v10", "static", None, _ICC_INTEL_STORAGE_SPECS),
+            _money("icc", "S-02115A-001-V10", "https://www.icc-usa.com/products/s-02115a-001-v10", "static", None, _ICC_24NVME_SPECS),
         ],
     )
     amd = _component(
@@ -320,6 +344,7 @@ def base_cluster_profile() -> snap.HardwareProfile:
         "1U single-socket CPU server. Not an HA master.",
         [
             _money("colfax", "CX1150s-S4-X6", "https://www.colfax-intl.com/Servers/CX1150s-S4-X6", "static", None, _COLFAX_UTILITY_SPECS),
+            _money("icc", "S1206-01", "https://www.icc-usa.com/products/s1206-01", "static", None, _ICC_1U_SPECS),
         ],
     )
     return snap.HardwareProfile(

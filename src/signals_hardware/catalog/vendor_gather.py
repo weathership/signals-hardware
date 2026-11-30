@@ -35,6 +35,8 @@ ICC_CPU_URLS = (
     "https://www.icc-usa.com/products/m-02414a-001-v10",
     "https://www.icc-usa.com/products/s-02124a-002-v10",
     "https://www.icc-usa.com/products/s-02123i-001-v10",
+    "https://www.icc-usa.com/products/s1206-01",
+    "https://www.icc-usa.com/products/s-02115a-001-v10",
 )
 COLFAX_PRODUCTS: tuple[tuple[str, str], ...] = (
     ("CX22865g-X6", "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"),

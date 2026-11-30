@@ -50,6 +50,9 @@ def test_the_base_cluster_is_cpu_only_and_keeps_each_vendor_spec() -> None:
     assert not by_sku["M-02413I-001-V10"].HasField("price_cents")
     utility = next(row for row in profile.components if row.role == "utility")
     assert utility.fulfillments[0].sku == "CX1150s-S4-X6"
+    icc_1u = next(item for item in utility.fulfillments if item.sku == "S1206-01")
+    assert _specs(icc_1u)["system_gb"] == "256"
+    assert "1U, 1 node" in _specs(icc_1u)["form"]
     assert "Not an HA master" in _specs(utility.fulfillments[0])["role"]
     assert "144" in _specs(utility.fulfillments[0])["cpu_cores"]
     assert "24 TB" in _specs(utility.fulfillments[0])["drive_menu"]
@@ -68,6 +71,7 @@ def test_the_base_cluster_is_cpu_only_and_keeps_each_vendor_spec() -> None:
     assert amd.fulfillments[0].sku == "G4101-01"
     assert "EPYC 9005" in amd_specs["cpu"]
     assert "12 DDR5 DIMM sockets" in amd_specs["memory"]
+    assert amd_specs["system_gb"] == "256"
     assert amd_specs["expansion"] == "6 full-height x16 slots"
     assert "dimm size" not in amd_specs
     assert not amd.fulfillments[0].HasField("price_cents")

@@ -18,13 +18,15 @@ def test_drive_and_memory_gaps_stay_unpublished() -> None:
     ozone = _row("Ozone datanode", "disks")
     assert "15.36" in ozone.colfax
     assert "16 TB is not" in ozone.colfax
-    assert "not on the page" in ozone.icc
+    assert "cannot be checked" in ozone.icc
+    assert "24 bays" in ozone.icc
     meta = _row("Ozone master", "meta disks")
     assert "4 TB is not" in meta.colfax
     database = _row("PostgreSQL", "admin database")
     assert "500 GB" in database.published
     assert "480 GB" in database.colfax
     assert "standby" in database.colfax
-    assert "no 1U" in database.icc
-    assert "256 GB" in _row("Ozone master", "memory").published
+    assert "S1206-01" in database.icc
+    assert "256 GB" in _row("Ozone master", "memory").icc
+    assert "128 GB" in _row("Impala daemon", "memory").icc
     assert "does not divide" in _row("Impala daemon", "memory").icc

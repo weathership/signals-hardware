@@ -1,10 +1,11 @@
 """Colfax menus, ICC pages, and the Cloudera service minimums.
 
-ICC product pages publish sockets, DIMM slots, and bay counts. They do not
-publish a CPU core count or a DIMM size. The CX22865 node list does not
-open, so that chassis is in the same unpublished set. A menu ceiling is the
-largest published module times the published socket count. It is not an
-installed configuration.
+ICC's AMD collection publishes system memory, DIMM counts, bay counts, and
+watts on each card: https://www.icc-usa.com/collections/amd-servers
+Most cards say 256 GB. CG480-S6053 says 128 GB. Those totals do not divide
+evenly across the published DIMM counts, so the module size stays
+unpublished. The collection does not publish a core count. The CX22865 node
+list does not open, so that chassis is in the same unpublished set for cores.
 
 Self-support stores bytes in Ceph. From the supported stop, Ozone is the
 store. Production does not use Cloudera's embedded PostgreSQL. Weathership
@@ -83,7 +84,7 @@ def crosswalk() -> tuple[Row, ...]:
             "memory",
             "Native memory minimum 32 GB, recommended 128 GB, plus a JVM heap of at least 4 GB.",
             "The largest module on CX1150, CX21460, and CX2275 is 128 GB. One module equals the daemon recommendation and leaves the heap and the operating system unpublished.",
-            "ICC publishes DIMM slot counts and a speed. It does not publish a module size, so the gigabytes are open. The G4101 title says 256 GB and the page does not divide that across 12 sockets.",
+            "The AMD collection publishes 256 GB on most cards, and 128 GB on CG480-S6053. 256 GB is above the 128 GB recommendation. 256 does not divide across 12 or 24 DIMMs, so the module size stays unpublished.",
             IMPALA,
         ),
         Row(
@@ -91,7 +92,7 @@ def crosswalk() -> tuple[Row, ...]:
             "memory",
             "256 GB on the master node. Service heap 64 GB.",
             "Two 128 GB modules from the Colfax menu reach 256 GB. CX1150 has 8 sockets, CX21460 has 12, and CX2275 has 12 on each CPU.",
-            "Module size is unpublished, so 256 GB cannot be checked. Slot counts are 12 or 16 per worker node and 24 or 32 on the storage servers.",
+            "S1206-01, S-02115A-001-V10, and the other 256 GB titles meet the 256 GB master row. CG480-S6053 publishes 128 GB and does not. The module size is still unpublished.",
             OZONE,
         ),
         Row(
@@ -107,7 +108,7 @@ def crosswalk() -> tuple[Row, ...]:
             "disks",
             "24 data disks of 16 TB, for the published no-compute and mixed datanode rows. Minimum 9 datanodes for erasure coding RS(6,3).",
             "CX2275 publishes 24 NVMe bays. The menu sizes are 1.92, 3.84, 7.68, and 15.36 TB. 16 TB is not on that menu.",
-            "S-02124A publishes 24 bays and 16 NVMe. Drive capacity is not on the page.",
+            "S-02124A and S-02115A-001-V10 each publish 24 bays. Drive capacity is not on the page, so 16 TB cannot be checked.",
             OZONE,
         ),
         Row(
@@ -122,8 +123,8 @@ def crosswalk() -> tuple[Row, ...]:
             "PostgreSQL",
             "admin database",
             "Production uses an external database. The embedded PostgreSQL is not supported there. At least 500 GB. HA must present one active database. Latency under 10 ms.",
-            "CX1150's 480 GB M.2 is under 500 GB. The 960 GB M.2 and every SATA disk, from 8 TB, meet 500 GB. Weathership runs two of these 1U servers, one active and one standby.",
-            "No ICC page publishes a drive capacity, so 500 GB cannot be checked. The shortlist has no 1U server.",
+            "CX1150's 480 GB M.2 is under 500 GB. The 960 GB M.2 and every SATA disk, from 8 TB, meet 500 GB. Weathership runs two 1U servers, one active and one standby.",
+            "S1206-01 is a 1U dual-socket EPYC 9005 with 256 GB and 12 NVMe bays. Drive capacity is not published, so 500 GB cannot be checked.",
             DATABASE,
         ),
     )
