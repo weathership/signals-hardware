@@ -192,6 +192,8 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     assert plain["published_power_w"] <= 1_000_000
     assert "80" in plain["summary"]
     assert "not purchased" in plain["summary"]
+    assert "HermiT" in plain["summary"]
+    assert "16 cores" in plain["summary"]
     assert plain["power_graph"][0]["published"] is False
     assert plain["power_graph"][1]["published"] is False
     counts = {}

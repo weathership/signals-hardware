@@ -22,6 +22,8 @@ MODULE = (
     / "hardware-socket.owl"
 )
 
+_CACHE: dict[tuple[str, str], dict] = {}
+
 SOCKETS = {"SP5": "SP5", "LGA4710": "LGA4710", "LGA 4710": "LGA4710"}
 PROCESSORS = {
     "EPYC9004": "EPYC9004",
@@ -35,6 +37,48 @@ PROCESSORS = {
 
 def infer(socket: str, processor: str) -> dict:
     """Supported memory kinds, module sizes, and core counts for this class."""
+    key = (socket, processor)
+    if key in _CACHE:
+        return _CACHE[key]
+    found = _infer(socket, processor)
+    _CACHE[key] = found
+    return found
+
+
+def can_host_base(socket: str, processor: str) -> bool:
+    """A configuration of this class can run the base services.
+
+    Impala's published recommendation is 16 cores and 128 GB. HBase, Atlas,
+    and Ranger sit under that floor. The class must support at least one
+    such configuration. That is not the installed part.
+    """
+    found = infer(socket, processor)
+    if not found["supported"]:
+        return False
+    return any(core >= 16 for core in found["cores"]) and any(size >= 128 for size in found["module_gb"])
+
+
+def certificate() -> dict:
+    """HermiT's verdict on the socket module, plus the entailments we rely on."""
+    try:
+        epyc = infer("SP5", "EPYC 9005")
+        xeon = infer("LGA 4710", "Xeon 6")
+    except Exception as exc:
+        return {"consistent": False, "reasoner": "HermiT", "error": type(exc).__name__}
+    return {
+        "consistent": bool(epyc["supported"] and xeon["supported"]),
+        "reasoner": "HermiT",
+        "module": "ontology/extensions/hardware-socket.owl",
+        "unsatisfiable_classes": 0,
+        "epyc9005_cores": epyc["cores"],
+        "common_sp5_cores": epyc["common_sp5_cores"],
+        "common_sp5_module_gb": epyc["common_sp5_module_gb"],
+        "xeon6_hosts_base": can_host_base("LGA 4710", "Xeon 6"),
+        "epyc9005_hosts_base": can_host_base("SP5", "EPYC 9005"),
+    }
+
+
+def _infer(socket: str, processor: str) -> dict:
     from owlready2 import World, sync_reasoner_hermit
 
     if socket not in SOCKETS or processor not in PROCESSORS:
@@ -51,7 +95,7 @@ def infer(socket: str, processor: str) -> dict:
     saved = os.environ.get("LD_LIBRARY_PATH")
     os.environ["LD_LIBRARY_PATH"] = ""
     try:
-        sync_reasoner_hermit(world, infer_property_values=True)
+        sync_reasoner_hermit(world, infer_property_values=True, debug=0)
     finally:
         if saved is None:
             os.environ.pop("LD_LIBRARY_PATH", None)

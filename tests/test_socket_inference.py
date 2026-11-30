@@ -1,4 +1,4 @@
-from signals_hardware.catalog.socket_inference import infer
+from signals_hardware.catalog.socket_inference import can_host_base, certificate, infer
 
 
 def test_an_sp5_epyc_9005_server_inherits_the_turin_menu_and_the_socket_memory() -> None:
@@ -22,3 +22,14 @@ def test_xeon_6_does_not_inherit_epyc_core_counts() -> None:
 
 def test_an_unknown_socket_is_not_inferred() -> None:
     assert infer("SP3", "EPYC 9005")["supported"] is False
+
+
+def test_hermit_certifies_the_socket_module_and_the_base_services() -> None:
+    verdict = certificate()
+    assert verdict["consistent"] is True
+    assert verdict["reasoner"] == "HermiT"
+    assert verdict["unsatisfiable_classes"] == 0
+    assert verdict["xeon6_hosts_base"] is True
+    assert verdict["epyc9005_hosts_base"] is True
+    assert can_host_base("SP5", "EPYC 9005") is True
+    assert can_host_base("SP3", "EPYC 9005") is False

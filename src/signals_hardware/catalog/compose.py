@@ -89,6 +89,8 @@ class Candidate:
     hosts: int = 1
     sockets: int = 0
     dimm_slots: int = 0
+    service_cores: int = 0
+    service_module_gb: int = 0
     slots: tuple[Slot, ...] = field(default_factory=tuple)
 
     @property
@@ -243,6 +245,37 @@ def _index(snapshot: snap.VendorSnapshot):
     return indexed
 
 
+def _service_support(specs: list[dict]) -> bool | None | tuple[int, int]:
+    """Whether HermiT says this processor class can host the base services.
+
+    None means the page does not name a class, so the check stays open.
+    False means the class has no core and module configuration that covers
+    Impala's 16 cores and 128 GB. A pair is the largest supported core count
+    and module size.
+    """
+    text = " ".join(item["value"] for item in specs).lower()
+    if "epyc 9004/9005" in text or ("epyc 9004" in text and "epyc 9005" in text):
+        socket, processor, common = "SP5", "EPYC 9005", True
+    elif "epyc 9005" in text:
+        socket, processor, common = "SP5", "EPYC 9005", False
+    elif "epyc 9004" in text:
+        socket, processor, common = "SP5", "EPYC 9004", False
+    elif "xeon 6" in text or "lga 4710" in text:
+        socket, processor, common = "LGA 4710", "Xeon 6", False
+    else:
+        return None
+    from signals_hardware.catalog.socket_inference import can_host_base, infer
+
+    if not can_host_base(socket, processor):
+        return False
+    found = infer(socket, processor)
+    cores = found["common_sp5_cores"] if common else found["cores"]
+    modules = found["common_sp5_module_gb"] if common else found["module_gb"]
+    if not any(core >= 16 for core in cores) or not any(size >= 128 for size in modules):
+        return False
+    return max(cores), max(modules)
+
+
 def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], list[dict]]:
     """Placeable systems, and the shelf rows that cannot be placed."""
     indexed = _index(snapshot)
@@ -259,7 +292,19 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
             continue
         rack_u, power_w = _envelope(asset)
         nodes = published_hosts(_specs(asset)) or 1
-        sockets, dimm_slots = published_capability(_specs(asset), nodes)
+        specs = _specs(asset)
+        sockets, dimm_slots = published_capability(specs, nodes)
+        realized = _service_support(specs) if role == "worker" else None
+        if realized is False:
+            refused.append(
+                {
+                    "vendor": row.provenance.data_type,
+                    "sku": row.ontology.specific_type,
+                    "role": role,
+                    "reason": "no supported core and DIMM configuration covers the Cloudera base services",
+                }
+            )
+            continue
         if rack_u is None or power_w is None:
             refused.append(
                 {
@@ -270,6 +315,7 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
                 }
             )
             continue
+        service_cores, service_module_gb = realized if isinstance(realized, tuple) else (0, 0)
         placeable.append(
             Candidate(
                 entity_id=row.entity_id,
@@ -284,6 +330,8 @@ def candidates_from(snapshot: snap.VendorSnapshot) -> tuple[list[Candidate], lis
                 hosts=nodes,
                 sockets=sockets,
                 dimm_slots=dimm_slots,
+                service_cores=service_cores,
+                service_module_gb=service_module_gb,
                 slots=_slots(row, indexed),
             )
         )
@@ -625,6 +673,8 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
                     "hosts": item.hosts,
                     "sockets": item.sockets,
                     "dimm_slots": item.dimm_slots,
+                    "service_cores": item.service_cores,
+                    "service_module_gb": item.service_module_gb,
                     "options": options,
                 }
             )
@@ -681,6 +731,14 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
     nodes = sum(row["quantity"] * row["hosts"] for row in lines if row["role"] == "worker")
     worker_u = sum(row["quantity"] * row["rack_u"] for row in lines if row["role"] == "worker")
     occupy = f"One worker system occupies each of {racks} racks." if spanned else f"The cluster uses {racks_used} of {racks} racks."
+    hosted = [row for row in lines if row["role"] == "worker" and row["service_cores"]]
+    hermit_note = ""
+    if hosted:
+        hermit_note = (
+            f" HermiT: the worker class supports up to {max(row['service_cores'] for row in hosted)} cores"
+            f" and {max(row['service_module_gb'] for row in hosted)} GB modules,"
+            f" which covers Impala's 16 cores and 128 GB."
+        )
     summary = (
         f"{occupy} "
         f"Worker systems publish {sockets} sockets across {nodes} nodes in {worker_u}U. "
@@ -689,7 +747,7 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         f"Utility hosts {layout['utility']}, gateway hosts {layout['gateway']}. "
         f"Published lines sum to {money(published_cents)}. "
         f"{power_note} "
-        f"Base CPU servers stay on the bill.{gpu_note}{price_note}"
+        f"Base CPU servers stay on the bill.{gpu_note}{price_note}{hermit_note}"
     )
     return {
         "available": True,
