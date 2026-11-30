@@ -146,6 +146,24 @@ def test_the_admin_page_publishes_a_facility(monkeypatch) -> None:
         httpd.shutdown()
 
 
+def test_the_seed_uses_the_faa_airport_reference_point() -> None:
+    from pathlib import Path
+
+    from signals_hardware.flows.facility_seed_flow import AIRPORT_LATITUDE, AIRPORT_LONGITUDE, FACILITY_NAME
+
+    # 38-48-51.1000N 106-07-14.2000W
+    assert AIRPORT_LATITUDE == 38 + 48 / 60 + 51.1 / 3600
+    assert AIRPORT_LONGITUDE == -(106 + 7 / 60 + 14.2 / 3600)
+    assert FACILITY_NAME == "Buena Vista"
+    dag = Path("flows/hardware_facility_seed_dag.py").read_text()
+    host = Path("scripts/facility_seed_host.sh").read_text()
+    assert 'schedule=None' in dag
+    assert "KubernetesPodOperator" in dag
+    assert 'namespace="metaflow"' in dag
+    assert "HARDWARE_DATABASE_URL" in host
+    assert "facility_seed_flow.py" in host
+
+
 class _Context:
     def __init__(self) -> None:
         self.code = None
