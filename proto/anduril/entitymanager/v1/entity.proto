@@ -5,8 +5,9 @@ syntax = "proto3";
 // (entity.pub.proto, ontology.pub.proto, relationship.pub.proto,
 // types.pub.proto, anduril/ontology/v1/type.pub.proto).
 // This file is the subset we serialize. It does not add fields.
-// no_expiry is not in that proto. location (field 6) and expiry_time
-// (field 5) stay unset until a site and a publish clock exist.
+// location (field 6) is set for a Procurement and Commissioning facility.
+// no_expiry (field 43) marks that facility as long-lived. Gathered inventory
+// leaves both unset. expiry_time (field 5) stays unset.
 
 package anduril.entitymanager.v1;
 
@@ -46,12 +47,26 @@ message Entity {
   string description = 2;
   bool is_live = 3;
   google.protobuf.Timestamp created_time = 4;
+  google.protobuf.Timestamp expiry_time = 5;
+  Location location = 6;
   Aliases aliases = 7;
   MilView mil_view = 10;
   Ontology ontology = 11;
   Provenance provenance = 12;
   Indicators indicators = 14;
   Relationships relationships = 33;
+  bool no_expiry = 43;
+}
+
+// WGS84 point. Field numbers match anduril.entitymanager.v1.Position.
+message Position {
+  double latitude_degrees = 1;
+  double longitude_degrees = 2;
+  google.protobuf.DoubleValue altitude_hae_meters = 3;
+}
+
+message Location {
+  Position position = 1;
 }
 
 message Aliases {

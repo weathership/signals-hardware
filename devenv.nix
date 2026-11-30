@@ -16,7 +16,15 @@
     package = pkgs.postgresql_16;
     port = 5600;
     listen_addresses = "127.0.0.1";
-    initialDatabases = [{ name = "signals_hardware"; }];
+    extensions = extensions: [ extensions.postgis ];
+    initialDatabases = [
+      {
+        name = "signals_hardware";
+        initialSQL = ''
+          CREATE EXTENSION IF NOT EXISTS postgis;
+        '';
+      }
+    ];
   };
   packages = with pkgs; [
     curl

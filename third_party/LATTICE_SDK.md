@@ -15,7 +15,6 @@ tree lives at `build/lattice-sdk/`. `./build/` is gitignored. The checker
 compiles that tree in a private descriptor pool so it does not collide with
 the subset message this repo serializes.
 
-`signals.hardware.v1` stays the snapshot envelope. Copying the official
-entity into that protocol is a later change. Until then, a missing
-`location` or a missing `expiry_time` / `no_expiry` is reported and left
-unset.
+`signals.hardware.v1` stays the snapshot envelope. A Procurement and
+Commissioning facility sets `location` and `no_expiry` on the entity bytes.
+Gathered inventory leaves both unset, and the checker reports those gaps.

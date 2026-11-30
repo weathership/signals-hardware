@@ -166,8 +166,11 @@ def _open_api():
                 time.sleep(0.5)
         else:
             raise SystemExit(f"postgres not ready: {last}")
-    api = ConfigApi(open_store())
-    return api, (native_config(api),)
+    store = open_store()
+    api = ConfigApi(store)
+    from signals_hardware.facility_exchange import native_facilities
+
+    return api, (native_config(api), native_facilities(store))
 
 
 def main() -> None:

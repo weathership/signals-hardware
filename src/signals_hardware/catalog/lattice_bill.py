@@ -7,10 +7,10 @@ sdg-corpora/vocabulary/domain-concepts.ttl. Parts and the shipping
 container use MFG_STRUCTURE. A capability uses MFG_REQUIREMENT.
 
 Captured measurements use wrapper fields. An unset wrapper is not a
-published zero. location (Entity field 6) and expiry_time (field 5) stay
-unset until a site and a publish clock exist. This proto has no no_expiry
-field, so one is not invented. lattice_conform parses these bytes with the
-official SDK schema and reports those gaps. signals.hardware.v1 is unchanged.
+published zero. Gathered inventory leaves location (field 6), expiry_time
+(field 5), and no_expiry (field 43) unset. A Procurement and Commissioning
+facility sets location and no_expiry. lattice_conform parses these bytes
+with the official SDK schema. signals.hardware.v1 does not declare Entity.
 """
 
 from __future__ import annotations

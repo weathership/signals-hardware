@@ -26,39 +26,43 @@ from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__
 from google.protobuf import wrappers_pb2 as google_dot_protobuf_dot_wrappers__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n%anduril/entitymanager/v1/entity.proto\x12\x18\x61nduril.entitymanager.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/wrappers.proto\"\xc6\x03\n\x06\x45ntity\x12\x11\n\tentity_id\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x02 \x01(\t\x12\x0f\n\x07is_live\x18\x03 \x01(\x08\x12\x30\n\x0c\x63reated_time\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x32\n\x07\x61liases\x18\x07 \x01(\x0b\x32!.anduril.entitymanager.v1.Aliases\x12\x33\n\x08mil_view\x18\n \x01(\x0b\x32!.anduril.entitymanager.v1.MilView\x12\x34\n\x08ontology\x18\x0b \x01(\x0b\x32\".anduril.entitymanager.v1.Ontology\x12\x38\n\nprovenance\x18\x0c \x01(\x0b\x32$.anduril.entitymanager.v1.Provenance\x12\x38\n\nindicators\x18\x0e \x01(\x0b\x32$.anduril.entitymanager.v1.Indicators\x12>\n\rrelationships\x18! \x01(\x0b\x32\'.anduril.entitymanager.v1.Relationships\"\x17\n\x07\x41liases\x12\x0c\n\x04name\x18\x02 \x01(\t\"\x81\x01\n\x07MilView\x12:\n\x0b\x64isposition\x18\x01 \x01(\x0e\x32%.anduril.entitymanager.v1.Disposition\x12:\n\x0b\x65nvironment\x18\x02 \x01(\x0e\x32%.anduril.entitymanager.v1.Environment\"n\n\x08Ontology\x12\x34\n\x08template\x18\x02 \x01(\x0e\x32\".anduril.entitymanager.v1.Template\x12\x15\n\rplatform_type\x18\x03 \x01(\t\x12\x15\n\rspecific_type\x18\x04 \x01(\t\"\xa0\x01\n\nProvenance\x12\x36\n\x12source_update_time\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\tsource_id\x18\x03 \x01(\t\x12\x1a\n\x12source_description\x18\x04 \x01(\t\x12\x18\n\x10integration_name\x18\x05 \x01(\t\x12\x11\n\tdata_type\x18\x06 \x01(\t\";\n\nIndicators\x12-\n\tsimulated\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.BoolValue\"N\n\rRelationships\x12=\n\rrelationships\x18\x01 \x03(\x0b\x32&.anduril.entitymanager.v1.Relationship\"\x89\x01\n\x0cRelationship\x12\x19\n\x11related_entity_id\x18\x01 \x01(\t\x12\x17\n\x0frelationship_id\x18\x02 \x01(\t\x12\x45\n\x11relationship_type\x18\x03 \x01(\x0b\x32*.anduril.entitymanager.v1.RelationshipType\"\x96\x01\n\x10RelationshipType\x12;\n\x0bgroup_child\x18\x04 \x01(\x0b\x32$.anduril.entitymanager.v1.GroupChildH\x00\x12=\n\x0cgroup_parent\x18\x05 \x01(\x0b\x32%.anduril.entitymanager.v1.GroupParentH\x00\x42\x06\n\x04type\"\x0c\n\nGroupChild\"\r\n\x0bGroupParent*\xa2\x01\n\x08Template\x12\x14\n\x10TEMPLATE_INVALID\x10\x00\x12\x12\n\x0eTEMPLATE_TRACK\x10\x01\x12%\n!TEMPLATE_SENSOR_POINT_OF_INTEREST\x10\x02\x12\x12\n\x0eTEMPLATE_ASSET\x10\x03\x12\x10\n\x0cTEMPLATE_GEO\x10\x04\x12\x1f\n\x1bTEMPLATE_SIGNAL_OF_INTEREST\x10\x05*\xc9\x01\n\x0b\x44isposition\x12\x17\n\x13\x44ISPOSITION_UNKNOWN\x10\x00\x12\x18\n\x14\x44ISPOSITION_FRIENDLY\x10\x01\x12\x17\n\x13\x44ISPOSITION_HOSTILE\x10\x02\x12\x1a\n\x16\x44ISPOSITION_SUSPICIOUS\x10\x03\x12 \n\x1c\x44ISPOSITION_ASSUMED_FRIENDLY\x10\x04\x12\x17\n\x13\x44ISPOSITION_NEUTRAL\x10\x05\x12\x17\n\x13\x44ISPOSITION_PENDING\x10\x06*\x9e\x01\n\x0b\x45nvironment\x12\x17\n\x13\x45NVIRONMENT_UNKNOWN\x10\x00\x12\x13\n\x0f\x45NVIRONMENT_AIR\x10\x01\x12\x17\n\x13\x45NVIRONMENT_SURFACE\x10\x02\x12\x1b\n\x17\x45NVIRONMENT_SUB_SURFACE\x10\x03\x12\x14\n\x10\x45NVIRONMENT_LAND\x10\x04\x12\x15\n\x11\x45NVIRONMENT_SPACE\x10\x05\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n%anduril/entitymanager/v1/entity.proto\x12\x18\x61nduril.entitymanager.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/wrappers.proto\"\xc0\x04\n\x06\x45ntity\x12\x11\n\tentity_id\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x02 \x01(\t\x12\x0f\n\x07is_live\x18\x03 \x01(\x08\x12\x30\n\x0c\x63reated_time\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12/\n\x0b\x65xpiry_time\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x34\n\x08location\x18\x06 \x01(\x0b\x32\".anduril.entitymanager.v1.Location\x12\x32\n\x07\x61liases\x18\x07 \x01(\x0b\x32!.anduril.entitymanager.v1.Aliases\x12\x33\n\x08mil_view\x18\n \x01(\x0b\x32!.anduril.entitymanager.v1.MilView\x12\x34\n\x08ontology\x18\x0b \x01(\x0b\x32\".anduril.entitymanager.v1.Ontology\x12\x38\n\nprovenance\x18\x0c \x01(\x0b\x32$.anduril.entitymanager.v1.Provenance\x12\x38\n\nindicators\x18\x0e \x01(\x0b\x32$.anduril.entitymanager.v1.Indicators\x12>\n\rrelationships\x18! \x01(\x0b\x32\'.anduril.entitymanager.v1.Relationships\x12\x11\n\tno_expiry\x18+ \x01(\x08\"z\n\x08Position\x12\x18\n\x10latitude_degrees\x18\x01 \x01(\x01\x12\x19\n\x11longitude_degrees\x18\x02 \x01(\x01\x12\x39\n\x13\x61ltitude_hae_meters\x18\x03 \x01(\x0b\x32\x1c.google.protobuf.DoubleValue\"@\n\x08Location\x12\x34\n\x08position\x18\x01 \x01(\x0b\x32\".anduril.entitymanager.v1.Position\"\x17\n\x07\x41liases\x12\x0c\n\x04name\x18\x02 \x01(\t\"\x81\x01\n\x07MilView\x12:\n\x0b\x64isposition\x18\x01 \x01(\x0e\x32%.anduril.entitymanager.v1.Disposition\x12:\n\x0b\x65nvironment\x18\x02 \x01(\x0e\x32%.anduril.entitymanager.v1.Environment\"n\n\x08Ontology\x12\x34\n\x08template\x18\x02 \x01(\x0e\x32\".anduril.entitymanager.v1.Template\x12\x15\n\rplatform_type\x18\x03 \x01(\t\x12\x15\n\rspecific_type\x18\x04 \x01(\t\"\xa0\x01\n\nProvenance\x12\x36\n\x12source_update_time\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x11\n\tsource_id\x18\x03 \x01(\t\x12\x1a\n\x12source_description\x18\x04 \x01(\t\x12\x18\n\x10integration_name\x18\x05 \x01(\t\x12\x11\n\tdata_type\x18\x06 \x01(\t\";\n\nIndicators\x12-\n\tsimulated\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.BoolValue\"N\n\rRelationships\x12=\n\rrelationships\x18\x01 \x03(\x0b\x32&.anduril.entitymanager.v1.Relationship\"\x89\x01\n\x0cRelationship\x12\x19\n\x11related_entity_id\x18\x01 \x01(\t\x12\x17\n\x0frelationship_id\x18\x02 \x01(\t\x12\x45\n\x11relationship_type\x18\x03 \x01(\x0b\x32*.anduril.entitymanager.v1.RelationshipType\"\x96\x01\n\x10RelationshipType\x12;\n\x0bgroup_child\x18\x04 \x01(\x0b\x32$.anduril.entitymanager.v1.GroupChildH\x00\x12=\n\x0cgroup_parent\x18\x05 \x01(\x0b\x32%.anduril.entitymanager.v1.GroupParentH\x00\x42\x06\n\x04type\"\x0c\n\nGroupChild\"\r\n\x0bGroupParent*\xa2\x01\n\x08Template\x12\x14\n\x10TEMPLATE_INVALID\x10\x00\x12\x12\n\x0eTEMPLATE_TRACK\x10\x01\x12%\n!TEMPLATE_SENSOR_POINT_OF_INTEREST\x10\x02\x12\x12\n\x0eTEMPLATE_ASSET\x10\x03\x12\x10\n\x0cTEMPLATE_GEO\x10\x04\x12\x1f\n\x1bTEMPLATE_SIGNAL_OF_INTEREST\x10\x05*\xc9\x01\n\x0b\x44isposition\x12\x17\n\x13\x44ISPOSITION_UNKNOWN\x10\x00\x12\x18\n\x14\x44ISPOSITION_FRIENDLY\x10\x01\x12\x17\n\x13\x44ISPOSITION_HOSTILE\x10\x02\x12\x1a\n\x16\x44ISPOSITION_SUSPICIOUS\x10\x03\x12 \n\x1c\x44ISPOSITION_ASSUMED_FRIENDLY\x10\x04\x12\x17\n\x13\x44ISPOSITION_NEUTRAL\x10\x05\x12\x17\n\x13\x44ISPOSITION_PENDING\x10\x06*\x9e\x01\n\x0b\x45nvironment\x12\x17\n\x13\x45NVIRONMENT_UNKNOWN\x10\x00\x12\x13\n\x0f\x45NVIRONMENT_AIR\x10\x01\x12\x17\n\x13\x45NVIRONMENT_SURFACE\x10\x02\x12\x1b\n\x17\x45NVIRONMENT_SUB_SURFACE\x10\x03\x12\x14\n\x10\x45NVIRONMENT_LAND\x10\x04\x12\x15\n\x11\x45NVIRONMENT_SPACE\x10\x05\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'anduril.entitymanager.v1.entity_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_TEMPLATE']._serialized_start=1485
-  _globals['_TEMPLATE']._serialized_end=1647
-  _globals['_DISPOSITION']._serialized_start=1650
-  _globals['_DISPOSITION']._serialized_end=1851
-  _globals['_ENVIRONMENT']._serialized_start=1854
-  _globals['_ENVIRONMENT']._serialized_end=2012
+  _globals['_TEMPLATE']._serialized_start=1797
+  _globals['_TEMPLATE']._serialized_end=1959
+  _globals['_DISPOSITION']._serialized_start=1962
+  _globals['_DISPOSITION']._serialized_end=2163
+  _globals['_ENVIRONMENT']._serialized_start=2166
+  _globals['_ENVIRONMENT']._serialized_end=2324
   _globals['_ENTITY']._serialized_start=133
-  _globals['_ENTITY']._serialized_end=587
-  _globals['_ALIASES']._serialized_start=589
-  _globals['_ALIASES']._serialized_end=612
-  _globals['_MILVIEW']._serialized_start=615
-  _globals['_MILVIEW']._serialized_end=744
-  _globals['_ONTOLOGY']._serialized_start=746
-  _globals['_ONTOLOGY']._serialized_end=856
-  _globals['_PROVENANCE']._serialized_start=859
-  _globals['_PROVENANCE']._serialized_end=1019
-  _globals['_INDICATORS']._serialized_start=1021
-  _globals['_INDICATORS']._serialized_end=1080
-  _globals['_RELATIONSHIPS']._serialized_start=1082
-  _globals['_RELATIONSHIPS']._serialized_end=1160
-  _globals['_RELATIONSHIP']._serialized_start=1163
-  _globals['_RELATIONSHIP']._serialized_end=1300
-  _globals['_RELATIONSHIPTYPE']._serialized_start=1303
-  _globals['_RELATIONSHIPTYPE']._serialized_end=1453
-  _globals['_GROUPCHILD']._serialized_start=1455
-  _globals['_GROUPCHILD']._serialized_end=1467
-  _globals['_GROUPPARENT']._serialized_start=1469
-  _globals['_GROUPPARENT']._serialized_end=1482
+  _globals['_ENTITY']._serialized_end=709
+  _globals['_POSITION']._serialized_start=711
+  _globals['_POSITION']._serialized_end=833
+  _globals['_LOCATION']._serialized_start=835
+  _globals['_LOCATION']._serialized_end=899
+  _globals['_ALIASES']._serialized_start=901
+  _globals['_ALIASES']._serialized_end=924
+  _globals['_MILVIEW']._serialized_start=927
+  _globals['_MILVIEW']._serialized_end=1056
+  _globals['_ONTOLOGY']._serialized_start=1058
+  _globals['_ONTOLOGY']._serialized_end=1168
+  _globals['_PROVENANCE']._serialized_start=1171
+  _globals['_PROVENANCE']._serialized_end=1331
+  _globals['_INDICATORS']._serialized_start=1333
+  _globals['_INDICATORS']._serialized_end=1392
+  _globals['_RELATIONSHIPS']._serialized_start=1394
+  _globals['_RELATIONSHIPS']._serialized_end=1472
+  _globals['_RELATIONSHIP']._serialized_start=1475
+  _globals['_RELATIONSHIP']._serialized_end=1612
+  _globals['_RELATIONSHIPTYPE']._serialized_start=1615
+  _globals['_RELATIONSHIPTYPE']._serialized_end=1765
+  _globals['_GROUPCHILD']._serialized_start=1767
+  _globals['_GROUPCHILD']._serialized_end=1779
+  _globals['_GROUPPARENT']._serialized_start=1781
+  _globals['_GROUPPARENT']._serialized_end=1794
 # @@protoc_insertion_point(module_scope)

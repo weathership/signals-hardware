@@ -1,7 +1,8 @@
 """Application rows for this peer.
 
-Profiles and comments live in devenv Postgres (``HARDWARE_DATABASE_URL``,
-port 5600). Tests use memory when that URL is unset. The same Postgres is
+Profiles, comments, and Procurement and Commissioning facilities live in
+devenv Postgres (``HARDWARE_DATABASE_URL``, port 5600). Facility positions
+use PostGIS geography. Tests use memory when that URL is unset. The same Postgres is
 where Signals ``impala_fdw`` loads, so warehouse tables are foreign tables
 on this server rather than a second client. PGlite is not opened here. It
 is reserved for a future CAI deployment, and it cannot load the FDW.
@@ -10,8 +11,32 @@ is reserved for a future CAI deployment, and it cannot load the FDW.
 from __future__ import annotations
 
 import json
+import math
 import os
 from typing import Protocol
+
+FACILITY_SCHEMA = """
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE TABLE IF NOT EXISTS facilities (
+  entity_id text PRIMARY KEY,
+  name text NOT NULL,
+  latitude double precision NOT NULL,
+  longitude double precision NOT NULL,
+  altitude_hae_meters double precision,
+  position geography(Point, 4326) NOT NULL,
+  entity bytea NOT NULL,
+  is_live boolean NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS facilities_position_gix ON facilities USING gist (position);
+CREATE TABLE IF NOT EXISTS facility_messages (
+  facility_id text NOT NULL REFERENCES facilities(entity_id) ON DELETE CASCADE,
+  entity_id text NOT NULL,
+  entity bytea NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (facility_id, entity_id)
+);
+"""
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profiles (
@@ -45,11 +70,22 @@ class ProfileStore(Protocol):
     def comments(self, profile_id: str) -> list[dict]: ...
 
 
+def _meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius = 6_371_000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    chord = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(chord))
+
+
 class MemoryStore:
     def __init__(self) -> None:
         self._profiles: dict[str, dict] = {}
         self._secrets: dict[str, tuple[bytes, bytes]] = {}
         self._comments: list[dict] = []
+        self._facilities: dict[str, dict] = {}
+        self._messages: dict[tuple[str, str], bytes] = {}
 
     def save(self, profile: dict) -> None:
         self._profiles[profile["id"]] = json.loads(json.dumps(profile))
@@ -74,6 +110,50 @@ class MemoryStore:
     def comments(self, profile_id: str) -> list[dict]:
         return [dict(row) for row in self._comments if row["profile_id"] == profile_id]
 
+    def save_facility(self, row: dict) -> None:
+        self._facilities[row["entity_id"]] = dict(row)
+
+    def delete_facility(self, entity_id: str) -> None:
+        self._facilities.pop(entity_id, None)
+        for key in [item for item in self._messages if item[0] == entity_id]:
+            del self._messages[key]
+
+    def save_message(self, facility_id: str, entity_id: str, payload: bytes) -> None:
+        self._messages[(facility_id, entity_id)] = payload
+
+    def delete_message(self, facility_id: str, entity_id: str) -> None:
+        self._messages.pop((facility_id, entity_id), None)
+
+    def get_entity(self, entity_id: str) -> bytes | None:
+        facility = self._facilities.get(entity_id)
+        if facility and facility.get("is_live"):
+            return facility["entity"]
+        for (facility_id, message_id), payload in self._messages.items():
+            if message_id == entity_id and self._facilities.get(facility_id, {}).get("is_live"):
+                return payload
+        return None
+
+    def list_facilities(self, latitude: float, longitude: float, radius_meters: float) -> list[dict]:
+        rows = []
+        for row in self._facilities.values():
+            if not row.get("is_live"):
+                continue
+            if radius_meters > 0:
+                distance = _meters(latitude, longitude, row["latitude"], row["longitude"])
+                if distance > radius_meters:
+                    continue
+            messages = sum(1 for facility_id, _message_id in self._messages if facility_id == row["entity_id"])
+            rows.append(
+                {
+                    "entity_id": row["entity_id"],
+                    "name": row["name"],
+                    "latitude": row["latitude"],
+                    "longitude": row["longitude"],
+                    "messages": messages,
+                }
+            )
+        return sorted(rows, key=lambda item: item["name"])
+
 
 class PostgresStore:
     def __init__(self, url: str) -> None:
@@ -81,6 +161,7 @@ class PostgresStore:
 
         self._url = url
         self._psycopg = psycopg
+        self._facilities_ready = False
         with psycopg.connect(url) as conn:
             conn.execute(SCHEMA)
             conn.commit()
@@ -143,6 +224,132 @@ class PostgresStore:
             ).fetchall()
         return [
             {"id": row[0], "profile_id": profile_id, "author": row[1], "body": row[2]}
+            for row in rows
+        ]
+
+    def _ensure_facilities(self) -> None:
+        if self._facilities_ready:
+            return
+        with self._conn() as conn:
+            conn.execute(FACILITY_SCHEMA)
+        self._facilities_ready = True
+
+    def save_facility(self, row: dict) -> None:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO facilities (
+                  entity_id, name, latitude, longitude, altitude_hae_meters, position, entity, is_live
+                )
+                VALUES (
+                  %s, %s, %s, %s, %s,
+                  ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,
+                  %s, %s
+                )
+                ON CONFLICT (entity_id) DO UPDATE SET
+                  name = EXCLUDED.name,
+                  latitude = EXCLUDED.latitude,
+                  longitude = EXCLUDED.longitude,
+                  altitude_hae_meters = EXCLUDED.altitude_hae_meters,
+                  position = EXCLUDED.position,
+                  entity = EXCLUDED.entity,
+                  is_live = EXCLUDED.is_live,
+                  updated_at = now()
+                """,
+                (
+                    row["entity_id"],
+                    row["name"],
+                    row["latitude"],
+                    row["longitude"],
+                    row["altitude_hae_meters"],
+                    row["longitude"],
+                    row["latitude"],
+                    row["entity"],
+                    row["is_live"],
+                ),
+            )
+
+    def delete_facility(self, entity_id: str) -> None:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            conn.execute("DELETE FROM facilities WHERE entity_id = %s", (entity_id,))
+
+    def save_message(self, facility_id: str, entity_id: str, payload: bytes) -> None:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO facility_messages (facility_id, entity_id, entity)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (facility_id, entity_id) DO UPDATE SET
+                  entity = EXCLUDED.entity,
+                  received_at = now()
+                """,
+                (facility_id, entity_id, payload),
+            )
+
+    def delete_message(self, facility_id: str, entity_id: str) -> None:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            conn.execute(
+                "DELETE FROM facility_messages WHERE facility_id = %s AND entity_id = %s",
+                (facility_id, entity_id),
+            )
+
+    def get_entity(self, entity_id: str) -> bytes | None:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT entity FROM facilities WHERE entity_id = %s AND is_live",
+                (entity_id,),
+            ).fetchone()
+            if row is not None:
+                return bytes(row[0])
+            row = conn.execute(
+                """
+                SELECT message.entity
+                FROM facility_messages AS message
+                JOIN facilities ON facilities.entity_id = message.facility_id
+                WHERE message.entity_id = %s AND facilities.is_live
+                """,
+                (entity_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return bytes(row[0])
+
+    def list_facilities(self, latitude: float, longitude: float, radius_meters: float) -> list[dict]:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT facility.entity_id, facility.name, facility.latitude, facility.longitude,
+                       count(message.entity_id)
+                FROM facilities AS facility
+                LEFT JOIN facility_messages AS message ON message.facility_id = facility.entity_id
+                WHERE facility.is_live
+                  AND (
+                    %s = 0
+                    OR ST_DWithin(
+                      facility.position,
+                      ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,
+                      %s
+                    )
+                  )
+                GROUP BY facility.entity_id, facility.name, facility.latitude, facility.longitude
+                ORDER BY facility.name
+                """,
+                (radius_meters, longitude, latitude, radius_meters),
+            ).fetchall()
+        return [
+            {
+                "entity_id": row[0],
+                "name": row[1],
+                "latitude": row[2],
+                "longitude": row[3],
+                "messages": int(row[4]),
+            }
             for row in rows
         ]
 

@@ -43,8 +43,9 @@ def test_colfax_page_is_a_lattice_entity() -> None:
     parent = _specific(rows, "CX22865g-X6")
     assert parent.entity.ontology.template == entity_pb2.TEMPLATE_ASSET
     assert parent.entity.is_live is True
-    assert "expiry_time" not in parent.entity.DESCRIPTOR.fields_by_name
-    assert "location" not in parent.entity.DESCRIPTOR.fields_by_name
+    assert not parent.entity.HasField("expiry_time")
+    assert not parent.entity.HasField("location")
+    assert parent.entity.no_expiry is False
     assert parent.sdg_iri == MFG_STRUCTURE
     assert parent.captured.price_cents.value == 925_650
     assert parent.captured.price_meter == "capital"

@@ -51,7 +51,8 @@ def test_official_entity_parses_the_asset_and_records_the_publish_gaps() -> None
     assert report["problems"] == []
     assert report["gaps"] == ["location", "expiry_time_or_no_expiry"]
     assert report["publish_ready"] is False
-    assert "no_expiry" not in entity_pb2.Entity.DESCRIPTOR.fields_by_name
+    assert "no_expiry" in entity_pb2.Entity.DESCRIPTOR.fields_by_name
+    assert "location" in entity_pb2.Entity.DESCRIPTOR.fields_by_name
 
 
 def test_corrupt_bytes_are_not_an_official_entity() -> None:

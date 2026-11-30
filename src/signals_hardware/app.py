@@ -219,6 +219,7 @@ def page(
 </head>
 <body>
 <main>
+  <p><a href="/facilities">Procurement and commissioning</a></p>
   <h1>{escape(lens["label"])}</h1>
   <p>Configuration peer <code>signals-hardware</code> {escape(__version__)}. The same four answers as the Warp page. This page also names the providers.</p>
   <p>Lattice target <code>{escape(target)}</code>.</p>
@@ -268,6 +269,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             self._send(200, "text/plain; charset=utf-8", b"ok\n")
             return
+        if path == "/facilities":
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            self._send(200, "text/html; charset=utf-8", self._facilities_page())
+            return
         if path in {"/", "/index.html"}:
             query = parse_qs(urlparse(self.path).query)
             from signals_hardware.catalog.interview import bind, design
@@ -314,6 +321,9 @@ class Handler(BaseHTTPRequestHandler):
         }
         client = _client()
         try:
+            if path == "/facilities":
+                self._send(200, "text/html; charset=utf-8", self._publish_facility(fields))
+                return
             if path == "/save":
                 saved = client.save_profile(profile)
                 self._send(200, "text/html; charset=utf-8", _result_page("Saved", saved))
@@ -333,6 +343,33 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", page(extra=f"<p>{escape(str(exc))}</p>"))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
+
+    def _facilities_page(self, notice: str = "") -> bytes:
+        from signals_hardware.facilities import page as facilities_page
+
+        try:
+            rows = _client().list_facilities()
+        except Exception:
+            rows = []
+            notice = notice or "The engine did not return the facility list."
+        return facilities_page(rows, notice)
+
+    def _publish_facility(self, fields: dict) -> bytes:
+        from signals_hardware.facilities import FacilityError, facility_entity
+
+        name = (fields.get("name") or [""])[0]
+        try:
+            latitude = float((fields.get("latitude") or [""])[0])
+            longitude = float((fields.get("longitude") or [""])[0])
+            raw_altitude = (fields.get("altitude") or [""])[0].strip()
+            altitude = float(raw_altitude) if raw_altitude else None
+            row = facility_entity(name=name, latitude=latitude, longitude=longitude, altitude_hae_meters=altitude)
+            _client().publish_entity(row)
+        except (FacilityError, ValueError):
+            return self._facilities_page("Enter a name and a WGS84 latitude and longitude.")
+        except Exception:
+            return self._facilities_page("The engine did not accept the facility.")
+        return self._facilities_page(f"Published {row.aliases.name}.")
 
     def _send(self, status: int, content_type: str, body: bytes) -> None:
         self.send_response(status)

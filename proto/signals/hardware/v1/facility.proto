@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package signals.hardware.v1;
+
+import "anduril/entitymanager/v1/entity.proto";
+
+// Intra-facility exchange on this peer's engine.
+// PublishEntity, PublishEntities, and GetEntity follow
+// anduril.entitymanager.v1.EntityManagerAPI. PublishEntities drops an
+// entity that fails the publish rules and reports how many were stored.
+// The bytes are anduril.entitymanager.v1.Entity.
+
+service FacilityExchange {
+  rpc PublishEntity(PublishEntityRequest) returns (PublishEntityResponse);
+  rpc PublishEntities(stream PublishEntityRequest) returns (PublishEntitiesResponse);
+  rpc GetEntity(GetEntityRequest) returns (GetEntityResponse);
+  rpc ListFacilities(ListFacilitiesRequest) returns (ListFacilitiesResponse);
+}
+
+message PublishEntityRequest {
+  anduril.entitymanager.v1.Entity entity = 1;
+}
+
+message PublishEntityResponse {}
+
+message PublishEntitiesResponse {
+  uint32 accepted = 1;
+}
+
+message GetEntityRequest {
+  string entity_id = 1;
+}
+
+message GetEntityResponse {
+  anduril.entitymanager.v1.Entity entity = 1;
+}
+
+// radius_meters 0 lists every live facility. A positive radius keeps the
+// facilities whose PostGIS position is within that many meters of the point.
+message ListFacilitiesRequest {
+  double latitude_degrees = 1;
+  double longitude_degrees = 2;
+  double radius_meters = 3;
+}
+
+message FacilityRecord {
+  string entity_id = 1;
+  string name = 2;
+  double latitude_degrees = 3;
+  double longitude_degrees = 4;
+  uint32 messages = 5;
+}
+
+message ListFacilitiesResponse {
+  repeated FacilityRecord facilities = 1;
+}

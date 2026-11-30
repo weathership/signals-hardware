@@ -8,6 +8,8 @@ import os
 import grpc
 
 from signals_hardware.hwpb import config_pb2, config_pb2_grpc
+from signals_hardware.hwpb.anduril.entitymanager.v1 import entity_pb2
+from signals_hardware.hwpb.signals.hardware.v1 import facility_pb2, facility_pb2_grpc
 
 
 def _target() -> str:
@@ -20,8 +22,11 @@ class HardwareClient:
     def __init__(self, target: str | None = None) -> None:
         self.target = target or _target()
 
+    def _channel(self):
+        return grpc.insecure_channel(self.target)
+
     def _stub(self):
-        channel = grpc.insecure_channel(self.target)
+        channel = self._channel()
         return channel, config_pb2_grpc.ConfigStub(channel)
 
     def _json(self, method: str, request, timeout: float = 8) -> dict:
@@ -52,3 +57,37 @@ class HardwareClient:
 
     def check_fit(self, profile_id: str) -> dict:
         return self._json("CheckFit", config_pb2.Id(profile_id=profile_id), timeout=180)
+
+    def publish_entity(self, entity: entity_pb2.Entity) -> None:
+        channel = self._channel()
+        try:
+            facility_pb2_grpc.FacilityExchangeStub(channel).PublishEntity(
+                facility_pb2.PublishEntityRequest(entity=entity),
+                timeout=8,
+            )
+        finally:
+            channel.close()
+
+    def list_facilities(self, latitude: float = 0, longitude: float = 0, radius_meters: float = 0) -> list[dict]:
+        channel = self._channel()
+        try:
+            reply = facility_pb2_grpc.FacilityExchangeStub(channel).ListFacilities(
+                facility_pb2.ListFacilitiesRequest(
+                    latitude_degrees=latitude,
+                    longitude_degrees=longitude,
+                    radius_meters=radius_meters,
+                ),
+                timeout=8,
+            )
+        finally:
+            channel.close()
+        return [
+            {
+                "entity_id": row.entity_id,
+                "name": row.name,
+                "latitude": row.latitude_degrees,
+                "longitude": row.longitude_degrees,
+                "messages": row.messages,
+            }
+            for row in reply.facilities
+        ]
