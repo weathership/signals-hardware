@@ -11,7 +11,7 @@ fetched on 2026-11-30 and pinned by hash:
   `1ca7311a4f8ec3196047c70cc2f775d22bd5848fc826351f0d9b1d3dfbe37eda`
 
 The SDK license (section 3.4) forbids redistributing the SDK. The fetched
-tree lives at `third_party/lattice-sdk/` and is gitignored. The checker
+tree lives at `build/lattice-sdk/`. `./build/` is gitignored. The checker
 compiles that tree in a private descriptor pool so it does not collide with
 the subset message this repo serializes.
 

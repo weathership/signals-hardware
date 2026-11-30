@@ -1,8 +1,8 @@
 """Check entity bytes against the official Lattice SDK schema.
 
 The pinned buf.build/anduril/lattice-sdk archive is fetched into
-third_party/lattice-sdk when that tree is absent. The SDK license forbids
-redistributing it, so the tree stays gitignored. Compilation uses a private
+build/lattice-sdk when that tree is absent. The SDK license forbids
+redistributing it, so build/ stays gitignored. Compilation uses a private
 descriptor pool: the subset message in hwpb already occupies
 anduril.entitymanager.v1.Entity on the default pool.
 
@@ -28,7 +28,7 @@ from google.protobuf.message import DecodeError
 from google.protobuf.message_factory import GetMessageClass
 
 ROOT = Path(__file__).resolve().parents[3]
-SDK = ROOT / "third_party" / "lattice-sdk"
+SDK = ROOT / "build" / "lattice-sdk"
 ENTITY_PROTO = SDK / "anduril" / "entitymanager" / "v1" / "entity.pub.proto"
 ARCHIVE_URL = "https://buf.build/anduril/lattice-sdk/archive/main.zip"
 ARCHIVE_SHA256 = "43ae96e9f3ef19087f5babc0f24a0997746a444c4c8a4eb0699b69877c989c5e"
