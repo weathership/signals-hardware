@@ -30,7 +30,12 @@ PRICE_STATE = Path(__file__).resolve().parent / "inspections" / "colfax-option-p
 SLICE_POSTS = 8
 ICC_ORIGIN = "https://www.icc-usa.com"
 ICC_COLLECTION = "https://www.icc-usa.com/collections/high-density-servers"
-ICC_CPU_URLS = ("https://www.icc-usa.com/products/g4101-01",)
+ICC_CPU_URLS = (
+    "https://www.icc-usa.com/products/g4101-01",
+    "https://www.icc-usa.com/products/m-02414a-001-v10",
+    "https://www.icc-usa.com/products/s-02124a-002-v10",
+    "https://www.icc-usa.com/products/s-02123i-001-v10",
+)
 COLFAX_PRODUCTS: tuple[tuple[str, str], ...] = (
     ("CX22865g-X6", "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"),
     ("CX10860s-E9B2", "https://www.colfax-intl.com/Servers/CX10860s-E9B2"),

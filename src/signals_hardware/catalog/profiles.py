@@ -188,6 +188,37 @@ _ICC_WORKER_SPECS = (
     ("drives", "12 drive bays, 6 NVMe, 2 M.2"),
     ("power", "2400 W redundant"),
 )
+# M-02414A-001-V10, high-density collection, fetched 2026-11-30.
+# Title says 3-bay 4-node. The spec page also says 12 bays and 3 NVMe.
+_ICC_AMD_WORKER_SPECS = (
+    ("form", "2U, 4 nodes"),
+    ("cpu", "1x AMD EPYC 9005 per node, SP5"),
+    ("tdp", "Up to 400 W"),
+    ("memory", "12 DDR5 DIMM sockets per node, LR-DIMM or RDIMM, up to 6400 MT/s"),
+    ("drives", "12 bays on the chassis, 3 NVMe, 2 M.2. The title says 3 bays on a 4-node system."),
+    ("power", "2700 W redundant"),
+)
+# S-02124A-002-V10. Dual-socket EPYC storage server. Not a Liqid host.
+_ICC_AMD_STORAGE_SPECS = (
+    ("form", "2U, 1 node"),
+    ("cpu", "2x AMD EPYC 9005, SP5"),
+    ("tdp", "Up to 360 W"),
+    ("memory", "24 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s"),
+    ("drives", "24 bays, 16 NVMe, 8 SATA/SAS, 2 M.2"),
+    ("network", "2x RJ45 1GbE"),
+    ("expansion", "2 full-height x16 and 2 full-height x8"),
+    ("power", "1600 W redundant"),
+)
+# S-02123I-001-V10. The GPU field is empty. NVMe count and bay count both stand as printed.
+_ICC_INTEL_STORAGE_SPECS = (
+    ("form", "2U, 1 node"),
+    ("cpu", "2x Intel Xeon 6, LGA 4710"),
+    ("tdp", "Up to 350 W"),
+    ("memory", "32 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s"),
+    ("drives", "24 bays and 26 NVMe, both as printed, plus 2 M.2"),
+    ("expansion", "3 full-height x16"),
+    ("power", "2700 W redundant"),
+)
 # ICC G4101-01, amd-servers collection, fetched 2026-11-30. Barebones. Quote only.
 # The title says 256 GB with 12 DIMM sockets. 256 does not divide into 12 equal
 # modules, so no per-DIMM size is inferred. The network field on the page is truncated.
@@ -220,6 +251,15 @@ def base_cluster_profile() -> snap.HardwareProfile:
         [
             _money("colfax", "CX22865g-X6", COLFAX_WORKER, "static", COLFAX_CX22865G_BASE_CENTS, _COLFAX_WORKER_SPECS),
             _money("icc", "M-02413I-001-V10", ICC_WORKER, "static", None, _ICC_WORKER_SPECS),
+            _money("icc", "M-02414A-001-V10", "https://www.icc-usa.com/products/m-02414a-001-v10", "static", None, _ICC_AMD_WORKER_SPECS),
+        ],
+    )
+    storage = _component(
+        "storage",
+        "2U CPU storage server for the base cluster. No GPU is specified.",
+        [
+            _money("icc", "S-02124A-002-V10", "https://www.icc-usa.com/products/s-02124a-002-v10", "static", None, _ICC_AMD_STORAGE_SPECS),
+            _money("icc", "S-02123I-001-V10", "https://www.icc-usa.com/products/s-02123i-001-v10", "static", None, _ICC_INTEL_STORAGE_SPECS),
         ],
     )
     amd = _component(
@@ -240,7 +280,7 @@ def base_cluster_profile() -> snap.HardwareProfile:
         profile_id="cloudera-base-cpu",
         name="Cloudera base cluster, CPU only",
         cloudera="CDP Base. No inference GPU and no Liqid matrix.",
-        components=[worker, amd, utility],
+        components=[worker, storage, amd, utility],
     )
 
 

@@ -38,18 +38,27 @@ def test_the_base_cluster_is_cpu_only_and_keeps_each_vendor_spec() -> None:
     profile = next(row for row in hardware_profiles() if row.profile_id == "cloudera-base-cpu")
     assert hardware_profiles()[0].profile_id == "cloudera-base-cpu"
     worker = next(row for row in profile.components if row.role == "worker")
-    vendors = {item.vendor: item for item in worker.fulfillments}
-    assert set(vendors) == {"colfax", "icc"}
-    assert "2x Intel Xeon 6 per node" in _specs(vendors["colfax"])["cpu"]
-    assert "1x Intel Xeon 6 per node" in _specs(vendors["icc"])["cpu"]
-    assert "cores" not in _specs(vendors["colfax"])
-    assert vendors["colfax"].price_cents.value == 925_650
-    assert not vendors["icc"].HasField("price_cents")
+    by_sku = {item.sku: item for item in worker.fulfillments}
+    assert set(by_sku) == {"CX22865g-X6", "M-02413I-001-V10", "M-02414A-001-V10"}
+    assert "2x Intel Xeon 6 per node" in _specs(by_sku["CX22865g-X6"])["cpu"]
+    assert "1x Intel Xeon 6 per node" in _specs(by_sku["M-02413I-001-V10"])["cpu"]
+    assert "1x AMD EPYC 9005 per node" in _specs(by_sku["M-02414A-001-V10"])["cpu"]
+    assert "cores" not in _specs(by_sku["CX22865g-X6"])
+    assert by_sku["CX22865g-X6"].price_cents.value == 925_650
+    assert not by_sku["M-02413I-001-V10"].HasField("price_cents")
     utility = next(row for row in profile.components if row.role == "utility")
     assert utility.fulfillments[0].sku == "CX1150s-S4-X6"
     assert "Not an HA master" in _specs(utility.fulfillments[0])["role"]
     assert all(item.mode == "static" for component in profile.components for item in component.fulfillments)
     assert "liqid" not in {item.vendor for component in profile.components for item in component.fulfillments}
+    assert "M-02414A-001-V10" in {item.sku for item in worker.fulfillments}
+    storage = next(row for row in profile.components if row.role == "storage")
+    stored = {item.sku: _specs(item) for item in storage.fulfillments}
+    assert "2x AMD EPYC 9005, SP5" in stored["S-02124A-002-V10"]["cpu"]
+    assert stored["S-02124A-002-V10"]["network"] == "2x RJ45 1GbE"
+    assert "2x Intel Xeon 6, LGA 4710" in stored["S-02123I-001-V10"]["cpu"]
+    assert "26 NVMe" in stored["S-02123I-001-V10"]["drives"]
+    assert all(not item.HasField("price_cents") for item in storage.fulfillments)
     amd = next(row for row in profile.components if row.role == "amd-server")
     amd_specs = _specs(amd.fulfillments[0])
     assert amd.fulfillments[0].sku == "G4101-01"
