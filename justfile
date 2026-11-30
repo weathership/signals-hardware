@@ -1,4 +1,7 @@
 # Dependencies are the devenv venv (uv sync --extra dev).
+# Local `*-flow` recipes are rapid development. Signals Airflow on RKE2
+# is the operational runner: centralized DAGs, Metaflow in the metaflow
+# namespace.
 
 test:
     python -m pytest

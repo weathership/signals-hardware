@@ -25,7 +25,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = [
+    "metaflow==2.19.0",
+    "pytest>=8",
+]
 
 [project.scripts]
 signals-hardware = "signals_hardware.app:main"

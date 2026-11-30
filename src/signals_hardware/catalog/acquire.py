@@ -4,6 +4,9 @@ A step may call ACP. The fetch and the class check stay outside the
 agent. ``CatalogAcquisitionFlow`` runs one ``acquire`` step per objective,
 then joins the bindings. A product JSON catalog has no objectives and
 does not start the harness.
+
+Signals Airflow on RKE2 runs the flow. Metaflow in this repo is for a
+local development run. The phone and the lattice engine do not import it.
 """
 
 from __future__ import annotations
