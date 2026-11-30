@@ -9,7 +9,8 @@ container use MFG_STRUCTURE. A capability uses MFG_REQUIREMENT.
 Captured measurements use wrapper fields. An unset wrapper is not a
 published zero. location (Entity field 6) and expiry_time (field 5) stay
 unset until a site and a publish clock exist. This proto has no no_expiry
-field, so one is not invented.
+field, so one is not invented. lattice_conform parses these bytes with the
+official SDK schema and reports those gaps. signals.hardware.v1 is unchanged.
 """
 
 from __future__ import annotations

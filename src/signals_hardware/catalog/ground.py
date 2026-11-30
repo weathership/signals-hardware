@@ -3,9 +3,11 @@
 One Grok agent session proposes an Anduril entity for each discovered
 system: the stable entity id, the SDG manufacturing-structure concept, and
 the processor and socket individuals named on the page. HermiT entails the
-core counts and DIMM kinds for that class. A future configured system can
-ask the same questions of the same entity. The agent cannot invent a class
-or a number. If the harness does not answer, the step raises.
+core counts and DIMM kinds for that class. The same bytes are parsed with
+the official Lattice entity proto. A future configured system can ask the
+same questions of the same entity. The agent cannot invent a class or a
+number. If the harness does not answer, or the bytes are not an official
+entity, the step raises.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import re
 from signals_hardware.catalog.acp import AcpError, complete_with_harness
 from signals_hardware.catalog.agent_segment import parse_object
 from signals_hardware.catalog.lattice_bill import MFG_STRUCTURE, decode_entity
+from signals_hardware.catalog.lattice_conform import LatticeConformError, check_snapshot
 from signals_hardware.catalog.socket_inference import classify_listing
 
 HARDWARE = "https://signals.zndx.org/sdg/hardware#"
@@ -141,8 +144,12 @@ def _agrees(proposed: dict, found: dict) -> bool:
 
 
 def ground_snapshot(snapshot, complete=None) -> dict:
-    """One Grok agent session, then HermiT. A dead harness fails the step."""
+    """Official Lattice parse, one Grok agent session, then HermiT."""
     subjects = _subjects(snapshot)
+    try:
+        lattice = check_snapshot(snapshot)
+    except LatticeConformError as exc:
+        raise GroundingError(str(exc)) from exc
     call = complete or complete_with_harness
     try:
         decided = judgment(parse_object(call(instruction(subjects))))
@@ -193,4 +200,5 @@ def ground_snapshot(snapshot, complete=None) -> dict:
         "reasoner": "HermiT",
         "assessment": decided["assessment"],
         "entities": entities,
+        "lattice": lattice,
     }

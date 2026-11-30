@@ -22,6 +22,10 @@ src/signals_hardware/catalog/inspections/colfax-option-prices.json
 node_modules/
 workers/zcfg/dist/
 
+# Anduril Lattice SDK. Section 3.4 of its license forbids redistribution.
+# src/signals_hardware/catalog/lattice_conform.py fetches the pinned archive.
+third_party/lattice-sdk/
+
 # Python
 .venv/
 __pycache__/

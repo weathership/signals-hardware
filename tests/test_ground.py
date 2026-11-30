@@ -86,6 +86,10 @@ def test_a_wrong_processor_is_not_the_entity_class_and_hermit_still_entails() ->
     report = ground_snapshot(_shelf(), complete)
     assert report["status"] == "ok"
     assert report["reasoner"] == "HermiT"
+    assert report["lattice"]["schema"] == "anduril.entitymanager.v1.Entity"
+    assert report["lattice"]["checked"] == 2
+    assert report["lattice"]["publish_ready"] == 0
+    assert report["lattice"]["gaps"] == ["location", "expiry_time_or_no_expiry"]
     by_sku = {row["sku"]: row for row in report["entities"]}
     icc = by_sku["S1206-01"]
     assert icc["entity_id"] == "signals-hardware:icc:S1206-01"

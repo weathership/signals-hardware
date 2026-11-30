@@ -5,8 +5,10 @@ Massed Compute is the same read-only gpu_inventory_list the hourly flow
 uses. ``ground`` opens one Grok agent ACP session that identifies each
 discovered system as a Lattice entity under the SDG manufacturing concept.
 HermiT entails the core counts and memory kinds so the same entity can be
-checked again in a later configuration. A dead harness fails the run. The
-flow writes one snapshot. It does not launch a virtual machine.
+checked again in a later configuration. The same bytes are checked against
+the official Lattice entity proto. A dead harness, or bytes that are not
+that entity, fails the run. The flow writes one snapshot. It does not
+launch a virtual machine.
 """
 
 from __future__ import annotations
@@ -42,6 +44,8 @@ class VendorGatherFlow(FlowSpec):
             f"VendorGatherFlow entities={len(self.record.assets)} "
             f"absent={len(self.record.absent_url)} -> {self.path} "
             f"entities={len(self.grounding.get('entities') or [])} "
+            f"lattice={((self.grounding.get('lattice') or {}).get('checked'))} "
+            f"gaps={','.join((self.grounding.get('lattice') or {}).get('gaps') or [])} "
             f"agent={self.grounding.get('status')} zettle={self.zettle.get('status')}"
         )
 
