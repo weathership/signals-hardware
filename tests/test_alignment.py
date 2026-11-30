@@ -46,7 +46,28 @@ def test_a_gpu_baseboard_is_not_a_base_cluster_match() -> None:
         "2U storage",
         [("Form Factor", "2U"), ("CPU", "2x AMD EPYC 9005"), ("Total Drive Bays", "24 Total Drive Bays")],
     )
-    assert align_base_cluster([gpu, storage]) == []
+    rows = align_base_cluster([gpu, storage])
+    assert [row.role for row in rows] == ["gpu"]
+    assert rows[0].family == "hgx-b200"
+    assert "base CPU servers" in rows[0].differences
+
+
+def test_an_inference_rack_keeps_the_cpu_pair_and_adds_the_gpu_system() -> None:
+    worker = _system(
+        "colfax",
+        "CX22865g-X6",
+        "2U 4 nodes",
+        [("CPU / Node", "2x Intel Xeon 6 processors"), ("Enclosure", "2U 4 Nodes")],
+    )
+    other = _system(
+        "icc",
+        "M-02413I-001-V10",
+        "2U 4-node",
+        [("Form Factor", "2U"), ("Nodes", "4 Nodes"), ("CPU", "1x Intel Xeon 6")],
+    )
+    gpu = _system("colfax", "CX10860s-E9B2", "HGX B200", [("CPU", "2x AMD EPYC 9005")])
+    roles = {row.role for row in align_base_cluster([worker, other, gpu])}
+    assert roles == {"worker", "gpu"}
 
 
 def test_storage_servers_align_on_the_same_socket_and_bay_class() -> None:

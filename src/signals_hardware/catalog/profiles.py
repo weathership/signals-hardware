@@ -95,11 +95,16 @@ def inference_profile() -> snap.HardwareProfile:
             _money("liqid", "ex-series", LIQID_URL, "composable", liqid_msrp_cents(4), specific=True),
         ],
     )
+    base_cpu = _component(
+        "base-cpu",
+        "Cloudera base CPU servers. Required in the same rack. Liqid does not supply them.",
+        [_money("profile", "cloudera-base-cpu", "signals-hardware:profile:cloudera-base-cpu", "static", None)],
+    )
     profile = snap.HardwareProfile(
         profile_id="mi350-inference",
         name="MI350 inference host",
-        cloudera="CDP Base and CAI. The GPU is optional on the static bill and pooled when the matrix is added.",
-        components=[host, gpu, fabric],
+        cloudera="CDP Base and CAI. The base CPU servers stay. The GPU is pooled when the matrix is added.",
+        components=[base_cpu, host, gpu, fabric],
     )
     profile.assets.extend(_inference_assets())
     return profile

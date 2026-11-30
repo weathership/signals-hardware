@@ -1,8 +1,8 @@
-"""Pair vendor systems that can fill one Cloudera base role.
+"""Pair vendor systems for a Cloudera rack.
 
-The base cluster is CPU capacity. A system is out when the page is a GPU
-baseboard. A pair needs the same role, CPU family, form, and node count.
-Socket count, DIMM count, drive count, and power may differ.
+The base cluster is CPU capacity. A GPU baseboard does not fill that role.
+An inference rack keeps those CPU servers and adds a GPU-heavy system beside
+them. Socket count, DIMM count, drive count, and power may differ.
 """
 
 from __future__ import annotations
@@ -57,6 +57,36 @@ def _first_int(blob: str, pattern: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def gpu_candidate(node) -> Candidate | None:
+    """A GPU-heavy system for an inference rack. It does not replace the base CPU servers."""
+    if node.entity.provenance.data_type not in {"colfax", "icc", "liqid"}:
+        return None
+    if node.entity.entity_id.count(":") != 2:
+        return None
+    blob = _blob(node)
+    slots = _first_int(blob, r"full height x16 slots (\d+)")
+    if any(word in blob for word in ("b200", "hgx", "blackwell")):
+        family = "hgx-b200"
+    elif "mi350" in blob:
+        family = "mi350"
+    elif slots is not None and slots >= 6:
+        family = "expansion"
+    else:
+        return None
+    return Candidate(
+        vendor=node.entity.provenance.data_type,
+        sku=node.entity.ontology.specific_type,
+        source=node.entity.provenance.source_id,
+        role="gpu",
+        family=family,
+        form="gpu",
+        nodes=1,
+        sockets=None,
+        dimms=None,
+        summary=node.entity.aliases.name,
+    )
+
+
 def candidate_from(node) -> Candidate | None:
     """A base-cluster candidate, or nothing when the page is a GPU system or the CPU family is outside the base set."""
     if node.entity.provenance.data_type not in {"colfax", "icc"}:
@@ -92,20 +122,21 @@ def candidate_from(node) -> Candidate | None:
     )
 
 
-def align_base_cluster(nodes) -> list[snap.Alignment]:
-    """Group candidates that satisfy the same base requirement from more than one vendor."""
+def _align(nodes, accept, *, min_vendors: int, gpu_note: str = "") -> list[snap.Alignment]:
     grouped: dict[tuple, list[Candidate]] = {}
     for node in nodes:
-        item = candidate_from(node)
+        item = accept(node)
         if item is None:
             continue
         grouped.setdefault((item.role, item.family, item.form, item.nodes), []).append(item)
     alignments = []
     for (role, family, form, nodes_n), items in grouped.items():
         vendors = {item.vendor for item in items}
-        if len(vendors) < 2:
+        if len(vendors) < min_vendors:
             continue
         notes = []
+        if gpu_note:
+            notes.append(gpu_note)
         sockets = {item.sockets for item in items if item.sockets}
         dimms = {item.dimms for item in items if item.dimms}
         if len(sockets) > 1:
@@ -117,3 +148,16 @@ def align_base_cluster(nodes) -> list[snap.Alignment]:
             row.vendors.add(vendor=item.vendor, sku=item.sku, source=item.source, summary=item.summary)
         alignments.append(row)
     return alignments
+
+
+def align_base_cluster(nodes) -> list[snap.Alignment]:
+    """Base CPU pairs, plus the GPU systems an inference rack adds beside them."""
+    return [
+        *_align(nodes, candidate_from, min_vendors=2),
+        *_align(
+            nodes,
+            gpu_candidate,
+            min_vendors=1,
+            gpu_note="Inference racks keep the Cloudera base CPU servers. This GPU system is additional.",
+        ),
+    ]
