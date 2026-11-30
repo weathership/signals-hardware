@@ -16,7 +16,7 @@ def test_xeon_6_does_not_inherit_epyc_core_counts() -> None:
     found = infer("LGA 4710", "Xeon 6")
     assert 84 not in found["cores"]
     assert 144 in found["cores"]
-    assert found["memory_kinds"] == ["DDR5 RDIMM"]
+    assert found["memory_kinds"] == ["DDR5 LRDIMM", "DDR5 RDIMM"]
     assert 96 in found["module_gb"]
 
 
