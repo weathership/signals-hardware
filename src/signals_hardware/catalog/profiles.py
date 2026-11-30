@@ -185,6 +185,7 @@ _COLFAX_WORKER_SPECS = (
     ("memory", "16 DDR5 DIMM sockets per node, 8-channel, RDIMM 6400 MT/s, MRDIMM 8000 MT/s"),
     ("expansion", "1x PCIe Gen5 x16 low profile and 1x OCP 3.0 Gen5 x16 per node"),
     ("power", "3000 W redundant"),
+    ("configuration", "The node list is on the configuration tab and does not open. Core counts, DIMM sizes, and drive sizes are not published there."),
 )
 _ICC_WORKER_SPECS = (
     ("form", "2U, 4 nodes"),
@@ -246,6 +247,9 @@ _COLFAX_UTILITY_SPECS = (
     ("drives", "4x 3.5 inch hot-swap SATA"),
     ("power", "860 W redundant"),
     ("role", "Not an HA master. No master platform publishes cores and memory."),
+    ("cpu_cores", "Configuration menu, Xeon 6: 16, 24, 32, 48, 64, 80, 96, 112, 128, 144"),
+    ("memory_modules", "16, 32, 64, 96, or 128 GB at 6400 MT/s. Eight sockets."),
+    ("drive_menu", "Two M.2 bays: 480, 960, 1920, or 3840 GB. Four SATA bays: 8, 10, 12, 16, 20, or 24 TB."),
 )
 
 
@@ -271,6 +275,9 @@ def base_cluster_profile() -> snap.HardwareProfile:
                     ("memory", "12 DDR5 DIMM sockets per node"),
                     ("drives", "6x 2.5 inch NVMe per node, 2x M.2 per node"),
                     ("power", "2200 W redundant"),
+                    ("cpu_cores", "Configuration menu, Genoa: 16, 24, 32, 48, 64, 84"),
+                    ("memory_modules", "16, 32, 64, 96, or 128 GB at 5600 MT/s. Twelve sockets."),
+                    ("drive_menu", "Six NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480 or 960 GB."),
                 ),
             ),
         ],
@@ -293,6 +300,9 @@ def base_cluster_profile() -> snap.HardwareProfile:
                     ("memory", "24 DDR5 DIMM sockets"),
                     ("drives", "24x 2.5 inch NVMe, 2x M.2"),
                     ("power", "1+1 redundant, 1200 W to 2600 W"),
+                    ("cpu_cores", "Configuration menu, Turin: 8, 16, 24, 32, 36, 48, 64, 72, 96, 128, 144, 160, 192"),
+                    ("memory_modules", "16, 32, 64, or 128 GB at 6400 MT/s. Twelve sockets on each CPU."),
+                    ("drive_menu", "Twenty-four NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480, 960, 1920, or 3840 GB."),
                 ),
             ),
             _money("icc", "S-02123I-001-V10", "https://www.icc-usa.com/products/s-02123i-001-v10", "static", None, _ICC_INTEL_STORAGE_SPECS),

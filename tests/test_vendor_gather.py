@@ -91,6 +91,66 @@ def test_b200_configurator_keeps_the_option_space_and_refuses_a_zero_price() -> 
     assert all(dimm.entity.entity_id in children(socket) for socket in sockets)
 
 
+def _values(node) -> dict[str, str]:
+    return {spec.label: spec.value for spec in node.captured.specs}
+
+
+def test_configuration_options_keep_cores_memory_and_drive_capacity() -> None:
+    from signals_hardware.catalog.vendor_gather import node_configuration
+
+    html = """
+    <select name="ctl00$ContentPlaceHolder1$UCF1$ddlElements">
+    <option selected="selected" value="0">Select a NODE from this list</option>
+    <option value="1">Node 1</option>
+    </select>
+    <tr><td><span id="x_lblPCat_0">Base Platform</span>
+    <input name="q" value="1" />
+    <select name="base"><option value="1|0">Chassis</option></select></td></tr>
+    """
+    opened = """
+    <tr><td><span id="a_lblPCat_1">Primary CPU</span>
+    <input name="hfQTY" value="1" />
+    <select name="cpu">
+    <option value="1|0">A option only, no default</option>
+    <option value="2|0">Intel Xeon 6 6710E 64C/64T 2.4Ghz 96mb 205W 5600Mhz 4TB</option>
+    </select></td></tr>
+    <tr><td><span id="a_lblPCat_2">Memory Socket 1 of 8</span>
+    <input name="hfQTY" value="1" />
+    <select name="dimm"><option value="3|0">DIMM 64GB 6400 MT/s DR x 4 Registered ECC DDR5</option></select></td></tr>
+    <tr><td><span id="a_lblPCat_3">NVM-E Drive 1</span>
+    <input name="hfQTY" value="1" />
+    <select name="drive"><option value="4|0">Solidigm D7 P5520 1.92TB U.2 Gen4 NVMe SSD</option></select></td></tr>
+    <tr><td><span id="a_lblPCat_4">Disk Drive 1</span>
+    <input name="hfQTY" value="1" />
+    <select name="sata"><option value="5|0">Seagate Exos X24 4KN/512e 8TB 7200 RPM 512mb Cache SATA 6.0Gb/s</option></select></td></tr>
+    """
+
+    def post(url, page, select_name, value):
+        assert value == "1"
+        return opened
+
+    page = node_configuration(html, "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx", post)
+    rows = parse_colfax_product(page, "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx", "CX22865g-X6", "2026-11-30T00:00:00+00:00")
+    cpu = next(node for node in rows if "6710E" in node.entity.aliases.name)
+    assert _values(cpu)["cores"] == "64"
+    assert _values(cpu)["architecture"] == "Xeon 6"
+    assert _values(cpu)["max_memory_tb"] == "4"
+    assert "capacity_tb" not in _values(cpu)
+    dimm = next(node for node in rows if "64GB" in node.entity.aliases.name)
+    assert _values(dimm)["capacity_gb"] == "64"
+    assert _values(dimm)["memory_mhz"] == "6400"
+    nvme = next(node for node in rows if "1.92TB" in node.entity.aliases.name)
+    assert _values(nvme) == {"capacity_tb": "1.92", "drive": "nvme"}
+    sata = next(node for node in rows if "8TB" in node.entity.aliases.name)
+    assert _values(sata)["capacity_tb"] == "8"
+    assert _values(sata)["drive"] == "sata"
+
+    def closed(url, page, select_name, value):
+        return html
+
+    assert node_configuration(html, "https://example.test/x", closed) == html
+
+
 def test_a_run_prices_the_gpu_system_before_the_shelf_and_stops_at_the_slice() -> None:
     from signals_hardware.catalog.vendor_gather import price_slice, prices_for
 

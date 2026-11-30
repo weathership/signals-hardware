@@ -110,25 +110,92 @@ def _skip_option(text: str) -> bool:
     return not low or "no default" in low or low.startswith("none")
 
 
-def _cpu_specs(text: str) -> list[dict]:
-    match = re.search(
-        r"EPYC\s+(Zen\s+5C?)\s+\(([^)]+)\)\s+\S+\s+(\d+)C/(\d+)T\s+([\d.]+)Ghz\s+(\d+)mb\s+(\d+)Mhz\s+(\d+)W",
-        text,
-        re.IGNORECASE,
-    )
-    if not match:
+def _spec_pairs(text: str) -> list[dict]:
+    """Cores, module size, and drive size printed on a configuration option.
+
+    A CPU line that ends in 4TB is the processor's memory ceiling, not a drive.
+    A node menu that does not open contributes nothing.
+    """
+    cores = re.search(r"(\d+)C/(\d+)T", text, re.IGNORECASE)
+    if cores:
+        specs = [{"label": "cores", "value": cores.group(1)}, {"label": "threads", "value": cores.group(2)}]
+        if re.search(r"Xeon\s*6", text, re.IGNORECASE):
+            specs.append({"label": "architecture", "value": "Xeon 6"})
+        zen = re.search(r"Zen\s+5C?", text, re.IGNORECASE)
+        if zen:
+            specs.append({"label": "architecture", "value": zen.group(0)})
+        codename = re.search(r"\(([^)]+)\)", text)
+        if codename:
+            specs.append({"label": "codename", "value": codename.group(1)})
+        ghz = re.search(r"([\d.]+)\s*Ghz", text, re.IGNORECASE) or re.search(r"([\d.]+)\s*hz\b", text, re.IGNORECASE)
+        if ghz:
+            specs.append({"label": "ghz", "value": ghz.group(1)})
+        cache = re.search(r"(\d+)\s*mb\b", text, re.IGNORECASE)
+        if cache:
+            specs.append({"label": "cache_mb", "value": cache.group(1)})
+        speed = re.search(r"(\d+)\s*(?:Mhz|MT/s)", text, re.IGNORECASE)
+        if speed:
+            specs.append({"label": "memory_mhz", "value": speed.group(1)})
+        tdp = re.search(r"(\d+)\s*W\b", text, re.IGNORECASE)
+        if tdp:
+            specs.append({"label": "tdp_w", "value": tdp.group(1)})
+        ceiling = re.search(r"([\d.]+)\s*TB\b", text, re.IGNORECASE)
+        if ceiling:
+            specs.append({"label": "max_memory_tb", "value": ceiling.group(1)})
+        if re.search(r"single socket", text, re.IGNORECASE):
+            specs.append({"label": "sockets", "value": "1"})
+        return specs
+    if "dimm" in text.lower():
+        size = re.search(r"(\d+)\s*GB\b", text, re.IGNORECASE)
+        if not size:
+            return []
+        specs = [{"label": "capacity_gb", "value": size.group(1)}]
+        speed = re.search(r"(\d+)\s*MT/s", text, re.IGNORECASE)
+        if speed:
+            specs.append({"label": "memory_mhz", "value": speed.group(1)})
+        return specs
+    low = text.lower()
+    if not any(word in low for word in ("nvme", "sata", "ssd", "m.2")):
         return []
-    architecture, codename, cores, threads, ghz, cache, memory, tdp = match.groups()
-    return [
-        {"label": "architecture", "value": architecture},
-        {"label": "codename", "value": codename},
-        {"label": "cores", "value": cores},
-        {"label": "threads", "value": threads},
-        {"label": "ghz", "value": ghz},
-        {"label": "cache_mb", "value": cache},
-        {"label": "memory_mhz", "value": memory},
-        {"label": "tdp_w", "value": tdp},
-    ]
+    terabytes = re.search(r"([\d.]+)\s*TB\b", text, re.IGNORECASE)
+    gigabytes = re.search(r"([\d.]+)\s*GB\b", text, re.IGNORECASE)
+    specs = []
+    if terabytes:
+        specs.append({"label": "capacity_tb", "value": terabytes.group(1)})
+    elif gigabytes:
+        specs.append({"label": "capacity_gb", "value": gigabytes.group(1)})
+    else:
+        return []
+    if "m.2" in low:
+        kind = "m.2"
+    elif "nvme" in low:
+        kind = "nvme"
+    elif "sata" in low:
+        kind = "sata"
+    else:
+        kind = ""
+    if kind:
+        specs.append({"label": "drive", "value": kind})
+    return specs
+
+
+def node_configuration(html: str, url: str, post=None) -> str:
+    """Open the first node menu when the chassis page hides it.
+
+    Some chassis list nodes and reveal CPU, memory, and drives only after
+    that choice. A post that adds no categories leaves the original page.
+    """
+    name = re.search(r'name="([^"]*ddlElements)"', html or "")
+    if not name:
+        return html
+    send = post or _post_config
+    try:
+        opened = send(url, html, name.group(1), "1")
+    except Exception:
+        return html
+    if opened and opened.count("lblPCat_") > html.count("lblPCat_"):
+        return opened
+    return html
 
 
 def _accelerator_for(text: str, page: str, source: str):
@@ -505,7 +572,7 @@ def _option_space(parent: Node, slots: list[dict], page: str, captured_at: str, 
                     source_id=parent.entity.provenance.source_id,
                     source_update_time=captured_at,
                 )
-                measure(option, specs=_cpu_specs(choice), price_cents=(prices or {}).get(choice), price_meter="capital" if (prices or {}).get(choice) else "")
+                measure(option, specs=_spec_pairs(choice), price_cents=(prices or {}).get(choice), price_meter="capital" if (prices or {}).get(choice) else "")
                 device = _accelerator_for(choice, page, parent.entity.provenance.source_id)
                 if device is not None:
                     option.accelerator = device
@@ -713,7 +780,7 @@ def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
         if status != 200 or not html:
             absent.append(url)
             continue
-        pages.append((sku, url, html))
+        pages.append((sku, url, node_configuration(html, url)))
     state = load_price_state()
     price_slice(pages, state, budget=SLICE_POSTS)
     save_price_state(state)

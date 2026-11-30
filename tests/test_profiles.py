@@ -44,11 +44,15 @@ def test_the_base_cluster_is_cpu_only_and_keeps_each_vendor_spec() -> None:
     assert "1x Intel Xeon 6 per node" in _specs(by_sku["M-02413I-001-V10"])["cpu"]
     assert "1x AMD EPYC 9005 per node" in _specs(by_sku["M-02414A-001-V10"])["cpu"]
     assert "cores" not in _specs(by_sku["CX22865g-X6"])
+    assert "does not open" in _specs(by_sku["CX22865g-X6"])["configuration"]
+    assert "84" in _specs(by_sku["CX21460s-NVMe4-E9"])["cpu_cores"]
     assert by_sku["CX22865g-X6"].price_cents.value == 925_650
     assert not by_sku["M-02413I-001-V10"].HasField("price_cents")
     utility = next(row for row in profile.components if row.role == "utility")
     assert utility.fulfillments[0].sku == "CX1150s-S4-X6"
     assert "Not an HA master" in _specs(utility.fulfillments[0])["role"]
+    assert "144" in _specs(utility.fulfillments[0])["cpu_cores"]
+    assert "24 TB" in _specs(utility.fulfillments[0])["drive_menu"]
     assert all(item.mode == "static" for component in profile.components for item in component.fulfillments)
     assert "liqid" not in {item.vendor for component in profile.components for item in component.fulfillments}
     assert "M-02414A-001-V10" in {item.sku for item in worker.fulfillments}
