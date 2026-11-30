@@ -1,0 +1,78 @@
+"""Infer supported DIMMs and core configurations from the SDG socket module.
+
+The axioms live in components/sdg-corpora/ontology/extensions/hardware-socket.omn.
+The reasoner loads the realized RDF/XML twin, hardware-socket.owl.
+A server is classified by its socket and processor class. Property chains
+carry the class's witnessed configurations onto the server. The result is
+what that class supports. It is not an installed DIMM and not an installed
+core count.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+MODULE = (
+    Path(__file__).resolve().parents[3]
+    / "components"
+    / "sdg-corpora"
+    / "ontology"
+    / "extensions"
+    / "hardware-socket.owl"
+)
+
+SOCKETS = {"SP5": "SP5", "LGA4710": "LGA4710", "LGA 4710": "LGA4710"}
+PROCESSORS = {
+    "EPYC9004": "EPYC9004",
+    "EPYC 9004": "EPYC9004",
+    "EPYC9005": "EPYC9005",
+    "EPYC 9005": "EPYC9005",
+    "Xeon6": "Xeon6",
+    "Xeon 6": "Xeon6",
+}
+
+
+def infer(socket: str, processor: str) -> dict:
+    """Supported memory kinds, module sizes, and core counts for this class."""
+    from owlready2 import World, sync_reasoner_hermit
+
+    if socket not in SOCKETS or processor not in PROCESSORS:
+        return {"supported": False, "reason": "socket or processor class is not in the module"}
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        server = onto.Server("observed")
+        server.hasSocket = [getattr(onto, SOCKETS[socket])]
+        server.hasProcessorClass = [getattr(onto, PROCESSORS[processor])]
+    # The host JDK links libjvm against the system libc. A devenv
+    # LD_LIBRARY_PATH that points at a newer libstdc++ makes that JVM fail
+    # before HermiT starts.
+    saved = os.environ.get("LD_LIBRARY_PATH")
+    os.environ["LD_LIBRARY_PATH"] = ""
+    try:
+        sync_reasoner_hermit(world, infer_property_values=True)
+    finally:
+        if saved is None:
+            os.environ.pop("LD_LIBRARY_PATH", None)
+        else:
+            os.environ["LD_LIBRARY_PATH"] = saved
+    def _number(item, attr: str) -> int:
+        value = getattr(item, attr)
+        return int(value[0] if not isinstance(value, int) else value)
+
+    cores = sorted({_number(item, "coreCount") for item in server.systemSupportsCore})
+    modules = sorted({_number(item, "capacityGb") for item in server.systemSupportsModule})
+    kinds = sorted(str(item.label.first()) for item in server.systemSupportsMemoryKind)
+    common_cores = sorted(_number(item, "coreCount") for item in onto.CommonSP5CoreConfiguration.instances())
+    common_modules = sorted(_number(item, "capacityGb") for item in onto.CommonSP5ModuleCapacity.instances())
+    return {
+        "supported": True,
+        "socket": SOCKETS[socket],
+        "processor": PROCESSORS[processor],
+        "memory_kinds": kinds,
+        "module_gb": modules,
+        "cores": cores,
+        "common_sp5_cores": common_cores,
+        "common_sp5_module_gb": common_modules,
+    }

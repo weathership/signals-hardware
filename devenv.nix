@@ -23,6 +23,7 @@
     gh
     git
     grpcurl
+    jdk
     just
     protobuf
   ];

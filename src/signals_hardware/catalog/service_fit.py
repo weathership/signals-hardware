@@ -44,7 +44,7 @@ def crosswalk() -> tuple[Row, ...]:
             "cores",
             "Minimum 4. Recommended 16 or more. AVX2.",
             "CX1150 and CX21460 menus start at 16 cores, so both the minimum and the recommendation are on the menu. CX2275 includes an 8-core part, which meets the minimum and misses the recommendation.",
-            "No ICC page publishes a core count. The check is open.",
+            "Not printed on the ICC page. An SP5 server of class EPYC 9005 inherits the Turin core configurations from the socket module.",
             IMPALA,
         ),
         Row(
@@ -52,7 +52,7 @@ def crosswalk() -> tuple[Row, ...]:
             "cores",
             "Minimum 4 dedicated cores.",
             "Every published CX1150 and CX21460 part has at least 16 cores. The CX2275 8-core part still meets 4.",
-            "No ICC page publishes a core count.",
+            "Not printed on the ICC page. An SP5 server of class EPYC 9005 inherits the Turin core configurations from the socket module.",
             HBASE,
         ),
         Row(
@@ -60,7 +60,7 @@ def crosswalk() -> tuple[Row, ...]:
             "cores",
             "Minimum 4. Medium 8. Large 16.",
             "CX1150 and CX21460 cover the large figure. CX2275's 8-core part covers medium and misses large.",
-            "No ICC page publishes a core count.",
+            "Not printed on the ICC page. An SP5 server of class EPYC 9005 inherits the Turin core configurations from the socket module.",
             ATLAS,
         ),
         Row(
@@ -68,7 +68,7 @@ def crosswalk() -> tuple[Row, ...]:
             "cores",
             "Minimum 1 core. Heap 1 GB, then 8 GB to 16 GB.",
             "The smallest published Colfax part is 8 cores.",
-            "No ICC page publishes a core count.",
+            "Not printed on the ICC page. An SP5 server of class EPYC 9005 inherits the Turin core configurations from the socket module.",
             RANGER,
         ),
         Row(

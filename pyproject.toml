@@ -20,6 +20,8 @@ dependencies = [
   "psycopg[binary]>=3.2",
   "signals-engine @ git+https://github.com/weathership/signals-engine.git@b5afebaddb6f7e0e1e6b4cc6ada42ac749d50860",
   "ortools>=9.10.4067",
+  "owlready2>=0.46",
+  "rdflib>=7",
 ]
 
 [project.optional-dependencies]

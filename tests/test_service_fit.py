@@ -9,7 +9,7 @@ def test_colfax_menus_meet_the_published_core_minimums_and_icc_does_not_say() ->
     impala = _row("Impala daemon", "cores")
     assert "16" in impala.colfax
     assert "8-core" in impala.colfax
-    assert "open" in impala.icc
+    assert "inherits the Turin" in impala.icc
     assert "4" in _row("HBase region server", "cores").published
     assert "1 core" in _row("Ranger admin", "cores").published
 
