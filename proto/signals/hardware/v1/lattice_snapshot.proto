@@ -109,6 +109,7 @@ message Fulfillment {
   string mode = 4;
   google.protobuf.UInt64Value price_cents = 5;
   bool vendor_specific = 6;
+  repeated Spec specs = 7;
 }
 
 // A part the Cloudera deployment requires. Several vendors may fill it.

@@ -6,8 +6,12 @@ def _by_id(profile):
     return {decode_entity(asset.entity).entity_id: asset for asset in profile.assets}
 
 
+def _specs(row) -> dict[str, str]:
+    return {item.label: item.value for item in row.specs}
+
+
 def test_mi350_can_be_priced_with_or_without_the_liqid_matrix() -> None:
-    profile = hardware_profiles()[0]
+    profile = next(row for row in hardware_profiles() if row.profile_id == "mi350-inference")
     assert profile.profile_id == "mi350-inference"
     modes = {item.mode for component in profile.components for item in component.fulfillments}
     assert modes == {"static", "composable"}
@@ -30,13 +34,22 @@ def test_mi350_can_be_priced_with_or_without_the_liqid_matrix() -> None:
     assert {card, hba, "signals-hardware:liqid:ex-series"} <= set(children_of(assets, composable))
 
 
-def test_the_dense_worker_is_colfax_and_icc_without_liqid() -> None:
-    profile = next(row for row in hardware_profiles() if row.profile_id == "dense-cloudera-worker")
-    vendors = {item.vendor for item in profile.components[0].fulfillments}
-    assert vendors == {"colfax", "icc"}
-    assert all(item.mode == "static" for item in profile.components[0].fulfillments)
-    assert profile.components[0].fulfillments[0].price_cents.value == 925_650
-    assert not profile.components[0].fulfillments[1].HasField("price_cents")
+def test_the_base_cluster_is_cpu_only_and_keeps_each_vendor_spec() -> None:
+    profile = next(row for row in hardware_profiles() if row.profile_id == "cloudera-base-cpu")
+    assert hardware_profiles()[0].profile_id == "cloudera-base-cpu"
+    worker = next(row for row in profile.components if row.role == "worker")
+    vendors = {item.vendor: item for item in worker.fulfillments}
+    assert set(vendors) == {"colfax", "icc"}
+    assert "2x Intel Xeon 6 per node" in _specs(vendors["colfax"])["cpu"]
+    assert "1x Intel Xeon 6 per node" in _specs(vendors["icc"])["cpu"]
+    assert "cores" not in _specs(vendors["colfax"])
+    assert vendors["colfax"].price_cents.value == 925_650
+    assert not vendors["icc"].HasField("price_cents")
+    utility = next(row for row in profile.components if row.role == "utility")
+    assert utility.fulfillments[0].sku == "CX1150s-S4-X6"
+    assert "Not an HA master" in _specs(utility.fulfillments[0])["role"]
+    assert all(item.mode == "static" for component in profile.components for item in component.fulfillments)
+    assert "liqid" not in {item.vendor for component in profile.components for item in component.fulfillments}
 
 
 def test_the_hgx_baseboard_is_not_a_liqid_device() -> None:

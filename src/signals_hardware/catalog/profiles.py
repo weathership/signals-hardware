@@ -32,10 +32,24 @@ COLFAX_B200 = COLFAX_EPYC
 CAPTURED_AT = "2026-11-30T00:00:00+00:00"
 
 
-def _money(vendor: str, sku: str, source: str, mode: str, cents: int | None, *, specific: bool = False) -> snap.Fulfillment:
+def _spec(label: str, value: str) -> snap.Spec:
+    return snap.Spec(label=label, value=value)
+
+
+def _money(
+    vendor: str,
+    sku: str,
+    source: str,
+    mode: str,
+    cents: int | None,
+    specs: tuple[tuple[str, str], ...] = (),
+    *,
+    specific: bool = False,
+) -> snap.Fulfillment:
     row = snap.Fulfillment(vendor=vendor, sku=sku, source=source, mode=mode, vendor_specific=specific)
     if cents is not None:
         row.price_cents.value = cents
+    row.specs.extend(_spec(label, value) for label, value in specs)
     return row
 
 
@@ -157,21 +171,57 @@ def _inference_assets() -> list[snap.Asset]:
     return [node.pack() for node in (static, composable, card, hba, chassis)]
 
 
-def worker_profile() -> snap.HardwareProfile:
-    """The dense Cloudera worker. Colfax and ICC both sell this shape. Liqid does not change it."""
-    node = _component(
+# Published on the product pages, 2026-11-30. Core counts are not on those pages.
+_COLFAX_WORKER_SPECS = (
+    ("form", "2U, 4 nodes"),
+    ("cpu", "2x Intel Xeon 6 per node, LGA 4710, 6700 or 6500 series"),
+    ("tdp", "Up to 270 W, or 350 W with the published thermal limit"),
+    ("memory", "16 DDR5 DIMM sockets per node, 8-channel, RDIMM 6400 MT/s, MRDIMM 8000 MT/s"),
+    ("expansion", "1x PCIe Gen5 x16 low profile and 1x OCP 3.0 Gen5 x16 per node"),
+    ("power", "3000 W redundant"),
+)
+_ICC_WORKER_SPECS = (
+    ("form", "2U, 4 nodes"),
+    ("cpu", "1x Intel Xeon 6 per node, LGA 4710"),
+    ("tdp", "Up to 350 W"),
+    ("memory", "16 DDR5 DIMM slots per node, up to 6400 MT/s"),
+    ("drives", "12 drive bays, 6 NVMe, 2 M.2"),
+    ("power", "2400 W redundant"),
+)
+_COLFAX_UTILITY_SPECS = (
+    ("form", "1U, 1 node"),
+    ("cpu", "1x Intel Xeon 6, LGA 4710, 6700E, 6700P, or 6500P"),
+    ("tdp", "Up to 350 W"),
+    ("memory", "8 DDR5 DIMM sockets, 8-channel, RDIMM up to 6400 MT/s"),
+    ("expansion", "2x PCIe 5.0 x16 FHFL and 1x PCIe 5.0 x8 low profile"),
+    ("drives", "4x 3.5 inch hot-swap SATA"),
+    ("power", "860 W redundant"),
+    ("role", "Not an HA master. No master platform publishes cores and memory."),
+)
+
+
+def base_cluster_profile() -> snap.HardwareProfile:
+    """CPU systems for CDP Base. Liqid does not sell these, and they have no GPU."""
+    worker = _component(
         "worker",
-        "2U four-node server, one CPU per node, DDR5, NVMe",
+        "2U four-node CPU server for CDP Base. Socket count differs by vendor.",
         [
-            _money("colfax", "CX22865g-X6", COLFAX_WORKER, "static", COLFAX_CX22865G_BASE_CENTS),
-            _money("icc", "M-02413I-001-V10", ICC_WORKER, "static", None),
+            _money("colfax", "CX22865g-X6", COLFAX_WORKER, "static", COLFAX_CX22865G_BASE_CENTS, _COLFAX_WORKER_SPECS),
+            _money("icc", "M-02413I-001-V10", ICC_WORKER, "static", None, _ICC_WORKER_SPECS),
+        ],
+    )
+    utility = _component(
+        "utility",
+        "1U single-socket CPU server. Not an HA master.",
+        [
+            _money("colfax", "CX1150s-S4-X6", "https://www.colfax-intl.com/Servers/CX1150s-S4-X6", "static", None, _COLFAX_UTILITY_SPECS),
         ],
     )
     return snap.HardwareProfile(
-        profile_id="dense-cloudera-worker",
-        name="Dense Cloudera worker",
-        cloudera="CDP Base. No Liqid matrix.",
-        components=[node],
+        profile_id="cloudera-base-cpu",
+        name="Cloudera base cluster, CPU only",
+        cloudera="CDP Base. No inference GPU and no Liqid matrix.",
+        components=[worker, utility],
     )
 
 
@@ -193,7 +243,7 @@ def static_hgx_profile() -> snap.HardwareProfile:
 
 
 def hardware_profiles() -> list[snap.HardwareProfile]:
-    return [inference_profile(), worker_profile(), static_hgx_profile()]
+    return [base_cluster_profile(), inference_profile(), static_hgx_profile()]
 
 
 def cloudera_roles() -> dict[str, str]:
