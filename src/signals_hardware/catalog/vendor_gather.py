@@ -26,6 +26,7 @@ ICC_ORIGIN = "https://www.icc-usa.com"
 ICC_COLLECTION = "https://www.icc-usa.com/collections/high-density-servers"
 COLFAX_PRODUCTS: tuple[tuple[str, str], ...] = (
     ("CX22865g-X6", "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"),
+    ("CX10860s-E9B2", "https://www.colfax-intl.com/Servers/CX10860s-E9B2"),
     ("CX1150s-S4-X6", "https://www.colfax-intl.com/Servers/CX1150s-S4-X6"),
     ("CX31612s-E1-JBOD", "https://www.colfax-intl.com/servers/cx31612s-jbod.aspx"),
     ("CX46012s-P12-JBOD", "https://www.colfax-intl.com/servers/cx46012s-p12-jbod.aspx"),
@@ -89,6 +90,49 @@ def _one_supply(specs: list[dict]) -> int | None:
     return None
 
 
+def _skip_option(text: str) -> bool:
+    """A placeholder row. An option value ending in |0 is not a price and is not a reason to drop a real part."""
+    low = text.lower().strip()
+    return not low or "no default" in low or low.startswith("none")
+
+
+def _cpu_specs(text: str) -> list[dict]:
+    match = re.search(
+        r"EPYC\s+(Zen\s+5C?)\s+\(([^)]+)\)\s+\S+\s+(\d+)C/(\d+)T\s+([\d.]+)Ghz\s+(\d+)mb\s+(\d+)Mhz\s+(\d+)W",
+        text,
+        re.IGNORECASE,
+    )
+    if not match:
+        return []
+    architecture, codename, cores, threads, ghz, cache, memory, tdp = match.groups()
+    return [
+        {"label": "architecture", "value": architecture},
+        {"label": "codename", "value": codename},
+        {"label": "cores", "value": cores},
+        {"label": "threads", "value": threads},
+        {"label": "ghz", "value": ghz},
+        {"label": "cache_mb", "value": cache},
+        {"label": "memory_mhz", "value": memory},
+        {"label": "tdp_w", "value": tdp},
+    ]
+
+
+def _accelerator_for(text: str, page: str, source: str):
+    from signals_hardware.catalog.lattice_bill import accelerator
+
+    match = re.search(r"(\d+)\s*gb\s+(HBM3e)", text, re.IGNORECASE)
+    if "B200" not in text.upper() or not match:
+        return None
+    architecture = "Blackwell" if re.search(r"Blackwell", page, re.IGNORECASE) else ""
+    return accelerator(
+        kind="gpu",
+        product="NVIDIA B200",
+        architecture=architecture,
+        banks=((match.group(2), int(match.group(1)), None),),
+        source=source,
+    )
+
+
 def _part(name: str, quantity: int | None, note: str = "", price_cents: int | None = None) -> dict:
     return {"name": name, "quantity": quantity, "note": note, "price_cents": price_cents}
 
@@ -133,6 +177,53 @@ def _bill(parent: Node, parts: list[dict], captured_at: str) -> list[Node]:
     return [parent, *children]
 
 
+def _option_space(parent: Node, slots: list[dict], page: str, captured_at: str) -> list[Node]:
+    """Each configurator row is a slot. Each real choice is one shared option entity."""
+    vendor = parent.entity.entity_id.split(":")[1]
+    sku = parent.entity.ontology.specific_type
+    shared: dict[str, Node] = {}
+    nodes: list[Node] = []
+    for slot in slots:
+        slot_node = entity(
+            vendor=vendor,
+            sku=f"{sku}:{slug(slot['name'])}",
+            name=slot["name"],
+            platform_type=parent.entity.ontology.platform_type,
+            specific_type=slug(slot["name"]),
+            data_type=parent.entity.provenance.data_type,
+            source_id=parent.entity.provenance.source_id,
+            source_update_time=captured_at,
+        )
+        measure(slot_node, quantity=slot["quantity"])
+        relate(parent, slot_node)
+        nodes.append(slot_node)
+        for choice in slot["options"]:
+            key = slug(choice)
+            option = shared.get(key)
+            if option is None:
+                option = entity(
+                    vendor=vendor,
+                    sku=f"{sku}:opt:{key}",
+                    name=choice,
+                    platform_type="inference" if "B200" in choice.upper() else parent.entity.ontology.platform_type,
+                    specific_type=key,
+                    data_type=parent.entity.provenance.data_type,
+                    source_id=parent.entity.provenance.source_id,
+                    source_update_time=captured_at,
+                )
+                measure(option, specs=_cpu_specs(choice))
+                device = _accelerator_for(choice, page, parent.entity.provenance.source_id)
+                if device is not None:
+                    option.accelerator = device
+                    count = re.search(r"(\d+)\s*x\s*B200", choice, re.IGNORECASE)
+                    if count:
+                        option.captured.specs.add(label="gpus", value=count.group(1))
+                shared[key] = option
+                nodes.append(option)
+            relate(slot_node, option)
+    return nodes
+
+
 def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -> list[Node]:
     """One Colfax product page. The configured total is the only price unless a line publishes its own."""
     title = ""
@@ -146,6 +237,7 @@ def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -
     price = money_cents(cost.group(0)) if cost else None
     specs: list[dict] = []
     parts: list[dict] = []
+    slots: list[dict] = []
     for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", html, re.IGNORECASE | re.DOTALL):
         category = re.search(r'lblPCat_\d+"[^>]*>([^<]+)', row)
         quantity = re.search(r'name="[^"]*hfQTY[^"]*"[^>]*value="(\d+)"', row)
@@ -154,10 +246,14 @@ def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -
         name = _text(category.group(1))
         if not name or name.isdigit():
             continue
-        option = re.search(r"<option[^>]*>([^<]+)", row)
-        option_text = _text(option.group(1)) if option else ""
-        line_price = money_cents(option_text)
-        parts.append(_part(name, int(quantity.group(1)), note=option_text, price_cents=line_price))
+        choices = []
+        for raw in re.findall(r"<option[^>]*>([^<]*)", row):
+            choice = _text(raw)
+            if _skip_option(choice):
+                continue
+            if choice not in choices:
+                choices.append(choice)
+        slots.append({"name": name, "quantity": int(quantity.group(1)), "options": choices})
     for header, content in re.findall(
         r'class="techspecs-headers"[^>]*>(.*?)</td>\s*<td[^>]*class="techspecs-content"[^>]*>(.*?)</td>',
         html,
@@ -178,7 +274,7 @@ def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -
         vendor="colfax",
         sku=sku,
         name=title or sku,
-        platform_type="storage" if "JBOD" in sku else "compute",
+        platform_type="storage" if "JBOD" in sku else ("inference" if re.search(r"B200|HGX", html, re.IGNORECASE) else "compute"),
         specific_type=sku,
         data_type="colfax",
         source_id=url,
@@ -190,9 +286,10 @@ def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "") -
         price_cents=price,
         price_meter="capital" if price is not None else "",
         power_w=power,
-        specs=specs,
+        specs=specs + ([{"label": "price", "value": "Cost as configured. Component options do not publish a separate price."}] if slots else []),
     )
-    return _bill(parent, parts, captured_at or parent.entity.provenance.source_update_time.ToJsonString())
+    stamp = captured_at or parent.entity.provenance.source_update_time.ToJsonString()
+    return [*_bill(parent, parts, stamp), *_option_space(parent, slots, html, stamp)]
 
 
 def icc_product_urls(html: str, collection_url: str = ICC_COLLECTION) -> tuple[str, ...]:

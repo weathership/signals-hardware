@@ -66,6 +66,31 @@ def test_colfax_page_is_a_lattice_entity() -> None:
     assert decode_entity(again.entity).entity_id == parent.entity.entity_id
 
 
+def test_b200_configurator_keeps_the_option_space_and_refuses_a_zero_price() -> None:
+    html = (FIXTURES / "colfax_b200_fragment.html").read_text()
+    rows = parse_colfax_product(html, "https://www.colfax-intl.com/Servers/CX10860s-E9B2", "CX10860s-E9B2", "2026-11-30T00:00:00+00:00")
+    parent = _specific(rows, "CX10860s-E9B2")
+    assert parent.captured.price_cents.value == 41_781_177
+    assert parent.entity.ontology.platform_type == "inference"
+    names = {node.entity.aliases.name for node in rows}
+    assert "A option only, no default" not in names
+    board = next(node for node in rows if "180gb" in node.entity.aliases.name)
+    assert not board.captured.HasField("price_cents")
+    assert board.accelerator.kind == "gpu"
+    assert board.accelerator.product == "NVIDIA B200"
+    assert board.accelerator.architecture == "Blackwell"
+    assert board.accelerator.memory[0].kind == "HBM3e"
+    assert board.accelerator.memory[0].gibibytes.value == 180
+    assert any(spec.label == "gpus" and spec.value == "8" for spec in board.captured.specs)
+    cpu = next(node for node in rows if "9555" in node.entity.aliases.name)
+    assert any(spec.label == "architecture" and spec.value == "Zen 5" for spec in cpu.captured.specs)
+    assert any(spec.label == "cores" and spec.value == "64" for spec in cpu.captured.specs)
+    dimm = next(node for node in rows if node.entity.aliases.name == "DDR5 RDIMM 64GB")
+    sockets = [node for node in rows if node.entity.aliases.name.startswith("CPU 1 - Socket")]
+    assert len(sockets) == 2
+    assert all(dimm.entity.entity_id in children(socket) for socket in sockets)
+
+
 def test_two_supply_ratings_stay_in_the_spec() -> None:
     html = """
     <td class="techspecs-headers">Power Supply</td>
