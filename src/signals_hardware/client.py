@@ -127,6 +127,7 @@ class HardwareClient:
                     "lead_time_days": row.lead_time_days.value if row.HasField("lead_time_days") else None,
                     "source": row.source,
                     "known": row.known,
+                    "assigned": row.assigned,
                 }
                 for row in reply.lines
             ],

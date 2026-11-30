@@ -41,15 +41,20 @@ def _shelf() -> snap.VendorSnapshot:
 def test_vendor_listings_are_available_and_verified_at_the_workflow_clock() -> None:
     payload = accept(_shelf(), MemoryStore().inventory_stock())
     assert payload["verified_at"] == WHEN
-    assert len(payload["lines"]) == 1
-    line = payload["lines"][0]
+    by_sku = {line["sku"]: line for line in payload["lines"]}
+    line = by_sku["S1206-01"]
     assert line["vendor"] == "icc"
-    assert line["sku"] == "S1206-01"
     assert line["available"] is True
     assert line["verified_at"] == WHEN
     assert line["on_hand"] is None
     assert line["lead_time_days"] is None
+    assert line["assigned"] is True
     assert line["known"] == "1U · 1300 W"
+    assert by_sku["CX31612s-E1-JBOD"]["assigned"] is False
+    assert by_sku["CX46012s-P12-JBOD"]["assigned"] is False
+    assert by_sku["galaxy-blackhole"]["assigned"] is False
+    assert by_sku["CS-3"]["assigned"] is False
+    assert "dimm" not in by_sku
 
 
 def test_a_stored_count_is_separate_from_the_vendor_list() -> None:
@@ -57,7 +62,7 @@ def test_a_stored_count_is_separate_from_the_vendor_list() -> None:
     shelf = _shelf()
     ident = "signals-hardware:icc:S1206-01"
     store.remember_inventory(ident, on_hand=2, lead_time_days=21)
-    line = accept(shelf, store.inventory_stock())["lines"][0]
+    line = next(row for row in accept(shelf, store.inventory_stock())["lines"] if row["sku"] == "S1206-01")
     assert line["on_hand"] == 2
     assert line["lead_time_days"] == 21
     assert line["available"] is True

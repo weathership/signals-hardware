@@ -73,6 +73,9 @@ message InventoryLine {
   google.protobuf.Int32Value lead_time_days = 8;
   string source = 9;
   string known = 10;
+  // True when a configuration role assigns this hardware. False when we
+  // know the product and do not assign it. Display as yes or no.
+  bool assigned = 11;
 }
 
 message ListInventoryResponse {

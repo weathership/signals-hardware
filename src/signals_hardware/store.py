@@ -56,8 +56,10 @@ CREATE TABLE IF NOT EXISTS card_types (
 CREATE TABLE IF NOT EXISTS inventory_stock (
   entity_id text PRIMARY KEY,
   on_hand integer,
-  lead_time_days integer
+  lead_time_days integer,
+  assigned boolean NOT NULL DEFAULT false
 );
+ALTER TABLE inventory_stock ADD COLUMN IF NOT EXISTS assigned boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS comments (
   id text PRIMARY KEY,
   profile_id text NOT NULL REFERENCES profiles(id),
@@ -189,7 +191,17 @@ class MemoryStore:
 
     def remember_inventory(self, entity_id: str, *, on_hand: int | None = None, lead_time_days: int | None = None) -> None:
         """Store a later count or lead time. Callers leave both unset for now."""
-        self._inventory[entity_id] = {"on_hand": on_hand, "lead_time_days": lead_time_days}
+        current = self._inventory.get(entity_id) or {}
+        self._inventory[entity_id] = {
+            "on_hand": on_hand,
+            "lead_time_days": lead_time_days,
+            "assigned": bool(current.get("assigned", False)),
+        }
+
+    def remember_assignment(self, entity_id: str, assigned: bool) -> None:
+        current = self._inventory.get(entity_id) or {"on_hand": None, "lead_time_days": None}
+        current["assigned"] = bool(assigned)
+        self._inventory[entity_id] = current
 
 
 class PostgresStore:
@@ -427,9 +439,11 @@ class PostgresStore:
 
     def inventory_stock(self) -> dict[str, dict]:
         with self._conn() as conn:
-            rows = conn.execute("SELECT entity_id, on_hand, lead_time_days FROM inventory_stock").fetchall()
+            rows = conn.execute(
+                "SELECT entity_id, on_hand, lead_time_days, assigned FROM inventory_stock"
+            ).fetchall()
         return {
-            row[0]: {"on_hand": row[1], "lead_time_days": row[2]}
+            row[0]: {"on_hand": row[1], "lead_time_days": row[2], "assigned": bool(row[3])}
             for row in rows
         }
 
@@ -445,6 +459,17 @@ class PostgresStore:
                   lead_time_days = EXCLUDED.lead_time_days
                 """,
                 (entity_id, on_hand, lead_time_days),
+            )
+
+    def remember_assignment(self, entity_id: str, assigned: bool) -> None:
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO inventory_stock (entity_id, assigned)
+                VALUES (%s, %s)
+                ON CONFLICT (entity_id) DO UPDATE SET assigned = EXCLUDED.assigned
+                """,
+                (entity_id, bool(assigned)),
             )
 
 

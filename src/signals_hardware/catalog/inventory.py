@@ -7,14 +7,17 @@ on_hand and lead_time_days stay unset until a later count or quote fills them.
 
 from __future__ import annotations
 
-from signals_hardware.catalog.lattice_bill import decode_entity
+from signals_hardware.catalog.extensions import CEREBRAS_URL, GALAXY_URL
+from signals_hardware.catalog.lattice_bill import decode_entity, slug
 from signals_hardware.catalog.prices import money
+from signals_hardware.catalog.vendor_gather import COLFAX_PRODUCTS
 from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
 
 
 def accept(snapshot: snap.VendorSnapshot, stock: dict | None = None) -> dict:
     """Listings from the vendors, with any stored on-hand and lead time."""
     held = stock or {}
+    roles = role_assignments()
     verified = snapshot.captured_at
     lines = []
     for asset in snapshot.assets:
@@ -39,12 +42,73 @@ def accept(snapshot: snap.VendorSnapshot, stock: dict | None = None) -> dict:
                 "verified_at": when,
                 "on_hand": saved.get("on_hand"),
                 "lead_time_days": saved.get("lead_time_days"),
+                "assigned": (vendor, sku) in roles,
                 "source": row.provenance.source_id,
                 "known": _known(asset),
             }
         )
+    present = {(line["vendor"], line["sku"]) for line in lines}
+    for extra in known_unassigned():
+        if (extra["vendor"], extra["sku"]) in present:
+            continue
+        lines.append({**extra, "available": True, "verified_at": verified, "on_hand": None, "lead_time_days": None})
     lines.sort(key=lambda item: (item["vendor"], item["sku"], item["name"]))
     return {"verified_at": verified, "lines": lines}
+
+
+def role_assignments() -> set[tuple[str, str]]:
+    """Vendor and SKU pairs a hardware profile assigns to a role."""
+    from signals_hardware.catalog.profiles import hardware_profiles
+
+    found = set()
+    for profile in hardware_profiles():
+        for component in profile.components:
+            for item in component.fulfillments:
+                found.add((item.vendor, item.sku))
+    return found
+
+
+def known_unassigned() -> list[dict]:
+    """Published hardware that no profile role assigns."""
+    roles = role_assignments()
+    rows = []
+    for sku, url in COLFAX_PRODUCTS:
+        if ("colfax", sku) in roles:
+            continue
+        rows.append(
+            {
+                "entity_id": f"signals-hardware:colfax:{slug(sku)}",
+                "vendor": "colfax",
+                "sku": sku,
+                "name": sku,
+                "assigned": False,
+                "source": url,
+                "known": "Colfax lists this product. No configuration role assigns it.",
+            }
+        )
+    rows.append(
+        {
+            "entity_id": "signals-hardware:tenstorrent:galaxy-blackhole",
+            "vendor": "tenstorrent",
+            "sku": "galaxy-blackhole",
+            "name": "Galaxy Blackhole",
+            "assigned": False,
+            "source": GALAXY_URL,
+            "known": "Published Galaxy page. The price stays off the bill, and no role assigns it.",
+        }
+    )
+    rows.append(
+        {
+            "entity_id": "signals-hardware:cerebras:cs-3",
+            "vendor": "cerebras",
+            "sku": "CS-3",
+            "name": "CS-3",
+            "assigned": False,
+            "source": CEREBRAS_URL,
+            "known": "Named on the disaggregated-inference page. The device count is not published, and no role assigns it.",
+        }
+    )
+    return rows
 
 
 def _parents(row) -> list[str]:
@@ -68,6 +132,7 @@ def page(payload: dict, notice: str = "") -> bytes:
         vendors[row["vendor"]] = vendors.get(row["vendor"], 0) + 1
         on_hand = "" if row["on_hand"] is None else str(row["on_hand"])
         lead = "" if row["lead_time_days"] is None else str(row["lead_time_days"])
+        assigned = "yes" if row["assigned"] else "no"
         body.append(
             "<tr>"
             f"<td>{escape(row['vendor'])}</td>"
@@ -78,6 +143,7 @@ def page(payload: dict, notice: str = "") -> bytes:
             f"<td class='mono'>{escape(row['verified_at'])}</td>"
             f"<td class='mono'>{escape(on_hand)}</td>"
             f"<td class='mono'>{escape(lead)}</td>"
+            f"<td>{assigned}</td>"
             "</tr>"
         )
     rail_items = "".join(
@@ -87,7 +153,8 @@ def page(payload: dict, notice: str = "") -> bytes:
         "</li>"
         for vendor, count in sorted(vendors.items())
     ) or "<div class='cog-rail-empty'>No vendor listings yet.</div>"
-    listed = "".join(body) or "<tr><td colspan='8'>No vendor listings yet.</td></tr>"
+    unassigned = sum(1 for row in lines if not row["assigned"])
+    listed = "".join(body) or "<tr><td colspan='9'>No vendor listings yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
     inner = f"""
@@ -104,6 +171,7 @@ def page(payload: dict, notice: str = "") -> bytes:
       <div class="landing-stat"><div class="landing-stat-label">Vendors</div><div class="landing-stat-value">{len(vendors)}</div></div>
       <div class="landing-stat"><div class="landing-stat-label">On hand</div><div class="landing-stat-value">—</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Lead time</div><div class="landing-stat-value">—</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">Not assigned</div><div class="landing-stat-value">{unassigned}</div></div>
     </div>
     <div class="cog-panel">
       <div class="cog-panel-head">
@@ -112,7 +180,7 @@ def page(payload: dict, notice: str = "") -> bytes:
       </div>
       <p class="muted">What the vendors list. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
       <table>
-        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th></tr></thead>
+        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th></tr></thead>
         <tbody>{listed}</tbody>
       </table>
     </div>

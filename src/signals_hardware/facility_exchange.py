@@ -79,7 +79,9 @@ class FacilityExchangeServicer(facility_pb2_grpc.FacilityExchangeServicer):
                 verified_at=row["verified_at"],
                 source=row["source"],
                 known=row["known"],
+                assigned=bool(row["assigned"]),
             )
+            self.store.remember_assignment(row["entity_id"], bool(row["assigned"]))
             if row["on_hand"] is not None:
                 line.on_hand.value = row["on_hand"]
             if row["lead_time_days"] is not None:
