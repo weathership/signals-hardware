@@ -136,6 +136,6 @@ def test_the_browser_token_comes_from_secretspec_not_the_script(monkeypatch) -> 
     host = Path("scripts/hardware_discovery_host.sh").read_text()
     dag = Path("flows/hardware_discovery_dag.py").read_text()
     assert "CLOUDFLARE_BROWSER_USE" in spec
-    assert "secretspec run" in host
-    assert "schedule=None" in dag
+    assert '"$SECRETSPEC" run' in host
+    assert 'schedule="0 8 * * 1"' in dag
     assert "Bearer" not in host

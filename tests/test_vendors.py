@@ -13,16 +13,19 @@ def test_liqid_is_known_and_not_read_by_a_scheduled_workflow() -> None:
     liqid = rows["liqid"]
     assert "UltraStack" in liqid["known"]
     assert liqid["source"].endswith("ultrastack-amd-mi350p")
-    assert liqid["workflows"] == ()
-    assert liqid["covered"] is False
-    assert {item["dag_id"] for item in rows["colfax"]["workflows"]} == {"hardware_vendor_gather"}
+    assert {item["dag_id"] for item in liqid["workflows"]} == {"hardware_discovery"}
+    assert liqid["covered"] is True
+    assert {item["dag_id"] for item in rows["colfax"]["workflows"]} == {
+        "hardware_vendor_gather",
+        "hardware_discovery",
+    }
     assert {item["dag_id"] for item in rows["massed"]["workflows"]} == {
         "hardware_vendor_gather",
         "hardware_massed_inventory",
     }
     assert rows["icc"]["covered"] is True
-    assert rows["tenstorrent"]["covered"] is False
-    assert rows["cerebras"]["covered"] is False
+    assert rows["tenstorrent"]["covered"] is True
+    assert rows["cerebras"]["covered"] is True
 
 
 def test_the_vendors_page_names_liqid_and_its_coverage() -> None:
@@ -33,7 +36,7 @@ def test_the_vendors_page_names_liqid_and_its_coverage() -> None:
             body = response.read().decode()
         assert response.status == 200
         assert "Liqid" in body
-        assert "not covered" in body
+        assert "hardware_discovery" in body
         assert "hardware_vendor_gather" in body
         assert "hardware_massed_inventory" in body
         assert "127.0.0.1" not in body

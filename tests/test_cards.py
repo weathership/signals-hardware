@@ -21,7 +21,7 @@ def test_a_disabled_type_drops_its_cards() -> None:
     assert any(card["type"] == "deployment" and card["title"] == "Elko" for card in cards)
     assert any(card["type"] == "platform" for card in cards)
     assert all(card["type"] != "vendor-request" for card in cards)
-    assert any(row["id"] == "liqid" and not row["covered"] for row in vendors)
+    assert any(row["id"] == "liqid" and row["covered"] for row in vendors)
 
 
 def test_settings_can_rename_and_add_a_card_type() -> None:
@@ -71,7 +71,7 @@ def test_the_landing_is_a_mosaic_and_settings_edits_types(monkeypatch) -> None:
             home = response.read().decode()
         assert "keep-mosaic" in home
         assert "Elko" in home
-        assert "Liqid" in home
+        assert "hardware_discovery" in home
         assert "hardware_vendor_gather" in home
         assert "127.0.0.1" not in home
         with urlopen(f"http://127.0.0.1:{port}/settings", timeout=2) as response:

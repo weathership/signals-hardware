@@ -15,12 +15,16 @@ export PATH="${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/pr
 export HARDWARE_DATABASE_URL="${HARDWARE_DATABASE_URL:-postgresql://rch@127.0.0.1:5600/signals_hardware}"
 export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
-if ! command -v secretspec >/dev/null 2>&1; then
+SECRETSPEC="$(command -v secretspec || true)"
+if [ -z "$SECRETSPEC" ]; then
+  SECRETSPEC="$(ls -d /nix/store/*-secretspec-*/bin/secretspec 2>/dev/null | head -1 || true)"
+fi
+if [ -z "$SECRETSPEC" ]; then
   echo "secretspec is not on PATH." >&2
   exit 1
 fi
 
 cd "$ROOT"
-exec secretspec run -- "${ROOT}/.devenv/state/venv/bin/python" \
+exec "$SECRETSPEC" run -- "${ROOT}/.devenv/state/venv/bin/python" \
   src/signals_hardware/flows/hardware_discovery_flow.py \
   --datastore local run

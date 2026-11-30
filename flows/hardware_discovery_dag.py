@@ -1,7 +1,7 @@
-"""Airflow DAG. Ad hoc only: schedule is unset.
+"""Airflow DAG. Weekly survey of vendor web catalogs.
 
-The task crawls vendor sites with Cloudflare Browser Run and stores the
-manifest as hidden hardware. Trigger it with a dag run. It does not repeat.
+Monday 08:00 UTC, after the catalog-space check at 06:00. Catchup is off.
+A manual dag run still starts a crawl immediately.
 """
 
 from __future__ import annotations
@@ -33,8 +33,8 @@ _MOUNTS = [
 
 with DAG(
     dag_id=DAG_ID,
-    description="Survey vendor sites and store new hardware as hidden",
-    schedule=None,
+    description="Weekly survey of vendor sites. New hardware is stored hidden.",
+    schedule="0 8 * * 1",
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,

@@ -34,6 +34,12 @@ WORKFLOWS = (
         "reads": (),
         "detail": "Checks that the stocked shelf composes one, two, and three racks. It does not fetch a vendor.",
     },
+    {
+        "dag_id": "hardware_discovery",
+        "schedule": "weekly",
+        "reads": ("colfax", "icc", "liqid", "tenstorrent", "cerebras"),
+        "detail": "Crawls colfax, icc, liqid, tenstorrent, and cerebras. New hardware is stored hidden.",
+    },
 )
 
 
