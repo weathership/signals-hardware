@@ -1,0 +1,67 @@
+from pathlib import Path
+
+from signals_hardware.catalog.deployment import MARK, base_ozone, write_mark
+from signals_hardware.catalog.lattice_conform import check_snapshot
+from signals_hardware.hwpb.anduril.entitymanager.v1 import entity_pb2
+from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
+
+
+def _rows(record):
+    found = []
+    for asset in record.assets:
+        row = entity_pb2.Entity()
+        row.ParseFromString(asset.entity)
+        found.append((row, asset))
+    return found
+
+
+def test_the_mark_parses_as_official_lattice_entities() -> None:
+    record = base_ozone()
+    report = check_snapshot(record)
+    assert report["schema"] == "anduril.entitymanager.v1.Entity"
+    assert report["gaps"] == ["location", "expiry_time_or_no_expiry"]
+    assert report["publish_ready"] == 0
+    assert report["checked"] == len(record.assets)
+    assert all(row["problems"] == [] for row in report["entities"])
+    assert all(row["simulated"] is True for row in report["entities"])
+    assert all(row["template"] == "TEMPLATE_ASSET" for row in report["entities"])
+
+
+def test_roles_are_group_children_and_the_cx2275_wattage_stays_unset() -> None:
+    rows = {row.entity_id: (row, asset) for row, asset in _rows(base_ozone())}
+    hosts = [row for row, _asset in rows.values() if row.ontology.platform_type == "host"]
+    assert len(hosts) == 24
+    racks = [row for row, _asset in rows.values() if row.ontology.platform_type == "rack"]
+    assert len(racks) == 3
+    master = rows["signals-hardware:colfax:m1"]
+    assert not master[1].captured.HasField("power_w")
+    assert master[1].captured.rack_u.value == 2
+    datanode = rows["signals-hardware:colfax:o1"]
+    assert datanode[1].captured.power_w.value == 1200
+    assert datanode[1].captured.rack_u.value == 4
+    roles = [row for row, _asset in rows.values() if row.ontology.platform_type == "role"]
+    assert sum(1 for row in roles if row.aliases.name == "Ozone DataNode") == 9
+    assert sum(1 for row in roles if row.aliases.name == "NameNode") == 2
+    assert sum(1 for row in roles if row.aliases.name == "S3 Gateway") == 2
+    assert sum(1 for row in roles if row.aliases.name == "Kudu master") == 3
+    children = {
+        link.related_entity_id
+        for link in master[0].relationships.relationships
+        if link.relationship_type.WhichOneof("type") == "group_child"
+    }
+    assert "signals-hardware:cloudera:m1:namenode" in children
+    assert "signals-hardware:colfax:m1:ozone-meta" in children
+    disk = rows["signals-hardware:colfax:o1:data"][0]
+    assert any(link.related_entity_id == "signals-hardware:colfax:o1" and link.relationship_type.WhichOneof("type") == "group_parent" for link in disk.relationships.relationships)
+    text = Path("proto/signals/hardware/v1/lattice_snapshot.proto").read_text()
+    assert "message Entity" not in text
+
+
+def test_the_written_mark_matches_the_builder() -> None:
+    record = base_ozone()
+    path = write_mark(record)
+    assert path == MARK
+    saved = snap.VendorSnapshot()
+    saved.ParseFromString(path.read_bytes())
+    assert saved.SerializeToString(deterministic=True) == record.SerializeToString(deterministic=True)
+    assert check_snapshot(saved)["checked"] == len(record.assets)
