@@ -43,6 +43,10 @@
   env.ZCFG_RUSTFS_SECRET_KEY = "rustfsadmin";
   env.ZCFG_RUSTFS_BUCKET = "signals-dataproducts";
   env.ZCFG_RUSTFS_PREFIX = "zcfg";
+  # Warehouse client. The FDW uses this realm file and the zcfg principal.
+  env.KRB5_CONFIG = "/home/rch/local/src/wxs/signals/.devenv/kdc/krb5.conf";
+  env.ZCFG_KRB_PRINCIPAL = "zcfg@DEV.VISTA.ZNDX.ORG";
+  env.ZCFG_KRB_KEYTAB = "/home/rch/local/src/wxs/signals/.devenv/kdc/zcfg.keytab";
 
   languages.python = {
     enable = true;
