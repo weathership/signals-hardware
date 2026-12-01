@@ -336,6 +336,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, "text/html; charset=utf-8", self._facilities_page())
             return
+        if path == "/procurement":
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            from signals_hardware.catalog.procurement import page as procurement_page
+
+            self._send(200, "text/html; charset=utf-8", procurement_page())
+            return
         if path == "/configurations":
             query = parse_qs(urlparse(self.path).query)
             from signals_hardware.catalog.interview import bind, design

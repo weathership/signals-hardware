@@ -143,11 +143,12 @@ pre.card { overflow: auto; font-size: 0.78rem; }
 
 
 def document(*, title: str, active: str, body: str) -> str:
-    """Full page. ``active`` is inventory, vendors, facilities, or configurations."""
+    """Full page. ``active`` is inventory, vendors, facilities, procurement, or configurations."""
     inv = "active" if active == "inventory" else ""
     ven = "active" if active == "vendors" else ""
     conf = "active" if active == "configurations" else ""
     fac = "active" if active == "facilities" else ""
+    proc = "active" if active == "procurement" else ""
     return f"""<!DOCTYPE html>
 <html lang="en" data-theme="keiretsu" data-mode="dark">
 <head>
@@ -163,6 +164,7 @@ def document(*, title: str, active: str, body: str) -> str:
       <a href="/inventory" class="{inv}">Inventory</a>
       <a href="/vendors" class="{ven}">Vendors</a>
       <a href="/facilities" class="{fac}">Facilities</a>
+      <a href="/procurement" class="{proc}">Procurement</a>
       <a href="/configurations" class="{conf}">Configurations</a>
     </nav>
     <div class="chrome-right">
