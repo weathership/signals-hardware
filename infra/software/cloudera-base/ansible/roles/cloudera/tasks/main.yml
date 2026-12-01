@@ -1,0 +1,13 @@
+---
+- name: This strategy names roles for the machine
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname in service_roles
+      - service_roles[inventory_hostname] | length > 0
+    fail_msg: "{{ inventory_hostname }} is in the hardware inventory and has no roles in this strategy."
+
+- name: A published archive is required before installation
+  ansible.builtin.assert:
+    that:
+      - cloudera_archive_url | default('') | length > 0
+    fail_msg: Set cloudera_archive_url to the archive for this strategy. The playbook does not invent one.

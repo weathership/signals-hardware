@@ -17,6 +17,7 @@ from signals_hardware.catalog.lattice_bill import entity, measure, relate
 from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
 
 MARK = Path(__file__).resolve().parents[3] / "catalog" / "base-ozone-3rack.pb"
+HOSTS = Path(__file__).resolve().parents[3] / "infra" / "hardware" / "base-ozone-3rack" / "hosts.json"
 WHEN = "2026-12-01T00:00:00+00:00"
 CX2275 = "https://www.colfax-intl.com/Servers/cx2275s-nvme4-s24-e9"
 CX4220 = "https://www.colfax-intl.com/servers/CX4220LPs-S24-JBOD-X9.aspx"
@@ -61,6 +62,71 @@ def base_ozone() -> snap.VendorSnapshot:
     for node in nodes.values():
         record.assets.add().CopyFrom(node.pack())
     return record
+
+
+def hardware_document(record: snap.VendorSnapshot | None = None) -> dict:
+    """Hosts and installed parts. No roles and no operating-system choice."""
+    from signals_hardware.hwpb.anduril.entitymanager.v1 import entity_pb2
+
+    record = record or base_ozone()
+    decoded = []
+    for asset in record.assets:
+        row = entity_pb2.Entity()
+        row.ParseFromString(asset.entity)
+        decoded.append((row, asset))
+    by_id = {row.entity_id: (row, asset) for row, asset in decoded}
+    hosts = []
+    for row, asset in decoded:
+        if row.ontology.platform_type != "host":
+            continue
+        rack = next(
+            link.related_entity_id.rsplit(":", 1)[-1]
+            for link in row.relationships.relationships
+            if link.relationship_type.WhichOneof("type") == "group_parent"
+        )
+        parts = []
+        for link in row.relationships.relationships:
+            if link.relationship_type.WhichOneof("type") != "group_child":
+                continue
+            child, _child_asset = by_id[link.related_entity_id]
+            parts.append({"kind": child.ontology.platform_type, "name": child.aliases.name})
+        parts.sort(key=lambda item: (item["kind"], item["name"]))
+        hosts.append(
+            {
+                "name": row.aliases.name,
+                "rack": rack,
+                "sku": row.ontology.specific_type,
+                "group": _group(row.aliases.name, row.ontology.specific_type),
+                "rack_u": asset.captured.rack_u.value if asset.captured.HasField("rack_u") else None,
+                "power_w": asset.captured.power_w.value if asset.captured.HasField("power_w") else None,
+                "parts": parts,
+            }
+        )
+    hosts.sort(key=lambda item: item["name"])
+    return {"captured_at": record.captured_at, "hosts": hosts}
+
+
+def write_hosts(record: snap.VendorSnapshot | None = None, path: Path | None = None) -> Path:
+    import json
+
+    target = path or HOSTS
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(hardware_document(record), indent=2) + "\n")
+    return target
+
+
+def _group(name: str, sku: str) -> str:
+    if sku.startswith("CX2275") and name.startswith("m"):
+        return "cx2275_24c"
+    if sku.startswith("CX2275"):
+        return "cx2275_16c"
+    if sku.startswith("CX4220"):
+        return "cx4220_s24"
+    if name.startswith("w"):
+        return "cx1150_8tb"
+    if name.startswith("d"):
+        return "cx1150_16tb"
+    return "cx1150"
 
 
 def write_mark(record: snap.VendorSnapshot | None = None, path: Path | None = None) -> Path:

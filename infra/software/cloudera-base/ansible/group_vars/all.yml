@@ -1,0 +1,32 @@
+---
+# Role assignment for this strategy. The hardware inventory does not carry it.
+# PostgreSQL is external to Cloudera Manager. The other names are Cloudera roles.
+
+hardware_bill: base-ozone-3rack
+cloudera_archive_url: ""
+
+service_roles:
+  m1: [NameNode, FailoverController, JournalNode, ZooKeeper, Kudu master, HBase master, YARN ResourceManager, Ozone Manager, Storage Container Manager]
+  m2: [NameNode, FailoverController, JournalNode, ZooKeeper, Kudu master, HBase master, YARN ResourceManager, Ozone Manager, Storage Container Manager]
+  m3: [JournalNode, ZooKeeper, Kudu master, JobHistory Server, Spark History Server, Ozone Manager, Storage Container Manager, Recon]
+  t1: [DataNode, NodeManager, Impalad, Kudu tablet server]
+  t2: [DataNode, NodeManager, Impalad, Kudu tablet server]
+  t3: [DataNode, NodeManager, Impalad, Kudu tablet server]
+  w1: [DataNode, NodeManager, HBase RegionServer]
+  w2: [DataNode, NodeManager, HBase RegionServer]
+  w3: [DataNode, NodeManager, HBase RegionServer]
+  u1: [Cloudera Manager, Cloudera Manager Management Service, Hive Metastore, Impala Catalog Server, Impala StateStore]
+  u2: [Hive Metastore]
+  g1: [Hue, HiveServer2, Gateway, S3 Gateway]
+  g2: [S3 Gateway]
+  d1: [PostgreSQL]
+  d2: [PostgreSQL]
+  o1: [Ozone DataNode]
+  o2: [Ozone DataNode]
+  o3: [Ozone DataNode]
+  o4: [Ozone DataNode]
+  o5: [Ozone DataNode]
+  o6: [Ozone DataNode]
+  o7: [Ozone DataNode]
+  o8: [Ozone DataNode]
+  o9: [Ozone DataNode]

@@ -1,0 +1,6 @@
+---
+- name: Assign and install this strategy's roles
+  hosts: all
+  become: true
+  roles:
+    - cloudera

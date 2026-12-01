@@ -1,0 +1,22 @@
+---
+- name: A machine needs an address before it can be configured
+  ansible.builtin.assert:
+    that:
+      - ansible_host is defined
+      - ansible_host | length > 0
+    fail_msg: "{{ inventory_hostname }} has no address. Set host_addresses for the hardware bill."
+
+- name: Set the hostname from the inventory
+  ansible.builtin.hostname:
+    name: "{{ node_name }}"
+
+- name: Install a time source
+  ansible.builtin.package:
+    name: "{{ chrony_package }}"
+    state: present
+
+- name: Run the time source
+  ansible.builtin.service:
+    name: "{{ chrony_service }}"
+    state: started
+    enabled: true

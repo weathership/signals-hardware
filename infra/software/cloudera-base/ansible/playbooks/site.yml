@@ -1,0 +1,8 @@
+---
+# Provision the cloudera-base strategy onto the hardware inventory.
+
+- name: Configure the operating system
+  ansible.builtin.import_playbook: system.yml
+
+- name: Configure Cloudera roles
+  ansible.builtin.import_playbook: services.yml

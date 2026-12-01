@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from signals_hardware.catalog.deployment import MARK, base_ozone, write_mark
+import json
+
+from signals_hardware.catalog.deployment import HOSTS, MARK, base_ozone, hardware_document, write_hosts, write_mark
 from signals_hardware.catalog.lattice_conform import check_snapshot
 from signals_hardware.hwpb.anduril.entitymanager.v1 import entity_pb2
 from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
@@ -73,3 +75,12 @@ def test_the_written_mark_matches_the_builder() -> None:
     saved.ParseFromString(path.read_bytes())
     assert saved.SerializeToString(deterministic=True) == record.SerializeToString(deterministic=True)
     assert check_snapshot(saved)["checked"] == len(record.assets)
+    hosts_path = write_hosts(record)
+    assert hosts_path == HOSTS
+    document = json.loads(hosts_path.read_text())
+    assert document == hardware_document(record)
+    assert len(document["hosts"]) == 24
+    assert "NameNode" not in hosts_path.read_text()
+    strategy = Path("infra/software/cloudera-base/ansible/group_vars/all.yml").read_text()
+    for host in document["hosts"]:
+        assert f"  {host['name']}:" in strategy

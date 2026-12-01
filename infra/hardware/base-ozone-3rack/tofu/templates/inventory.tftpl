@@ -1,0 +1,12 @@
+# Generated from the base-ozone-3rack hardware bill (${captured_at}).
+# Groups are machine shapes. Cloudera roles are not in this file.
+
+%{ for group in groups ~}
+[${group}]
+%{ for host in hosts ~}
+%{ if host.group == group ~}
+${host.name} node_name=${host.name} rack=${host.rack} hardware_sku=${host.sku} hardware_group=${host.group}%{ if host.address != "" } ansible_host=${host.address}%{ endif }
+
+%{ endif ~}
+%{ endfor ~}
+%{ endfor ~}

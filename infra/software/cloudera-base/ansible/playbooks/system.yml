@@ -1,0 +1,6 @@
+---
+- name: Configure the operating system on every machine
+  hosts: all
+  become: true
+  roles:
+    - system

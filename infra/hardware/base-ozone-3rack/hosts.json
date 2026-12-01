@@ -1,0 +1,721 @@
+{
+  "captured_at": "2026-12-01T00:00:00+00:00",
+  "hosts": [
+    {
+      "name": "d1",
+      "rack": "rack-1",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150_16tb",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "4x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "d2",
+      "rack": "rack-2",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150_16tb",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "4x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "g1",
+      "rack": "rack-3",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "g2",
+      "rack": "rack-2",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "m1",
+      "rack": "rack-1",
+      "sku": "CX2275s-NVMe4-S24-E9",
+      "group": "cx2275_24c",
+      "rack_u": 2,
+      "power_w": null,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x AMD EPYC 9255 24C/48T 200W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Solidigm D7-P5520 7.68TB"
+        },
+        {
+          "kind": "disk",
+          "name": "6x Solidigm D7-P5520 1.92TB"
+        },
+        {
+          "kind": "memory",
+          "name": "24x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Supermicro AOC-A25G-B2SM"
+        }
+      ]
+    },
+    {
+      "name": "m2",
+      "rack": "rack-2",
+      "sku": "CX2275s-NVMe4-S24-E9",
+      "group": "cx2275_24c",
+      "rack_u": 2,
+      "power_w": null,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x AMD EPYC 9255 24C/48T 200W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Solidigm D7-P5520 7.68TB"
+        },
+        {
+          "kind": "disk",
+          "name": "6x Solidigm D7-P5520 1.92TB"
+        },
+        {
+          "kind": "memory",
+          "name": "24x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Supermicro AOC-A25G-B2SM"
+        }
+      ]
+    },
+    {
+      "name": "m3",
+      "rack": "rack-3",
+      "sku": "CX2275s-NVMe4-S24-E9",
+      "group": "cx2275_24c",
+      "rack_u": 2,
+      "power_w": null,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x AMD EPYC 9255 24C/48T 200W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Solidigm D7-P5520 7.68TB"
+        },
+        {
+          "kind": "disk",
+          "name": "6x Solidigm D7-P5520 1.92TB"
+        },
+        {
+          "kind": "memory",
+          "name": "24x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Supermicro AOC-A25G-B2SM"
+        }
+      ]
+    },
+    {
+      "name": "o1",
+      "rack": "rack-1",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o2",
+      "rack": "rack-1",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o3",
+      "rack": "rack-1",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o4",
+      "rack": "rack-2",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o5",
+      "rack": "rack-2",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o6",
+      "rack": "rack-2",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o7",
+      "rack": "rack-3",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o8",
+      "rack": "rack-3",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "o9",
+      "rack": "rack-3",
+      "sku": "CX4220LPs-S24-JBOD-X9",
+      "group": "cx4220_s24",
+      "rack_u": 4,
+      "power_w": 1200,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x Intel Xeon Silver 4510 12C/24T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "24x Seagate Exos X24 16TB SATA"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "16x DIMM 16GB 5600 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "t1",
+      "rack": "rack-1",
+      "sku": "CX2275s-NVMe4-S24-E9",
+      "group": "cx2275_16c",
+      "rack_u": 2,
+      "power_w": null,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x AMD EPYC 9115 16C/32T 165W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "5x Solidigm D7-P5520 1.92TB"
+        },
+        {
+          "kind": "memory",
+          "name": "24x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Supermicro AOC-A25G-B2SM"
+        }
+      ]
+    },
+    {
+      "name": "t2",
+      "rack": "rack-2",
+      "sku": "CX2275s-NVMe4-S24-E9",
+      "group": "cx2275_16c",
+      "rack_u": 2,
+      "power_w": null,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x AMD EPYC 9115 16C/32T 165W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "5x Solidigm D7-P5520 1.92TB"
+        },
+        {
+          "kind": "memory",
+          "name": "24x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Supermicro AOC-A25G-B2SM"
+        }
+      ]
+    },
+    {
+      "name": "t3",
+      "rack": "rack-3",
+      "sku": "CX2275s-NVMe4-S24-E9",
+      "group": "cx2275_16c",
+      "rack_u": 2,
+      "power_w": null,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "2x AMD EPYC 9115 16C/32T 165W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "5x Solidigm D7-P5520 1.92TB"
+        },
+        {
+          "kind": "memory",
+          "name": "24x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Supermicro AOC-A25G-B2SM"
+        }
+      ]
+    },
+    {
+      "name": "u1",
+      "rack": "rack-1",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "u2",
+      "rack": "rack-2",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "w1",
+      "rack": "rack-1",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150_8tb",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "4x Seagate Exos 7E10 8TB SATA"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "w2",
+      "rack": "rack-2",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150_8tb",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "4x Seagate Exos 7E10 8TB SATA"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    },
+    {
+      "name": "w3",
+      "rack": "rack-3",
+      "sku": "CX1150s-S4-X6",
+      "group": "cx1150_8tb",
+      "rack_u": 1,
+      "power_w": 860,
+      "parts": [
+        {
+          "kind": "cpu",
+          "name": "Intel Xeon 6 6511P 16C/32T 150W"
+        },
+        {
+          "kind": "disk",
+          "name": "2x Micron 7450 Pro 960GB M.2"
+        },
+        {
+          "kind": "disk",
+          "name": "4x Seagate Exos 7E10 8TB SATA"
+        },
+        {
+          "kind": "memory",
+          "name": "8x DIMM 16GB 6400 MT/s"
+        },
+        {
+          "kind": "nic",
+          "name": "Intel E835-XXVDA2"
+        }
+      ]
+    }
+  ]
+}

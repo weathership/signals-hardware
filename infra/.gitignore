@@ -1,0 +1,6 @@
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/.terraform.lock.hcl
+**/.ansible_cache/
+software/*/ansible/inventory/hosts
