@@ -48,6 +48,24 @@ CREATE USER MAPPING FOR CURRENT_USER SERVER impala_kudu_srv
     keytab '__KEYTAB__'
   );
 
+DO $$
+BEGIN
+  CREATE ROLE zcfg LOGIN;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+GRANT CONNECT ON DATABASE signals_hardware TO zcfg;
+GRANT USAGE ON FOREIGN SERVER impala_kudu_srv TO zcfg;
+
+DROP USER MAPPING IF EXISTS FOR zcfg SERVER impala_kudu_srv;
+CREATE USER MAPPING FOR zcfg SERVER impala_kudu_srv
+  OPTIONS (
+    principal '__PRINCIPAL__',
+    keytab '__KEYTAB__'
+  );
+
 CREATE FOREIGN TABLE zcfg_energy_tier0 (
   epoch_hour integer,
   ts_ns bigint,
@@ -85,3 +103,7 @@ SELECT
 FROM zcfg_energy_tier0;
 
 DROP VIEW IF EXISTS warehouse.v_zcfg_energy_route;
+
+GRANT SELECT, INSERT ON zcfg_energy_tier0 TO zcfg;
+GRANT USAGE ON SCHEMA warehouse TO zcfg;
+GRANT SELECT ON warehouse.v_zcfg_energy TO zcfg;

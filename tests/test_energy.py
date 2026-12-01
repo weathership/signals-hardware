@@ -54,4 +54,12 @@ def test_the_warehouse_contract_uses_the_zcfg_principal() -> None:
     assert "signals@" not in sql
     assert "zcfg@DEV.VISTA.ZNDX.ORG" in install
     assert "zcfg.keytab" in install
+    gss = Path("scripts/warehouse/pg-gss.sh").read_text()
+    kudu = Path("scripts/warehouse/kudu-kinit.sh").read_text()
+    assert "krb_server_keyfile" in gss
+    assert "map=krb_map" in gss
+    assert "method gss" not in gss
+    assert " gss " in gss
+    assert "kinit -kt" in kudu
+    assert "rpc_authentication" in Path("scripts/warehouse/pg-gss.sh").read_text()
     assert site_slug("Buena Vista") == "buena-vista"
