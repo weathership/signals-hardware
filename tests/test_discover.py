@@ -1,4 +1,4 @@
-"""Vendor discovery crawl. New hardware is hidden. ACP sees only unexpected records."""
+"""Vendor discovery crawl. New hardware is hidden. ACP estimates missing physical specs."""
 
 from pathlib import Path
 
@@ -49,9 +49,11 @@ def test_a_completed_page_becomes_hidden_hardware_without_acp() -> None:
         }
     ]
     found, notes = products_from_records("colfax", records, complete)
-    assert calls == []
+    assert len(calls) == 1
+    assert "Missing: supply_w" in calls[0]
     assert notes == []
     assert found[0]["sku"] == "CX9999"
+    assert "supply_w" not in found[0]["envelope"]
     assert found[0]["hidden"] is True
     assert found[0]["assigned"] is False
 
@@ -91,14 +93,35 @@ def test_an_errored_record_asks_acp_and_keeps_only_a_name_on_the_page() -> None:
     assert unexpected(record) is True
 
     def complete(prompt):
+        if "estimates" in prompt:
+            return '{"estimates": {"supply_w": 800000, "cores": [16, 24], "drives_tb": [7.68], "bays": 12, "rack_u": 2}, "note": "class estimate"}'
         assert "unexpected" in prompt
         return '{"offer": true, "name": "S-99999 rack server", "sku": "S-99999", "watts": 99999}'
 
     found, notes = products_from_records("icc", [record], complete)
     assert found[0]["sku"] == "S-99999"
     assert found[0]["hidden"] is True
-    assert "99999" not in found[0]["known"]
+    assert found[0]["envelope"]["estimates"]["cores"] == [16, 24]
+    assert "supply_w" not in found[0]["envelope"]["estimates"]
     assert notes[0]["offer"] is True
+
+
+def test_a_complete_page_does_not_ask_for_an_estimate() -> None:
+    record = {
+        "url": "https://www.colfax-intl.com/servers/CX4220LPs-S24-X9",
+        "status": "completed",
+        "outcome": "success",
+        "markdown": "4U 24 bays 1200 W 16 TB 12 cores",
+        "metadata": {"title": "CX4220LPs-S24-X9", "url": "https://www.colfax-intl.com/servers/CX4220LPs-S24-X9"},
+    }
+
+    def complete(prompt):
+        raise AssertionError(prompt)
+
+    found, notes = products_from_records("colfax", [record], complete)
+    assert notes == []
+    assert found[0]["envelope"]["supply_w"] == 1200
+    assert "estimates" not in found[0]["envelope"]
 
 
 def test_a_dead_harness_fails_the_unexpected_record() -> None:

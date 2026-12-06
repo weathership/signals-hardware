@@ -239,11 +239,16 @@ function envelopePower(here, step, fit) {
     }
   }
   const node = envelopeOption("CX4220LPs-S24-X9");
-  if (step.millions >= 1 && node && node.supply_w && node.bays && (node.drives_tb || []).length) {
-    const drive = (node.drives_tb || []).includes(Number(here.driveTb)) ? Number(here.driveTb) : node.drives_tb[0];
-    const count = datanodeCount(logicalTb(here.material || "tb"), node.bays, drive, 9);
-    graph.Supply += count * node.supply_w;
+  const nodeEstimates = (node && node.estimates) || {};
+  const nodeSupply = node && (node.supply_w || nodeEstimates.supply_w);
+  const nodeBays = node && (node.bays || nodeEstimates.bays);
+  const nodeDrives = (node && ((node.drives_tb || []).length ? node.drives_tb : nodeEstimates.drives_tb)) || [];
+  if (step.millions >= 1 && node && nodeSupply && nodeBays && nodeDrives.length) {
+    const drive = nodeDrives.includes(Number(here.driveTb)) ? Number(here.driveTb) : nodeDrives[0];
+    const count = datanodeCount(logicalTb(here.material || "tb"), nodeBays, drive, 9);
+    graph.Supply += count * nodeSupply;
     seen.Supply = true;
+    if (!node.supply_w || !(node.drives_tb || []).length || !node.bays) graph.estimated = true;
     const cpu = (node.cpus || []).find((item) => item.cores === Number(here.cores));
     if (cpu && cpu.tdp_w) {
       graph.CPU += count * 2 * cpu.tdp_w;
@@ -266,7 +271,13 @@ function envelopePower(here, step, fit) {
   }
   return {
     watts: graph.CPU + graph.Memory + graph.GPU + graph.Supply,
-    graph: ["CPU", "Memory", "GPU", "Supply"].map((label) => ({ label, watts: graph[label], published: seen[label] })),
+    estimated: Boolean(graph.estimated),
+    graph: ["CPU", "Memory", "GPU", "Supply"].map((label) => ({
+      label,
+      watts: graph[label],
+      published: seen[label],
+      estimated: Boolean(graph.estimated) && label === "Supply",
+    })),
   };
 }
 
@@ -930,9 +941,10 @@ function page(answer) {
   const dark = darkStops(step);
   const power = envelopePower(here, step, fit);
   const node = envelopeOption("CX4220LPs-S24-X9") || { drives_tb: [], cpus: [] };
-  const driveChoices = (node.drives_tb || []).map((size) => ({
+  const driveMenu = (node.drives_tb || []).length ? node.drives_tb : ((node.estimates || {}).drives_tb || []);
+  const driveChoices = driveMenu.map((size) => ({
     href: pathFor({ ...here, driveTb: size }),
-    on: Number(here.driveTb || node.drives_tb[0]) === size,
+    on: Number(here.driveTb || driveMenu[0]) === size,
     label: `${size} TB`,
   }));
   const coreChoices = (node.cpus || []).map((item) => ({
@@ -1014,8 +1026,8 @@ function page(answer) {
           {dark.map((millions, index) => <rect key={millions} x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>)}
           <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
         </svg>
-        <Text id="rack-power-total" as="h2" bold>{power.watts ? `Racks ${formatWatts(power.watts)}` : "Racks"}</Text>
-        {power.graph.map((row) => <Meter key={row.label} label={row.label} value={row.published && power.watts ? Math.round((100 * row.watts) / power.watts) : 0} customValue={row.published ? formatWatts(row.watts) : "not published"} showValue={false} />)}
+        <Text id="rack-power-total" as="h2" bold>{power.watts ? `Racks ${formatWatts(power.watts)}${power.estimated ? " estimated" : ""}` : "Racks"}</Text>
+        {power.graph.map((row) => <Meter key={row.label} label={row.label} value={(row.published || row.estimated) && power.watts ? Math.round((100 * row.watts) / power.watts) : 0} customValue={row.estimated ? `estimated ${formatWatts(row.watts)}` : row.published ? formatWatts(row.watts) : "not published"} showValue={false} />)}
         <Text>CPU and memory watts are not published on the captured platforms, so a chassis or accelerator supply is not split.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}

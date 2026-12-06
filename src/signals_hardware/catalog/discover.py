@@ -1,7 +1,8 @@
 """Survey vendor sites with the Cloudflare Browser Run /crawl endpoint.
 
-The crawl is the primary read. ACP runs only when a record is unexpected:
-an errored outcome, or a completed page with no title and no markdown.
+The crawl is the primary read. ACP runs when a record is unexpected, and
+again when a product page does not publish the physical specs a
+configuration option needs. Those fills are estimates, not published facts.
 Every product this survey records is hidden. A SKU a profile role already
 assigns is left unchanged so an offered system is not concealed.
 
@@ -122,12 +123,12 @@ def products_from_records(vendor: str, records: list[dict], complete) -> tuple[l
         if unexpected(record):
             product, note = _from_agent(vendor, record, complete)
             notes.append(note)
-            if product:
-                found.append(product)
+        else:
+            product = _from_record(vendor, record)
+        if not product:
             continue
-        product = _from_record(vendor, record)
-        if product:
-            found.append(product)
+        product = _with_estimates(vendor, record, product, complete)
+        found.append(product)
     return found, notes
 
 
@@ -243,6 +244,38 @@ def _from_record(vendor: str, record: dict) -> dict | None:
     if found:
         line["envelope"] = found
     return line
+
+
+def _with_estimates(vendor: str, record: dict, product: dict, complete) -> dict:
+    """Ask ACP for the physical specs the page did not print."""
+    from signals_hardware.catalog.power_envelope import accept_estimates, estimate_prompt, gaps
+
+    facts = dict(product.get("envelope") or {})
+    missing = gaps(facts)
+    if not missing or complete is None:
+        product["envelope"] = facts
+        return product
+    text = " ".join(
+        [
+            str((record.get("metadata") or {}).get("title") or ""),
+            str(record.get("markdown") or ""),
+        ]
+    )
+    try:
+        raw = complete(estimate_prompt(vendor, product.get("sku") or "", text, missing))
+    except (AcpError, OSError):
+        product["envelope"] = facts
+        return product
+    try:
+        parsed = _json_object(raw)
+    except DiscoveryError:
+        product["envelope"] = facts
+        return product
+    estimates = accept_estimates(parsed)
+    if estimates:
+        facts["estimates"] = estimates
+    product["envelope"] = facts
+    return product
 
 
 def _from_agent(vendor: str, record: dict, complete) -> tuple[dict | None, dict]:

@@ -24,7 +24,9 @@ def test_power_graph_keeps_cpu_and_memory_unpublished() -> None:
     bill = estimate({"racks": 2, "material": "tb", "millions": 1})
     graph = {row["label"]: row for row in bill["power_graph"]}
     datanodes = ozone_datanode_count(1)
-    assert graph["Supply"] == {"label": "Supply", "watts": 2 * 3000 + datanodes * 1200, "published": True}
+    assert graph["Supply"]["watts"] == 2 * 3000 + datanodes * 1200
+    assert graph["Supply"]["published"] is True
+    assert graph["Supply"]["estimated"] is False
     assert graph["CPU"]["published"] is False
     assert graph["Memory"]["published"] is False
     assert graph["GPU"]["published"] is False
