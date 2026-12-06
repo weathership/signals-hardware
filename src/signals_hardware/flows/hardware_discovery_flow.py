@@ -1,7 +1,9 @@
 """HardwareDiscoveryFlow. An ad hoc Airflow run surveys vendor web catalogs.
 
-Cloudflare Browser Run /crawl reads the pages. ACP is used only when a
-record is unexpected. Discovered hardware is stored hidden.
+Cloudflare Browser Run /crawl reads the pages. ACP names an unexpected
+record, and estimates the chassis specs a page does not publish. Those
+estimates stay estimates. Discovered hardware is stored hidden and folded
+into the formal inventory. MassedCompute is not a crawl seed.
 """
 
 from __future__ import annotations
@@ -15,15 +17,20 @@ class HardwareDiscoveryFlow(FlowSpec):
         from signals_hardware.catalog.discover import live_survey, store_manifest
         from signals_hardware.store import open_store
 
+        from signals_hardware.catalog.formal_inventory import refresh
+
+        store = open_store()
         self.manifest = live_survey()
-        self.stored = store_manifest(open_store(), self.manifest)
+        self.stored = store_manifest(store, self.manifest)
+        self.product = refresh(store=store, discovery=self.manifest.get("lines") or [])
         self.next(self.end)
 
     @step
     def end(self):
         print(
             f"HardwareDiscoveryFlow jobs={len(self.manifest.get('jobs') or [])} "
-            f"lines={len(self.manifest.get('lines') or [])} hidden={self.stored}"
+            f"lines={len(self.manifest.get('lines') or [])} hidden={self.stored} "
+            f"inventory={self.product['quality']['complete']}/{self.product['quality']['lines']} complete"
         )
 
 

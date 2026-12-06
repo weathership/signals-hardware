@@ -40,6 +40,8 @@ MFG_STRUCTURE = SDG + "MFG_STRUCTURE"
 MFG_REQUIREMENT = SDG + "MFG_REQUIREMENT"
 LIQID_URL = "https://www.liqid.com/products/ultrastack-amd-mi350p"
 LIQID_4_GPU_W = 4950
+# The published 4-GPU UltraStack card is 6U.
+LIQID_4_GPU_U = 6
 MASSED_URL = "https://vm.massedcompute.com/api/mcp"
 
 
@@ -264,11 +266,11 @@ def decode_entity(payload: bytes) -> entity_pb2.Entity:
 
 
 def shipping_container(captured_at: str) -> snap.ShippingContainer:
-    """One forward-deployed container: three racks, on-prem GPUs, Massed scale-out.
+    """One forward-deployed container: three racks, on-prem GPUs, MassedCompute scale-out.
 
     Rack 1 is the control rack. Rack 2 carries the Colfax chassis. Rack 3
     carries the Liqid system. Memory and disk stay on the chassis bill with
-    no price until a configurator option is captured. The Massed GPU is a
+    no price until a configurator option is captured. The MassedCompute GPU is a
     child of the container and of no rack.
     """
     container = entity(
@@ -280,7 +282,7 @@ def shipping_container(captured_at: str) -> snap.ShippingContainer:
         data_type="design",
         source_id="https://docs.rollingstock.net/rsos/",
         source_update_time=captured_at,
-        description="RSOS enclosure. Three racks. On-prem inference in rack 3. Massed capacity is hourly and is not in a rack.",
+        description="RSOS enclosure. Three racks. On-prem inference in rack 3. MassedCompute capacity is hourly and is not in a rack.",
     )
     racks = [
         entity(
@@ -345,7 +347,7 @@ def shipping_container(captured_at: str) -> snap.ShippingContainer:
         source_id=LIQID_URL,
         source_update_time=captured_at,
     )
-    measure(liqid, quantity=4, price_cents=liqid_msrp_cents(4), price_meter="capital", power_w=LIQID_4_GPU_W, rack_u=6)
+    measure(liqid, quantity=4, price_cents=liqid_msrp_cents(4), price_meter="capital", power_w=LIQID_4_GPU_W, rack_u=LIQID_4_GPU_U)
     gpu = entity(
         vendor="liqid",
         sku="mi350p",

@@ -78,6 +78,11 @@ message InventoryLine {
   bool assigned = 11;
   // True when the product was discovered and we do not offer it.
   bool hidden = 12;
+  // Display name. The id in vendor stays the wire id. MassedCompute is the
+  // full name for that id.
+  string vendor_name = 13;
+  // published, estimated, or incomplete. An estimate is not a published spec.
+  string physical = 14;
 }
 
 message ListInventoryResponse {

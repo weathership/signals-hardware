@@ -1,7 +1,7 @@
 """Airflow DAG. Signals Airflow is the scheduler. The task runs on RKE2.
 
-Daily read of Colfax and ICC product pages and the Massed inventory.
-The pod shape matches the hourly Massed inventory task. secretspec injects
+Daily read of Colfax and ICC product pages and the MassedCompute inventory.
+The pod shape matches the hourly MassedCompute inventory task. secretspec injects
 MASSEDCOMPUTE_READ_ONLY. The key is not in this file.
 """
 
@@ -34,7 +34,7 @@ _MOUNTS = [
 
 with DAG(
     dag_id=DAG_ID,
-    description="Daily Colfax, ICC, and Massed Compute gather",
+    description="Daily Colfax, ICC, and MassedCompute gather",
     schedule="@daily",
     start_date=datetime(2026, 1, 1),
     catchup=False,

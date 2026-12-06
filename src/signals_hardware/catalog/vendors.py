@@ -20,13 +20,13 @@ WORKFLOWS = (
         "dag_id": "hardware_vendor_gather",
         "schedule": "daily",
         "reads": ("colfax", "icc", "massed"),
-        "detail": "Reads Colfax product pages, the ICC collection, and the Massed inventory.",
+        "detail": "Reads Colfax product pages, the ICC collection, and the MassedCompute inventory.",
     },
     {
         "dag_id": "hardware_massed_inventory",
         "schedule": "hourly",
         "reads": ("massed",),
-        "detail": "Reads the Massed gpu_inventory_list. The call is read-only.",
+        "detail": "Reads the MassedCompute gpu_inventory_list. The call is read-only.",
     },
     {
         "dag_id": "hardware_catalog_space",
@@ -38,7 +38,7 @@ WORKFLOWS = (
         "dag_id": "hardware_discovery",
         "schedule": "weekly",
         "reads": ("colfax", "icc", "liqid", "tenstorrent", "cerebras"),
-        "detail": "Crawls colfax, icc, liqid, tenstorrent, and cerebras. New hardware is stored hidden.",
+        "detail": "Crawls colfax, icc, liqid, tenstorrent, and cerebras. Estimates fill unpublished chassis specs and stay marked estimated. New hardware is stored hidden.",
     },
 )
 
@@ -81,7 +81,7 @@ VENDORS = (
     },
     {
         "id": "massed",
-        "name": "Massed Compute",
+        "name": "MassedCompute",
         "source": "https://vm.massedcompute.com/api/mcp",
         "known": "Hourly GPU inventory from gpu_inventory_list. Capacity is hourly and is not installed in a rack.",
     },

@@ -1,4 +1,4 @@
-"""Hourly Massed Compute GPUs offered on the control surface.
+"""Hourly MassedCompute GPUs offered on the control surface.
 
 Captured from gpu_inventory_list on 2026-11-21. Each row had capacity then.
 These are the standard single-GPU cards, not the alt, premium, or reduced-storage

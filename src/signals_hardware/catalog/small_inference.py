@@ -4,7 +4,7 @@ It is an allowance, like VAST. The software stop and the published
 cluster total do not include it. A Mac Studio has a published starting
 price. A Tinybox is a configurator, so its price stays out of this
 schedule until that page publishes one. A rented GPU is still read from
-the Massed Compute inventory. Nothing here launches an instance.
+the MassedCompute inventory. Nothing here launches an instance.
 """
 
 from __future__ import annotations

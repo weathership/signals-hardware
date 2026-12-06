@@ -129,6 +129,8 @@ class HardwareClient:
                     "known": row.known,
                     "assigned": row.assigned,
                     "hidden": row.hidden,
+                    "vendor_name": row.vendor_name,
+                    "physical": row.physical,
                 }
                 for row in reply.lines
             ],

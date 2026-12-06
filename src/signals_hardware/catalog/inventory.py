@@ -8,6 +8,7 @@ on_hand and lead_time_days stay unset until a later count or quote fills them.
 from __future__ import annotations
 
 from signals_hardware.catalog.extensions import CEREBRAS_URL, GALAXY_URL
+from signals_hardware.catalog.formal_inventory import PRODUCT_ID, attach, published_from_asset
 from signals_hardware.catalog.lattice_bill import decode_entity, slug
 from signals_hardware.catalog.prices import money
 from signals_hardware.catalog.vendor_gather import COLFAX_PRODUCTS
@@ -50,11 +51,13 @@ def accept(snapshot: snap.VendorSnapshot, stock: dict | None = None) -> dict:
                 "envelope": saved.get("envelope"),
             }
         )
+        attach(lines[-1], published_from_asset(asset))
     present = {(line["vendor"], line["sku"]) for line in lines}
     for extra in known_unassigned():
         if (extra["vendor"], extra["sku"]) in present:
             continue
         lines.append({**extra, "available": True, "verified_at": verified, "on_hand": None, "lead_time_days": None})
+        attach(lines[-1], {})
     lines.sort(key=lambda item: (item["vendor"], item["sku"], item["name"]))
     return {"verified_at": verified, "lines": lines}
 
@@ -150,15 +153,16 @@ def page(payload: dict, notice: str = "") -> bytes:
     vendors: dict[str, int] = {}
     body = []
     for row in lines:
-        vendors[row["vendor"]] = vendors.get(row["vendor"], 0) + 1
+        vendors[row.get("vendor_name") or row["vendor"]] = vendors.get(row.get("vendor_name") or row["vendor"], 0) + 1
         on_hand = "" if row["on_hand"] is None else str(row["on_hand"])
         lead = "" if row["lead_time_days"] is None else str(row["lead_time_days"])
         assigned = "yes" if row["assigned"] else "no"
         hidden = "yes" if row.get("hidden") else "no"
         envelope = _envelope_text(row.get("envelope"))
+        physical = row.get("physical") or ""
         body.append(
             "<tr>"
-            f"<td>{escape(row['vendor'])}</td>"
+            f"<td>{escape(row.get('vendor_name') or row['vendor'])}</td>"
             f"<td class='mono'>{escape(row['sku'])}</td>"
             f"<td>{escape(row['name'])}</td>"
             f"<td>{escape(row['known'])}</td>"
@@ -169,6 +173,7 @@ def page(payload: dict, notice: str = "") -> bytes:
             f"<td>{assigned}</td>"
             f"<td>{hidden}</td>"
             f"<td class='mono'>{escape(envelope)}</td>"
+            f"<td>{escape(physical)}</td>"
             "</tr>"
         )
     rail_items = "".join(
@@ -180,7 +185,8 @@ def page(payload: dict, notice: str = "") -> bytes:
     ) or "<div class='cog-rail-empty'>No vendor listings yet.</div>"
     unassigned = sum(1 for row in lines if not row["assigned"])
     concealed = sum(1 for row in lines if row.get("hidden"))
-    listed = "".join(body) or "<tr><td colspan='11'>No vendor listings yet.</td></tr>"
+    incomplete = sum(1 for row in lines if str(row.get("physical") or "").startswith("incomplete"))
+    listed = "".join(body) or "<tr><td colspan='12'>No vendor listings yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
     inner = f"""
@@ -199,15 +205,16 @@ def page(payload: dict, notice: str = "") -> bytes:
       <div class="landing-stat"><div class="landing-stat-label">Lead time</div><div class="landing-stat-value">—</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Not assigned</div><div class="landing-stat-value">{unassigned}</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Hidden</div><div class="landing-stat-value">{concealed}</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">Incomplete</div><div class="landing-stat-value">{incomplete}</div></div>
     </div>
     <div class="cog-panel">
       <div class="cog-panel-head">
         <h2>Inventory</h2>
-        <span class="muted mono">{verified}</span>
+        <span class="muted mono">{escape(PRODUCT_ID)} {verified}</span>
       </div>
-      <p class="muted">What the vendors list. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
+      <p class="muted">What the vendors list. A physical field is published, estimated, or missing. An estimate is not a published specification. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
       <table>
-        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th></tr></thead>
+        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th></tr></thead>
         <tbody>{listed}</tbody>
       </table>
     </div>

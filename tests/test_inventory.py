@@ -51,6 +51,10 @@ def test_vendor_listings_are_available_and_verified_at_the_workflow_clock() -> N
     assert line["assigned"] is True
     assert line["known"] == "1U · 1300 W"
     assert line["hidden"] is False
+    assert line["vendor_name"] == "ICC"
+    assert line["fields"]["supply_w"] == {"status": "published", "value": 1300}
+    assert line["fields"]["rack_u"] == {"status": "published", "value": 1}
+    assert line["complete"] is False
     assert by_sku["CX31612s-E1-JBOD"]["assigned"] is False
     assert by_sku["CX31612s-E1-JBOD"]["hidden"] is True
     assert by_sku["CX46012s-P12-JBOD"]["hidden"] is True
@@ -80,4 +84,6 @@ def test_the_inventory_page_leaves_on_hand_and_lead_time_blank() -> None:
     assert ">yes<" in body
     assert "On hand" in body
     assert "Lead time" in body
+    assert "Physical" in body
+    assert "signals_dataproducts.hardware_inventory" in body
     assert f"<td class='mono'>{WHEN}</td><td class='mono'></td><td class='mono'></td>" in body

@@ -3,6 +3,8 @@
 The crawl is the primary read. ACP runs when a record is unexpected, and
 again when a product page does not publish the physical specs a
 configuration option needs. Those fills are estimates, not published facts.
+MassedCompute is an API inventory and is not one of these seeds. The formal
+inventory records each chassis field as published, estimated, or missing.
 Every product this survey records is hidden. A SKU a profile role already
 assigns is left unchanged so an offered system is not concealed.
 
@@ -31,7 +33,7 @@ DEPTH = 2
 POLL_SECONDS = 5
 POLL_ATTEMPTS = 60
 
-# Web catalogs. Massed is an API inventory, not a crawl target.
+# Web catalogs. MassedCompute is an API inventory, not a crawl target.
 SEEDS = (
     {
         "vendor": "colfax",
@@ -114,7 +116,7 @@ def unexpected(record: dict) -> bool:
 
 
 def products_from_records(vendor: str, records: list[dict], complete) -> tuple[list[dict], list[dict]]:
-    """Hidden products. complete is called only for unexpected records."""
+    """Hidden products. complete names an unexpected record, then estimates gaps."""
     found = []
     notes = []
     for record in records:
@@ -172,7 +174,7 @@ def store_manifest(store, manifest: dict) -> int:
 
 
 def live_survey(complete=None) -> dict:
-    """Crawl with CLOUDFLARE_BROWSER_USE. ACP runs only for unexpected records."""
+    """Crawl with CLOUDFLARE_BROWSER_USE. ACP names unexpected records and estimates gaps."""
     from signals_hardware.catalog.acp import complete_with_harness
 
     token = browser_token()

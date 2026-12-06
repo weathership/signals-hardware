@@ -1,0 +1,183 @@
+"""Formal inventory. One product for every vendor, including MassedCompute."""
+
+import json
+from pathlib import Path
+
+from signals_hardware.catalog.formal_inventory import (
+    PRODUCT_ID,
+    build_product,
+    read_product,
+    write_product,
+)
+from signals_hardware.catalog.inventory import page
+
+
+def test_massedcompute_is_a_complete_rental_and_not_a_chassis() -> None:
+    product = build_product()
+    assert product["product"] == PRODUCT_ID
+    assert {row["name"] for row in product["vendors"]} == {
+        "Colfax",
+        "ICC",
+        "Liqid",
+        "MassedCompute",
+        "Tenstorrent",
+        "Cerebras",
+    }
+    h100 = next(line for line in product["lines"] if line["sku"] == "gpu_1x_h100")
+    assert h100["vendor"] == "massed"
+    assert h100["vendor_name"] == "MassedCompute"
+    assert h100["entity_id"] == "signals-hardware:massed:gpu_1x_h100"
+    assert h100["kind"] == "rental"
+    assert h100["fields"]["vram_gb"] == {"status": "published", "value": 80}
+    for key in ("supply_w", "cores", "bays", "drives_tb", "rack_u"):
+        assert h100["fields"][key]["status"] == "not_applicable"
+    assert h100["published_complete"] is True
+    assert "supply_w" not in h100["published"]
+    encoded = json.dumps(product)
+    assert "MassedCompute" in encoded
+    assert "Massed Compute" not in encoded
+
+
+def test_an_estimate_does_not_become_a_published_spec() -> None:
+    product = build_product(
+        discovery=[
+            {
+                "vendor": "colfax",
+                "sku": "CX-NEW",
+                "name": "CX-NEW",
+                "entity_id": "signals-hardware:colfax:cx-new",
+                "source": "https://www.colfax-intl.com/Servers/CX-NEW",
+                "envelope": {
+                    "estimates": {
+                        "supply_w": 800,
+                        "rack_u": 2,
+                        "bays": 8,
+                        "cores": [24],
+                        "drives_tb": [7.68],
+                        "note": "class estimate",
+                    }
+                },
+            }
+        ]
+    )
+    line = next(row for row in product["lines"] if row["sku"] == "CX-NEW")
+    assert line["published"] == {}
+    assert line["fields"]["supply_w"] == {"status": "estimated", "value": 800}
+    assert line["complete"] is True
+    assert line["published_complete"] is False
+    assert line["physical"].startswith("estimated")
+    assert line["hidden"] is True
+    assert line["offerable"] is False
+
+
+def test_a_published_chassis_fact_stays_ahead_of_an_estimate() -> None:
+    product = build_product(
+        discovery=[
+            {
+                "vendor": "colfax",
+                "sku": "CX4220LPs-S24-X9",
+                "name": "CX4220",
+                "envelope": {"estimates": {"supply_w": 900, "cores": [64]}},
+            }
+        ]
+    )
+    line = next(row for row in product["lines"] if row["sku"] == "CX4220LPs-S24-X9")
+    assert line["published"]["supply_w"] == 1200
+    assert line["fields"]["supply_w"]["status"] == "published"
+    assert line["fields"]["cores"]["status"] == "published"
+    assert "supply_w" not in line["estimates"]
+    assert "cores" not in line["estimates"]
+    assert line["published_complete"] is True
+
+
+def test_a_chassis_with_only_supply_and_rack_is_incomplete() -> None:
+    line = next(row for row in build_product()["lines"] if row["sku"] == "CX22865g-X6")
+    assert line["fields"]["supply_w"]["status"] == "published"
+    assert line["fields"]["rack_u"]["status"] == "published"
+    assert line["complete"] is False
+    assert line["offerable"] is False
+    assert line["physical"].startswith("incomplete · missing ")
+
+
+def test_a_live_offer_without_memory_stays_incomplete() -> None:
+    product = build_product(massed={"status": "ok", "offers": [{"sku": "gpu_1x_new", "gpu": "NEW"}]})
+    new = next(row for row in product["lines"] if row["sku"] == "gpu_1x_new")
+    assert new["vendor_name"] == "MassedCompute"
+    assert new["fields"]["vram_gb"]["status"] == "missing"
+    assert new["complete"] is False
+    assert any(row["sku"] == "gpu_1x_h100" and row["complete"] for row in product["lines"])
+
+
+def test_a_rejected_wattage_is_not_an_estimate() -> None:
+    product = build_product(
+        discovery=[
+            {
+                "vendor": "colfax",
+                "sku": "CX-ODD",
+                "name": "CX-ODD",
+                "envelope": {
+                    "estimates": {
+                        "supply_w": 800000,
+                        "rack_u": 2,
+                        "bays": 4,
+                        "cores": [16],
+                        "drives_tb": [1.92],
+                    }
+                },
+            }
+        ]
+    )
+    line = next(row for row in product["lines"] if row["sku"] == "CX-ODD")
+    assert "supply_w" not in line["estimates"]
+    assert line["fields"]["supply_w"]["status"] == "missing"
+    assert line["complete"] is False
+
+
+def test_a_crawl_line_survives_the_next_inventory_refresh(tmp_path: Path) -> None:
+    path = tmp_path / "hardware-inventory.json"
+    first = build_product(
+        discovery=[
+            {
+                "vendor": "icc",
+                "sku": "found-1",
+                "name": "Found",
+                "source": "https://www.icc-usa.com/products/found-1",
+                "envelope": {"supply_w": 500},
+            }
+        ]
+    )
+    write_product(first, path)
+    second = build_product(discovery=None, previous=read_product(path))
+    found = next(row for row in second["lines"] if row["sku"] == "found-1")
+    assert found["origin"] == "discovery"
+    assert found["fields"]["supply_w"] == {"status": "published", "value": 500}
+    assert found["hidden"] is True
+
+
+def test_the_workflows_refresh_the_formal_inventory() -> None:
+    paths = [
+        "src/signals_hardware/flows/vendor_gather_flow.py",
+        "src/signals_hardware/flows/massed_inventory_flow.py",
+        "src/signals_hardware/flows/hardware_discovery_flow.py",
+        "src/signals_hardware/flows/catalog_space_flow.py",
+    ]
+    for path in paths:
+        text = Path(path).read_text()
+        assert "formal_inventory" in text
+        assert "refresh(" in text
+    discovery = Path("src/signals_hardware/flows/hardware_discovery_flow.py").read_text()
+    assert "MassedCompute is not a crawl seed" in discovery
+    assert "ACP is used only" not in discovery
+    seeds = Path("src/signals_hardware/catalog/discover.py").read_text()
+    assert '"vendor": "massed"' not in seeds
+
+
+def test_the_inventory_page_names_the_product() -> None:
+    body = page(build_product()).decode()
+    assert PRODUCT_ID in body
+    assert "MassedCompute" in body
+    assert "Physical" in body
+    assert "gpu_1x_h100" in body
+    assert "An estimate is not a published specification." in body
+
+

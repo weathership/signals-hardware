@@ -39,6 +39,7 @@ def test_the_vendors_page_names_liqid_and_its_coverage() -> None:
         assert "hardware_discovery" in body
         assert "hardware_vendor_gather" in body
         assert "hardware_massed_inventory" in body
+        assert "MassedCompute" in body
         assert "127.0.0.1" not in body
         try:
             urlopen(f"http://127.0.0.1:{port}/vendors?x=1", timeout=2)

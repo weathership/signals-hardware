@@ -1,8 +1,9 @@
 """VendorGatherFlow. Signals Airflow schedules the daily run.
 
 Colfax and ICC pages supply the bill, the specs, and any published price.
-Massed Compute is the same read-only gpu_inventory_list the hourly flow
-uses. ``ground`` opens one Grok agent ACP session that identifies each
+MassedCompute is the same read-only gpu_inventory_list the hourly flow
+uses. The run refreshes the formal inventory after the snapshot is written.
+``ground`` opens one Grok agent ACP session that identifies each
 discovered system as a Lattice entity under the SDG manufacturing concept.
 HermiT entails the core counts and memory kinds so the same entity can be
 checked again in a later configuration. The same bytes are checked against
@@ -23,8 +24,11 @@ from signals_hardware.catalog.zettle import publish_snapshot, rustfs_store
 class VendorGatherFlow(FlowSpec):
     @step
     def start(self):
+        from signals_hardware.catalog.formal_inventory import refresh
+
         self.record = gather()
         self.path = str(write_snapshot(self.record))
+        self.product = refresh()
         self.next(self.ground)
 
     @step
@@ -46,7 +50,8 @@ class VendorGatherFlow(FlowSpec):
             f"entities={len(self.grounding.get('entities') or [])} "
             f"lattice={((self.grounding.get('lattice') or {}).get('checked'))} "
             f"gaps={','.join((self.grounding.get('lattice') or {}).get('gaps') or [])} "
-            f"agent={self.grounding.get('status')} zettle={self.zettle.get('status')}"
+            f"agent={self.grounding.get('status')} zettle={self.zettle.get('status')} "
+            f"inventory={self.product['quality']['complete']}/{self.product['quality']['lines']} complete"
         )
 
 

@@ -4,7 +4,7 @@ These workflows run on the tinybox. They refresh the prototext the
 Cloudflare container uses for UI calculations. A design session keeps
 working from that snapshot when the tinybox is unavailable.
 
-Colfax, ICC, Rolling Stock, Massed Compute, and CIQ are read the same way.
+Colfax, ICC, Rolling Stock, MassedCompute, and CIQ are read the same way.
 None of them is a product JSON API. A watch records that a published needle
 is still on the page. It does not store a price. The acquisition step may
 record a price only when that page publishes one, and it must keep a

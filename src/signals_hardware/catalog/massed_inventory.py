@@ -1,4 +1,4 @@
-"""Live Massed Compute inventory. Read-only.
+"""Live MassedCompute inventory. Read-only.
 
 The hourly flow calls ``gpu_inventory_list`` on
 https://vm.massedcompute.com/api/mcp with the bearer token in
@@ -98,7 +98,7 @@ def redact(value, secret: str = ""):
 
 
 def listed_offers(payload) -> list:
-    """A list of offers, or the sku map Massed returns as gpu_inventory."""
+    """A list of offers, or the sku map MassedCompute returns as gpu_inventory."""
     if isinstance(payload, list):
         return payload
     if not isinstance(payload, dict):
@@ -155,7 +155,7 @@ def _parse(raw: str) -> dict:
             payload = line[5:].strip()
             if payload and payload != "[DONE]":
                 return json.loads(payload)
-    raise RuntimeError("Massed Compute returned an unreadable MCP response")
+    raise RuntimeError("MassedCompute returned an unreadable MCP response")
 
 
 def _post(body: dict, key: str) -> str:

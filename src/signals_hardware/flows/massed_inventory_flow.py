@@ -1,4 +1,4 @@
-"""MassedInventoryFlow. Signals Airflow schedules the hourly run.
+"""MassedInventoryFlow. Signals Airflow schedules the hourly MassedCompute run.
 
 ``@schedule(hourly=True)`` is the time trigger ``airflow create`` reads.
 The DAG hardware_massed_inventory runs that schedule as a pod on RKE2.
@@ -17,15 +17,22 @@ from signals_hardware.catalog.massed_inventory import read_inventory, write_snap
 class MassedInventoryFlow(FlowSpec):
     @step
     def start(self):
+        from signals_hardware.catalog.formal_inventory import refresh
+
         self.record = read_inventory()
         if self.record["status"] != "ok":
             raise RuntimeError(self.record.get("reason") or "inventory unavailable")
         self.path = str(write_snapshot(self.record))
+        self.product = refresh()
         self.next(self.end)
 
     @step
     def end(self):
-        print(f"MassedInventoryFlow {self.record['offer_count']} offers -> {self.path}")
+        quality = self.product["quality"]
+        print(
+            f"MassedInventoryFlow {self.record['offer_count']} offers -> {self.path} "
+            f"inventory={quality['complete']}/{quality['lines']} complete"
+        )
 
 
 if __name__ == "__main__":

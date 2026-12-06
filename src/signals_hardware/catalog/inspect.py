@@ -1,9 +1,9 @@
 """Inspect the public pages that back the selection options.
 
-Colfax, ICC, Rolling Stock, and Massed Compute do not publish a product
+Colfax, ICC, Rolling Stock, and MassedCompute do not publish a product
 JSON API. Colfax's `/api/servers` and `/servers.json` are the HTML site.
 ICC's `/products.json` and `/api/products` are missing. The Rolling Stock
-product and pricing pages are HTML. The Massed Compute page documents a
+product and pricing pages are HTML. The MassedCompute page documents a
 read-only inventory tool. The Ceres datasheet is checked so the VAST
 externality stays tied to the published maximum.
 

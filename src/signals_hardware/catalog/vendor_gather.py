@@ -1,10 +1,10 @@
-"""Colfax and ICC bills, plus the Massed Compute inventory.
+"""Colfax and ICC bills, plus the MassedCompute inventory.
 
 This gather runs on the tinybox. It reads the pages and the read-only MCP
 tool that publish a bill, a spec, or a price. Each captured row is a Lattice
 asset entity. A part is another entity related by groupChild and groupParent.
 A missing figure stays unpublished. A zero amount is not recorded as free.
-Massed rows are hourly rentals. They are not capital lines.
+MassedCompute rows are hourly rentals. They are not capital lines.
 
 The snapshot is the artifact a later catalog load can read. The phone
 bundle does not contain it. Colfax option prices are a weekly slice:
@@ -771,7 +771,7 @@ def _fetch(url: str) -> tuple[int, str]:
 
 
 def gather(fetch=None, massed_read=None) -> snap.VendorSnapshot:
-    """Read Colfax product pages, ICC high-density products, and the Massed inventory."""
+    """Read Colfax product pages, ICC high-density products, and the MassedCompute inventory."""
     get = fetch or _fetch
     captured_at = _now()
     entities: list[Node] = []

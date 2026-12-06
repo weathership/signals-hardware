@@ -37,7 +37,7 @@ _MOUNTS = [
 
 with DAG(
     dag_id=DAG_ID,
-    description="Hourly read-only Massed Compute GPU inventory",
+    description="Hourly read-only MassedCompute GPU inventory",
     schedule="@hourly",
     start_date=datetime(2026, 1, 1),
     catchup=False,
