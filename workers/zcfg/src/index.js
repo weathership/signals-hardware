@@ -35,16 +35,7 @@ const NAV = `(function () {
     fetch("/estimate", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({pathname: location.pathname})}).then(function (res) {
       return res.ok ? res.json() : null;
     }).then(function (body) {
-      if (!body) return;
-      if (body.published_power_w) {
-        var total = document.getElementById("rack-power-total");
-        if (total) total.textContent = "Racks " + formatClientWatts(body.published_power_w);
-        (body.power_graph || []).forEach(function (row) {
-          var meter = document.getElementById("power-" + row.label);
-          if (meter) meter.textContent = row.published ? formatClientWatts(row.watts) : "not published";
-        });
-      }
-      if (!body.summary) return;
+      if (!body || !body.summary) return;
       var node = document.getElementById("engine-estimate");
       if (!node) {
         node = document.createElement("p");
@@ -80,12 +71,6 @@ const NAV = `(function () {
   window.addEventListener("popstate", function () {
     go(new URL(location.href), false);
   });
-  function formatClientWatts(watts) {
-    watts = Number(watts) || 0;
-    if (watts >= 1000 && watts % 1000 === 0) return (watts / 1000) + " kW";
-    if (watts >= 1000) return (watts / 1000).toFixed(1) + " kW";
-    return watts + " W";
-  }
   askEngine();
 })();`;
 
@@ -943,7 +928,7 @@ function page(answer) {
           <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
         </svg>
         <Text id="rack-power-total" as="h2" bold>{power.watts ? `Racks ${formatWatts(power.watts)}` : "Racks"}</Text>
-        {power.graph.map((row) => <Meter id={`power-${row.label}`} key={row.label} label={row.label} value={row.published && power.watts ? Math.round((100 * row.watts) / power.watts) : 0} customValue={row.published ? formatWatts(row.watts) : "not published"} showValue={false} />)}
+        {power.graph.map((row) => <Meter key={row.label} label={row.label} value={row.published && power.watts ? Math.round((100 * row.watts) / power.watts) : 0} customValue={row.published ? formatWatts(row.watts) : "not published"} showValue={false} />)}
         <Text>CPU and memory watts are not published on the captured platforms, so a chassis or accelerator supply is not split.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
