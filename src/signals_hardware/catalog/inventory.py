@@ -8,7 +8,7 @@ on_hand and lead_time_days stay unset until a later count or quote fills them.
 from __future__ import annotations
 
 from signals_hardware.catalog.extensions import CEREBRAS_URL, GALAXY_URL
-from signals_hardware.catalog.formal_inventory import PRODUCT_ID, attach, published_from_asset
+from signals_hardware.catalog.formal_inventory import PRODUCT_ID, VENDOR_NAMES, attach, published_from_asset
 from signals_hardware.catalog.lattice_bill import decode_entity, slug
 from signals_hardware.catalog.prices import money
 from signals_hardware.catalog.vendor_gather import COLFAX_PRODUCTS
@@ -28,7 +28,8 @@ def accept(snapshot: snap.VendorSnapshot, stock: dict | None = None) -> dict:
             continue
         vendor = row.provenance.data_type
         sku = row.ontology.specific_type
-        if not vendor or not sku:
+        # A hardware profile is a layout, not a company that sells a listing.
+        if vendor not in VENDOR_NAMES or not sku:
             continue
         when = verified
         if not when and row.provenance.HasField("source_update_time"):

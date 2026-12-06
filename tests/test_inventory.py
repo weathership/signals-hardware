@@ -65,6 +65,20 @@ def test_vendor_listings_are_available_and_verified_at_the_workflow_clock() -> N
     assert "dimm" not in by_sku
 
 
+def test_a_hardware_profile_is_not_listed_as_a_vendor() -> None:
+    from signals_hardware.catalog.compose import load_shelf
+    from signals_hardware.catalog.formal_inventory import build_product
+
+    payload = accept(load_shelf())
+    names = {row["vendor"] for row in payload["lines"]} | {row.get("vendor_name") for row in payload["lines"]}
+    assert "profile" not in names
+    assert "mi350-static" not in {row["sku"] for row in payload["lines"]}
+    product = build_product(load_shelf())
+    assert "profile" not in {row["id"] for row in product["vendors"]}
+    assert "profile" not in {row["vendor"] for row in product["lines"]}
+    assert "profile" not in {row["vendor_name"] for row in product["lines"]}
+
+
 def test_a_stored_count_is_separate_from_the_vendor_list() -> None:
     store = MemoryStore()
     shelf = _shelf()
