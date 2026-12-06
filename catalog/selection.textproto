@@ -106,8 +106,12 @@ option {
     platform_type: "storage"
     specific_type: "storage-server"
   }
-  url: "https://www.colfax-intl.com/storage/storage-servers.aspx"
-  note: "Closest captured Ozone DataNode. Price, cores, and rack height are not published."
+  url: "https://www.colfax-intl.com/servers/CX4220LPs-S24-X9"
+  rack_u: 4
+  rack_published: true
+  power_w: 1200
+  power_published: true
+  note: "Ozone DataNode. 4U, 24 bays, 2x1200 W redundant. Price and cores are not published."
 }
 option {
   sku: "LIQID-ULTRASTACK-MI350P"

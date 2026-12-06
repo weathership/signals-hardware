@@ -15,6 +15,7 @@ storage can travel on our wire. Networking has no captured SKU yet.
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 
@@ -183,8 +184,10 @@ def captured_options() -> list[catalog_pb2.Option]:
             "colfax",
             storage,
             "storage-server",
-            "https://www.colfax-intl.com/storage/storage-servers.aspx",
-            "Closest captured Ozone DataNode. Price, cores, and rack height are not published.",
+            "https://www.colfax-intl.com/servers/CX4220LPs-S24-X9",
+            "Ozone DataNode. 4U, 24 bays, 2x1200 W redundant. Price and cores are not published.",
+            rack_u=4,
+            power_w=1200,
         ),
         _option(
             "LIQID-ULTRASTACK-MI350P",
@@ -287,6 +290,28 @@ def _power_graph(lines: list[dict]) -> list[dict]:
     return [{"label": label, "watts": totals[label], "published": seen[label]} for label in totals]
 
 
+# CX4220 publishes 24 3.5-inch bays. The Colfax 3.5-inch menu includes a 16 TB drive.
+# Ozone RS(6,3) stores 9/6 of the logical bytes and needs at least 9 DataNodes.
+OZONE_DATA_BAYS = 24
+OZONE_DRIVE_TB = 16
+OZONE_MIN_DATANODES = 9
+
+
+def ozone_datanode_count(logical_tb: float) -> int:
+    """How many published 24-bay DataNodes cover this logical size at RS(6,3)."""
+    raw_tb = logical_tb * 9 / 6
+    per_node = OZONE_DATA_BAYS * OZONE_DRIVE_TB
+    return max(OZONE_MIN_DATANODES, math.ceil(raw_tb / per_node))
+
+
+def _logical_tb(material: str) -> float:
+    if material == "pb":
+        return 1000
+    if material == "2pb":
+        return 2000
+    return 1
+
+
 def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     """Price, rack space, and power for one configuration, plus the unused spectrum.
 
@@ -308,8 +333,11 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     racks = int(request.get("racks") or 1)
     material = str(request.get("material") or "tb")
     millions = int(request.get("millions") or 0)
+    # One worker chassis in every rack once the layout has a worker column.
     if racks >= 2:
-        add("CX22865g-X6", 1)
+        add("CX22865g-X6", racks)
+    if millions >= 1:
+        add("CX4220LPs-S24-X9", ozone_datanode_count(_logical_tb(material)))
     if request.get("flow"):
         add("CX1150s-S4-X6", 3)
     if millions == 0 and material == "tb":

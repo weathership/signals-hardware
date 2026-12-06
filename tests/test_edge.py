@@ -116,7 +116,7 @@ def test_worker_is_public_and_does_not_name_the_lab() -> None:
     assert "HVAC" in text
     assert "VAST" in text
     assert "rsru" in text
-    assert "800 W" in text
+    assert "published supplies" in text
     assert "860 W" in text
     assert "0.5" in text
     assert "Software budget" in text

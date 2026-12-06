@@ -400,7 +400,7 @@
     ]
   },
   "1|tb|1|0|0|0|0": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -419,13 +419,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|tb|1|0|0|0|1": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -444,13 +444,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|tb|1|0|0|1|0": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -469,13 +469,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|tb|1|0|0|1|1": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -494,13 +494,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|tb|1|0|1|0|0": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -519,13 +519,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|tb|1|0|1|0|1": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -544,13 +544,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|tb|1|0|1|1|0": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -569,13 +569,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|tb|1|0|1|1|1": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -594,13 +594,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|tb|1|1|0|0|0": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -619,13 +619,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|tb|1|1|0|0|1": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -644,13 +644,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|tb|1|1|0|1|0": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -669,13 +669,13 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
   },
   "1|tb|1|1|0|1|1": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -694,13 +694,13 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
   },
   "1|tb|1|1|1|0|0": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -719,13 +719,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|tb|1|1|1|0|1": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -744,13 +744,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|tb|1|1|1|1|0": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -769,13 +769,13 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
   },
   "1|tb|1|1|1|1|1": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -794,7 +794,7 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
@@ -1200,7 +1200,7 @@
     ]
   },
   "1|pb|1|0|0|0|0": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -1219,13 +1219,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|pb|1|0|0|0|1": {
-    "watts": 850,
+    "watts": 11650,
     "graph": [
       {
         "label": "CPU",
@@ -1244,13 +1244,13 @@
       },
       {
         "label": "Supply",
-        "watts": 850,
+        "watts": 11650,
         "published": true
       }
     ]
   },
   "1|pb|1|0|0|1|0": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -1269,13 +1269,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|pb|1|0|0|1|1": {
-    "watts": 60850,
+    "watts": 71650,
     "graph": [
       {
         "label": "CPU",
@@ -1294,13 +1294,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60850,
+        "watts": 71650,
         "published": true
       }
     ]
   },
   "1|pb|1|0|1|0|0": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -1319,13 +1319,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|pb|1|0|1|0|1": {
-    "watts": 850,
+    "watts": 11650,
     "graph": [
       {
         "label": "CPU",
@@ -1344,13 +1344,13 @@
       },
       {
         "label": "Supply",
-        "watts": 850,
+        "watts": 11650,
         "published": true
       }
     ]
   },
   "1|pb|1|0|1|1|0": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -1369,13 +1369,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|pb|1|0|1|1|1": {
-    "watts": 60850,
+    "watts": 71650,
     "graph": [
       {
         "label": "CPU",
@@ -1394,13 +1394,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60850,
+        "watts": 71650,
         "published": true
       }
     ]
   },
   "1|pb|1|1|0|0|0": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -1419,13 +1419,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|pb|1|1|0|0|1": {
-    "watts": 3430,
+    "watts": 14230,
     "graph": [
       {
         "label": "CPU",
@@ -1444,13 +1444,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3430,
+        "watts": 14230,
         "published": true
       }
     ]
   },
   "1|pb|1|1|0|1|0": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -1469,13 +1469,13 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
   },
   "1|pb|1|1|0|1|1": {
-    "watts": 63430,
+    "watts": 74230,
     "graph": [
       {
         "label": "CPU",
@@ -1494,13 +1494,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63430,
+        "watts": 74230,
         "published": true
       }
     ]
   },
   "1|pb|1|1|1|0|0": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -1519,13 +1519,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|pb|1|1|1|0|1": {
-    "watts": 3430,
+    "watts": 14230,
     "graph": [
       {
         "label": "CPU",
@@ -1544,13 +1544,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3430,
+        "watts": 14230,
         "published": true
       }
     ]
   },
   "1|pb|1|1|1|1|0": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -1569,13 +1569,13 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
   },
   "1|pb|1|1|1|1|1": {
-    "watts": 63430,
+    "watts": 74230,
     "graph": [
       {
         "label": "CPU",
@@ -1594,7 +1594,7 @@
       },
       {
         "label": "Supply",
-        "watts": 63430,
+        "watts": 74230,
         "published": true
       }
     ]
@@ -2000,7 +2000,7 @@
     ]
   },
   "1|2pb|1|0|0|0|0": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -2019,13 +2019,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|2pb|1|0|0|0|1": {
-    "watts": 850,
+    "watts": 11650,
     "graph": [
       {
         "label": "CPU",
@@ -2044,13 +2044,13 @@
       },
       {
         "label": "Supply",
-        "watts": 850,
+        "watts": 11650,
         "published": true
       }
     ]
   },
   "1|2pb|1|0|0|1|0": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -2069,13 +2069,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|2pb|1|0|0|1|1": {
-    "watts": 60850,
+    "watts": 71650,
     "graph": [
       {
         "label": "CPU",
@@ -2094,13 +2094,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60850,
+        "watts": 71650,
         "published": true
       }
     ]
   },
   "1|2pb|1|0|1|0|0": {
-    "watts": 0,
+    "watts": 10800,
     "graph": [
       {
         "label": "CPU",
@@ -2119,13 +2119,13 @@
       },
       {
         "label": "Supply",
-        "watts": 0,
-        "published": false
+        "watts": 10800,
+        "published": true
       }
     ]
   },
   "1|2pb|1|0|1|0|1": {
-    "watts": 850,
+    "watts": 11650,
     "graph": [
       {
         "label": "CPU",
@@ -2144,13 +2144,13 @@
       },
       {
         "label": "Supply",
-        "watts": 850,
+        "watts": 11650,
         "published": true
       }
     ]
   },
   "1|2pb|1|0|1|1|0": {
-    "watts": 60000,
+    "watts": 70800,
     "graph": [
       {
         "label": "CPU",
@@ -2169,13 +2169,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60000,
+        "watts": 70800,
         "published": true
       }
     ]
   },
   "1|2pb|1|0|1|1|1": {
-    "watts": 60850,
+    "watts": 71650,
     "graph": [
       {
         "label": "CPU",
@@ -2194,13 +2194,13 @@
       },
       {
         "label": "Supply",
-        "watts": 60850,
+        "watts": 71650,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|0|0|0": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -2219,13 +2219,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|0|0|1": {
-    "watts": 3430,
+    "watts": 14230,
     "graph": [
       {
         "label": "CPU",
@@ -2244,13 +2244,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3430,
+        "watts": 14230,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|0|1|0": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -2269,13 +2269,13 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|0|1|1": {
-    "watts": 63430,
+    "watts": 74230,
     "graph": [
       {
         "label": "CPU",
@@ -2294,13 +2294,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63430,
+        "watts": 74230,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|1|0|0": {
-    "watts": 2580,
+    "watts": 13380,
     "graph": [
       {
         "label": "CPU",
@@ -2319,13 +2319,13 @@
       },
       {
         "label": "Supply",
-        "watts": 2580,
+        "watts": 13380,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|1|0|1": {
-    "watts": 3430,
+    "watts": 14230,
     "graph": [
       {
         "label": "CPU",
@@ -2344,13 +2344,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3430,
+        "watts": 14230,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|1|1|0": {
-    "watts": 62580,
+    "watts": 73380,
     "graph": [
       {
         "label": "CPU",
@@ -2369,13 +2369,13 @@
       },
       {
         "label": "Supply",
-        "watts": 62580,
+        "watts": 73380,
         "published": true
       }
     ]
   },
   "1|2pb|1|1|1|1|1": {
-    "watts": 63430,
+    "watts": 74230,
     "graph": [
       {
         "label": "CPU",
@@ -2394,13 +2394,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63430,
+        "watts": 74230,
         "published": true
       }
     ]
   },
   "2|tb|0|0|0|0|0": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -2419,13 +2419,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|tb|0|0|0|0|1": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -2444,13 +2444,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|tb|0|0|0|1|0": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -2469,13 +2469,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|tb|0|0|0|1|1": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -2494,13 +2494,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|tb|0|0|1|0|0": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -2519,13 +2519,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|tb|0|0|1|0|1": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -2544,13 +2544,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|tb|0|0|1|1|0": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -2569,13 +2569,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|tb|0|0|1|1|1": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -2594,13 +2594,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|tb|0|1|0|0|0": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -2619,13 +2619,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|tb|0|1|0|0|1": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -2644,13 +2644,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|tb|0|1|0|1|0": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -2669,13 +2669,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|tb|0|1|0|1|1": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -2694,13 +2694,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|tb|0|1|1|0|0": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -2719,13 +2719,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|tb|0|1|1|0|1": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -2744,13 +2744,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|tb|0|1|1|1|0": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -2769,13 +2769,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|tb|0|1|1|1|1": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -2794,13 +2794,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|tb|1|0|0|0|0": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -2819,13 +2819,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|tb|1|0|0|0|1": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -2844,13 +2844,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|tb|1|0|0|1|0": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -2869,13 +2869,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|tb|1|0|0|1|1": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -2894,13 +2894,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|tb|1|0|1|0|0": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -2919,13 +2919,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|tb|1|0|1|0|1": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -2944,13 +2944,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|tb|1|0|1|1|0": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -2969,13 +2969,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|tb|1|0|1|1|1": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -2994,13 +2994,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|tb|1|1|0|0|0": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -3019,13 +3019,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|tb|1|1|0|0|1": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -3044,13 +3044,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|tb|1|1|0|1|0": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -3069,13 +3069,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|tb|1|1|0|1|1": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -3094,13 +3094,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|tb|1|1|1|0|0": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -3119,13 +3119,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|tb|1|1|1|0|1": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -3144,13 +3144,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|tb|1|1|1|1|0": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -3169,13 +3169,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|tb|1|1|1|1|1": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -3194,13 +3194,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|pb|0|0|0|0|0": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -3219,13 +3219,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|pb|0|0|0|0|1": {
-    "watts": 3850,
+    "watts": 6850,
     "graph": [
       {
         "label": "CPU",
@@ -3244,13 +3244,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 6850,
         "published": true
       }
     ]
   },
   "2|pb|0|0|0|1|0": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -3269,13 +3269,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|pb|0|0|0|1|1": {
-    "watts": 63850,
+    "watts": 66850,
     "graph": [
       {
         "label": "CPU",
@@ -3294,13 +3294,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 66850,
         "published": true
       }
     ]
   },
   "2|pb|0|0|1|0|0": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -3319,13 +3319,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|pb|0|0|1|0|1": {
-    "watts": 3850,
+    "watts": 6850,
     "graph": [
       {
         "label": "CPU",
@@ -3344,13 +3344,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 6850,
         "published": true
       }
     ]
   },
   "2|pb|0|0|1|1|0": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -3369,13 +3369,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|pb|0|0|1|1|1": {
-    "watts": 63850,
+    "watts": 66850,
     "graph": [
       {
         "label": "CPU",
@@ -3394,13 +3394,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 66850,
         "published": true
       }
     ]
   },
   "2|pb|0|1|0|0|0": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -3419,13 +3419,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|pb|0|1|0|0|1": {
-    "watts": 6430,
+    "watts": 9430,
     "graph": [
       {
         "label": "CPU",
@@ -3444,13 +3444,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 9430,
         "published": true
       }
     ]
   },
   "2|pb|0|1|0|1|0": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -3469,13 +3469,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|pb|0|1|0|1|1": {
-    "watts": 66430,
+    "watts": 69430,
     "graph": [
       {
         "label": "CPU",
@@ -3494,13 +3494,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 69430,
         "published": true
       }
     ]
   },
   "2|pb|0|1|1|0|0": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -3519,13 +3519,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|pb|0|1|1|0|1": {
-    "watts": 6430,
+    "watts": 9430,
     "graph": [
       {
         "label": "CPU",
@@ -3544,13 +3544,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 9430,
         "published": true
       }
     ]
   },
   "2|pb|0|1|1|1|0": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -3569,13 +3569,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|pb|0|1|1|1|1": {
-    "watts": 66430,
+    "watts": 69430,
     "graph": [
       {
         "label": "CPU",
@@ -3594,13 +3594,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 69430,
         "published": true
       }
     ]
   },
   "2|pb|1|0|0|0|0": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -3619,13 +3619,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|pb|1|0|0|0|1": {
-    "watts": 3850,
+    "watts": 17650,
     "graph": [
       {
         "label": "CPU",
@@ -3644,13 +3644,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 17650,
         "published": true
       }
     ]
   },
   "2|pb|1|0|0|1|0": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -3669,13 +3669,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|pb|1|0|0|1|1": {
-    "watts": 63850,
+    "watts": 77650,
     "graph": [
       {
         "label": "CPU",
@@ -3694,13 +3694,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 77650,
         "published": true
       }
     ]
   },
   "2|pb|1|0|1|0|0": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -3719,13 +3719,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|pb|1|0|1|0|1": {
-    "watts": 3850,
+    "watts": 17650,
     "graph": [
       {
         "label": "CPU",
@@ -3744,13 +3744,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 17650,
         "published": true
       }
     ]
   },
   "2|pb|1|0|1|1|0": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -3769,13 +3769,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|pb|1|0|1|1|1": {
-    "watts": 63850,
+    "watts": 77650,
     "graph": [
       {
         "label": "CPU",
@@ -3794,13 +3794,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 77650,
         "published": true
       }
     ]
   },
   "2|pb|1|1|0|0|0": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -3819,13 +3819,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|pb|1|1|0|0|1": {
-    "watts": 6430,
+    "watts": 20230,
     "graph": [
       {
         "label": "CPU",
@@ -3844,13 +3844,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 20230,
         "published": true
       }
     ]
   },
   "2|pb|1|1|0|1|0": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -3869,13 +3869,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|pb|1|1|0|1|1": {
-    "watts": 66430,
+    "watts": 80230,
     "graph": [
       {
         "label": "CPU",
@@ -3894,13 +3894,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 80230,
         "published": true
       }
     ]
   },
   "2|pb|1|1|1|0|0": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -3919,13 +3919,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|pb|1|1|1|0|1": {
-    "watts": 6430,
+    "watts": 20230,
     "graph": [
       {
         "label": "CPU",
@@ -3944,13 +3944,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 20230,
         "published": true
       }
     ]
   },
   "2|pb|1|1|1|1|0": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -3969,13 +3969,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|pb|1|1|1|1|1": {
-    "watts": 66430,
+    "watts": 80230,
     "graph": [
       {
         "label": "CPU",
@@ -3994,13 +3994,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 80230,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|0|0|0": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -4019,13 +4019,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|0|0|1": {
-    "watts": 3850,
+    "watts": 6850,
     "graph": [
       {
         "label": "CPU",
@@ -4044,13 +4044,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 6850,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|0|1|0": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -4069,13 +4069,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|0|1|1": {
-    "watts": 63850,
+    "watts": 66850,
     "graph": [
       {
         "label": "CPU",
@@ -4094,13 +4094,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 66850,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|1|0|0": {
-    "watts": 3000,
+    "watts": 6000,
     "graph": [
       {
         "label": "CPU",
@@ -4119,13 +4119,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 6000,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|1|0|1": {
-    "watts": 3850,
+    "watts": 6850,
     "graph": [
       {
         "label": "CPU",
@@ -4144,13 +4144,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 6850,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|1|1|0": {
-    "watts": 63000,
+    "watts": 66000,
     "graph": [
       {
         "label": "CPU",
@@ -4169,13 +4169,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 66000,
         "published": true
       }
     ]
   },
   "2|2pb|0|0|1|1|1": {
-    "watts": 63850,
+    "watts": 66850,
     "graph": [
       {
         "label": "CPU",
@@ -4194,13 +4194,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 66850,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|0|0|0": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -4219,13 +4219,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|0|0|1": {
-    "watts": 6430,
+    "watts": 9430,
     "graph": [
       {
         "label": "CPU",
@@ -4244,13 +4244,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 9430,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|0|1|0": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -4269,13 +4269,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|0|1|1": {
-    "watts": 66430,
+    "watts": 69430,
     "graph": [
       {
         "label": "CPU",
@@ -4294,13 +4294,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 69430,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|1|0|0": {
-    "watts": 5580,
+    "watts": 8580,
     "graph": [
       {
         "label": "CPU",
@@ -4319,13 +4319,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 8580,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|1|0|1": {
-    "watts": 6430,
+    "watts": 9430,
     "graph": [
       {
         "label": "CPU",
@@ -4344,13 +4344,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 9430,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|1|1|0": {
-    "watts": 65580,
+    "watts": 68580,
     "graph": [
       {
         "label": "CPU",
@@ -4369,13 +4369,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 68580,
         "published": true
       }
     ]
   },
   "2|2pb|0|1|1|1|1": {
-    "watts": 66430,
+    "watts": 69430,
     "graph": [
       {
         "label": "CPU",
@@ -4394,13 +4394,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 69430,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|0|0|0": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -4419,13 +4419,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|0|0|1": {
-    "watts": 3850,
+    "watts": 17650,
     "graph": [
       {
         "label": "CPU",
@@ -4444,13 +4444,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 17650,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|0|1|0": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -4469,13 +4469,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|0|1|1": {
-    "watts": 63850,
+    "watts": 77650,
     "graph": [
       {
         "label": "CPU",
@@ -4494,13 +4494,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 77650,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|1|0|0": {
-    "watts": 3000,
+    "watts": 16800,
     "graph": [
       {
         "label": "CPU",
@@ -4519,13 +4519,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 16800,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|1|0|1": {
-    "watts": 3850,
+    "watts": 17650,
     "graph": [
       {
         "label": "CPU",
@@ -4544,13 +4544,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 17650,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|1|1|0": {
-    "watts": 63000,
+    "watts": 76800,
     "graph": [
       {
         "label": "CPU",
@@ -4569,13 +4569,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 76800,
         "published": true
       }
     ]
   },
   "2|2pb|1|0|1|1|1": {
-    "watts": 63850,
+    "watts": 77650,
     "graph": [
       {
         "label": "CPU",
@@ -4594,13 +4594,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 77650,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|0|0|0": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -4619,13 +4619,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|0|0|1": {
-    "watts": 6430,
+    "watts": 20230,
     "graph": [
       {
         "label": "CPU",
@@ -4644,13 +4644,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 20230,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|0|1|0": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -4669,13 +4669,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|0|1|1": {
-    "watts": 66430,
+    "watts": 80230,
     "graph": [
       {
         "label": "CPU",
@@ -4694,13 +4694,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 80230,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|1|0|0": {
-    "watts": 5580,
+    "watts": 19380,
     "graph": [
       {
         "label": "CPU",
@@ -4719,13 +4719,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 19380,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|1|0|1": {
-    "watts": 6430,
+    "watts": 20230,
     "graph": [
       {
         "label": "CPU",
@@ -4744,13 +4744,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 20230,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|1|1|0": {
-    "watts": 65580,
+    "watts": 79380,
     "graph": [
       {
         "label": "CPU",
@@ -4769,13 +4769,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 79380,
         "published": true
       }
     ]
   },
   "2|2pb|1|1|1|1|1": {
-    "watts": 66430,
+    "watts": 80230,
     "graph": [
       {
         "label": "CPU",
@@ -4794,13 +4794,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 80230,
         "published": true
       }
     ]
   },
   "3|tb|0|0|0|0|0": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -4819,13 +4819,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|tb|0|0|0|0|1": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -4844,13 +4844,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|tb|0|0|0|1|0": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -4869,13 +4869,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|tb|0|0|0|1|1": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -4894,13 +4894,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|tb|0|0|1|0|0": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -4919,13 +4919,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|tb|0|0|1|0|1": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -4944,13 +4944,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|tb|0|0|1|1|0": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -4969,13 +4969,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|tb|0|0|1|1|1": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -4994,13 +4994,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|tb|0|1|0|0|0": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -5019,13 +5019,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|tb|0|1|0|0|1": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -5044,13 +5044,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|tb|0|1|0|1|0": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -5069,13 +5069,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|tb|0|1|0|1|1": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -5094,13 +5094,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|tb|0|1|1|0|0": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -5119,13 +5119,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|tb|0|1|1|0|1": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -5144,13 +5144,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|tb|0|1|1|1|0": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -5169,13 +5169,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|tb|0|1|1|1|1": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -5194,13 +5194,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|tb|1|0|0|0|0": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -5219,13 +5219,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|tb|1|0|0|0|1": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -5244,13 +5244,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|tb|1|0|0|1|0": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -5269,13 +5269,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|tb|1|0|0|1|1": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -5294,13 +5294,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|tb|1|0|1|0|0": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -5319,13 +5319,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|tb|1|0|1|0|1": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -5344,13 +5344,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|tb|1|0|1|1|0": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -5369,13 +5369,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|tb|1|0|1|1|1": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -5394,13 +5394,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|tb|1|1|0|0|0": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -5419,13 +5419,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|tb|1|1|0|0|1": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -5444,13 +5444,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|tb|1|1|0|1|0": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -5469,13 +5469,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|tb|1|1|0|1|1": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -5494,13 +5494,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|tb|1|1|1|0|0": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -5519,13 +5519,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|tb|1|1|1|0|1": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -5544,13 +5544,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|tb|1|1|1|1|0": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -5569,13 +5569,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|tb|1|1|1|1|1": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -5594,13 +5594,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|pb|0|0|0|0|0": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -5619,13 +5619,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|pb|0|0|0|0|1": {
-    "watts": 3850,
+    "watts": 9850,
     "graph": [
       {
         "label": "CPU",
@@ -5644,13 +5644,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 9850,
         "published": true
       }
     ]
   },
   "3|pb|0|0|0|1|0": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -5669,13 +5669,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|pb|0|0|0|1|1": {
-    "watts": 63850,
+    "watts": 69850,
     "graph": [
       {
         "label": "CPU",
@@ -5694,13 +5694,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 69850,
         "published": true
       }
     ]
   },
   "3|pb|0|0|1|0|0": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -5719,13 +5719,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|pb|0|0|1|0|1": {
-    "watts": 3850,
+    "watts": 9850,
     "graph": [
       {
         "label": "CPU",
@@ -5744,13 +5744,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 9850,
         "published": true
       }
     ]
   },
   "3|pb|0|0|1|1|0": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -5769,13 +5769,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|pb|0|0|1|1|1": {
-    "watts": 63850,
+    "watts": 69850,
     "graph": [
       {
         "label": "CPU",
@@ -5794,13 +5794,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 69850,
         "published": true
       }
     ]
   },
   "3|pb|0|1|0|0|0": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -5819,13 +5819,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|pb|0|1|0|0|1": {
-    "watts": 6430,
+    "watts": 12430,
     "graph": [
       {
         "label": "CPU",
@@ -5844,13 +5844,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 12430,
         "published": true
       }
     ]
   },
   "3|pb|0|1|0|1|0": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -5869,13 +5869,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|pb|0|1|0|1|1": {
-    "watts": 66430,
+    "watts": 72430,
     "graph": [
       {
         "label": "CPU",
@@ -5894,13 +5894,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 72430,
         "published": true
       }
     ]
   },
   "3|pb|0|1|1|0|0": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -5919,13 +5919,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|pb|0|1|1|0|1": {
-    "watts": 6430,
+    "watts": 12430,
     "graph": [
       {
         "label": "CPU",
@@ -5944,13 +5944,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 12430,
         "published": true
       }
     ]
   },
   "3|pb|0|1|1|1|0": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -5969,13 +5969,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|pb|0|1|1|1|1": {
-    "watts": 66430,
+    "watts": 72430,
     "graph": [
       {
         "label": "CPU",
@@ -5994,13 +5994,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 72430,
         "published": true
       }
     ]
   },
   "3|pb|1|0|0|0|0": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -6019,13 +6019,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|pb|1|0|0|0|1": {
-    "watts": 3850,
+    "watts": 20650,
     "graph": [
       {
         "label": "CPU",
@@ -6044,13 +6044,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 20650,
         "published": true
       }
     ]
   },
   "3|pb|1|0|0|1|0": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -6069,13 +6069,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|pb|1|0|0|1|1": {
-    "watts": 63850,
+    "watts": 80650,
     "graph": [
       {
         "label": "CPU",
@@ -6094,13 +6094,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 80650,
         "published": true
       }
     ]
   },
   "3|pb|1|0|1|0|0": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -6119,13 +6119,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|pb|1|0|1|0|1": {
-    "watts": 3850,
+    "watts": 20650,
     "graph": [
       {
         "label": "CPU",
@@ -6144,13 +6144,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 20650,
         "published": true
       }
     ]
   },
   "3|pb|1|0|1|1|0": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -6169,13 +6169,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|pb|1|0|1|1|1": {
-    "watts": 63850,
+    "watts": 80650,
     "graph": [
       {
         "label": "CPU",
@@ -6194,13 +6194,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 80650,
         "published": true
       }
     ]
   },
   "3|pb|1|1|0|0|0": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -6219,13 +6219,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|pb|1|1|0|0|1": {
-    "watts": 6430,
+    "watts": 23230,
     "graph": [
       {
         "label": "CPU",
@@ -6244,13 +6244,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 23230,
         "published": true
       }
     ]
   },
   "3|pb|1|1|0|1|0": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -6269,13 +6269,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|pb|1|1|0|1|1": {
-    "watts": 66430,
+    "watts": 83230,
     "graph": [
       {
         "label": "CPU",
@@ -6294,13 +6294,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 83230,
         "published": true
       }
     ]
   },
   "3|pb|1|1|1|0|0": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -6319,13 +6319,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|pb|1|1|1|0|1": {
-    "watts": 6430,
+    "watts": 23230,
     "graph": [
       {
         "label": "CPU",
@@ -6344,13 +6344,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 23230,
         "published": true
       }
     ]
   },
   "3|pb|1|1|1|1|0": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -6369,13 +6369,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|pb|1|1|1|1|1": {
-    "watts": 66430,
+    "watts": 83230,
     "graph": [
       {
         "label": "CPU",
@@ -6394,13 +6394,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 83230,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|0|0|0": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -6419,13 +6419,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|0|0|1": {
-    "watts": 3850,
+    "watts": 9850,
     "graph": [
       {
         "label": "CPU",
@@ -6444,13 +6444,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 9850,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|0|1|0": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -6469,13 +6469,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|0|1|1": {
-    "watts": 63850,
+    "watts": 69850,
     "graph": [
       {
         "label": "CPU",
@@ -6494,13 +6494,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 69850,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|1|0|0": {
-    "watts": 3000,
+    "watts": 9000,
     "graph": [
       {
         "label": "CPU",
@@ -6519,13 +6519,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 9000,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|1|0|1": {
-    "watts": 3850,
+    "watts": 9850,
     "graph": [
       {
         "label": "CPU",
@@ -6544,13 +6544,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 9850,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|1|1|0": {
-    "watts": 63000,
+    "watts": 69000,
     "graph": [
       {
         "label": "CPU",
@@ -6569,13 +6569,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 69000,
         "published": true
       }
     ]
   },
   "3|2pb|0|0|1|1|1": {
-    "watts": 63850,
+    "watts": 69850,
     "graph": [
       {
         "label": "CPU",
@@ -6594,13 +6594,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 69850,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|0|0|0": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -6619,13 +6619,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|0|0|1": {
-    "watts": 6430,
+    "watts": 12430,
     "graph": [
       {
         "label": "CPU",
@@ -6644,13 +6644,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 12430,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|0|1|0": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -6669,13 +6669,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|0|1|1": {
-    "watts": 66430,
+    "watts": 72430,
     "graph": [
       {
         "label": "CPU",
@@ -6694,13 +6694,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 72430,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|1|0|0": {
-    "watts": 5580,
+    "watts": 11580,
     "graph": [
       {
         "label": "CPU",
@@ -6719,13 +6719,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 11580,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|1|0|1": {
-    "watts": 6430,
+    "watts": 12430,
     "graph": [
       {
         "label": "CPU",
@@ -6744,13 +6744,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 12430,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|1|1|0": {
-    "watts": 65580,
+    "watts": 71580,
     "graph": [
       {
         "label": "CPU",
@@ -6769,13 +6769,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 71580,
         "published": true
       }
     ]
   },
   "3|2pb|0|1|1|1|1": {
-    "watts": 66430,
+    "watts": 72430,
     "graph": [
       {
         "label": "CPU",
@@ -6794,13 +6794,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 72430,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|0|0|0": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -6819,13 +6819,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|0|0|1": {
-    "watts": 3850,
+    "watts": 20650,
     "graph": [
       {
         "label": "CPU",
@@ -6844,13 +6844,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 20650,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|0|1|0": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -6869,13 +6869,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|0|1|1": {
-    "watts": 63850,
+    "watts": 80650,
     "graph": [
       {
         "label": "CPU",
@@ -6894,13 +6894,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 80650,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|1|0|0": {
-    "watts": 3000,
+    "watts": 19800,
     "graph": [
       {
         "label": "CPU",
@@ -6919,13 +6919,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3000,
+        "watts": 19800,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|1|0|1": {
-    "watts": 3850,
+    "watts": 20650,
     "graph": [
       {
         "label": "CPU",
@@ -6944,13 +6944,13 @@
       },
       {
         "label": "Supply",
-        "watts": 3850,
+        "watts": 20650,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|1|1|0": {
-    "watts": 63000,
+    "watts": 79800,
     "graph": [
       {
         "label": "CPU",
@@ -6969,13 +6969,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63000,
+        "watts": 79800,
         "published": true
       }
     ]
   },
   "3|2pb|1|0|1|1|1": {
-    "watts": 63850,
+    "watts": 80650,
     "graph": [
       {
         "label": "CPU",
@@ -6994,13 +6994,13 @@
       },
       {
         "label": "Supply",
-        "watts": 63850,
+        "watts": 80650,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|0|0|0": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -7019,13 +7019,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|0|0|1": {
-    "watts": 6430,
+    "watts": 23230,
     "graph": [
       {
         "label": "CPU",
@@ -7044,13 +7044,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 23230,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|0|1|0": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -7069,13 +7069,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|0|1|1": {
-    "watts": 66430,
+    "watts": 83230,
     "graph": [
       {
         "label": "CPU",
@@ -7094,13 +7094,13 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 83230,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|1|0|0": {
-    "watts": 5580,
+    "watts": 22380,
     "graph": [
       {
         "label": "CPU",
@@ -7119,13 +7119,13 @@
       },
       {
         "label": "Supply",
-        "watts": 5580,
+        "watts": 22380,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|1|0|1": {
-    "watts": 6430,
+    "watts": 23230,
     "graph": [
       {
         "label": "CPU",
@@ -7144,13 +7144,13 @@
       },
       {
         "label": "Supply",
-        "watts": 6430,
+        "watts": 23230,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|1|1|0": {
-    "watts": 65580,
+    "watts": 82380,
     "graph": [
       {
         "label": "CPU",
@@ -7169,13 +7169,13 @@
       },
       {
         "label": "Supply",
-        "watts": 65580,
+        "watts": 82380,
         "published": true
       }
     ]
   },
   "3|2pb|1|1|1|1|1": {
-    "watts": 66430,
+    "watts": 83230,
     "graph": [
       {
         "label": "CPU",
@@ -7194,7 +7194,7 @@
       },
       {
         "label": "Supply",
-        "watts": 66430,
+        "watts": 83230,
         "published": true
       }
     ]

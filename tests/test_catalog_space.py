@@ -19,14 +19,34 @@ def test_prototext_round_trip_matches_the_checked_in_catalog(tmp_path: Path) -> 
 
 
 def test_power_graph_keeps_cpu_and_memory_unpublished() -> None:
+    from signals_hardware.catalog_space import ozone_datanode_count
+
     bill = estimate({"racks": 2, "material": "tb", "millions": 1})
     graph = {row["label"]: row for row in bill["power_graph"]}
-    assert graph["Supply"] == {"label": "Supply", "watts": 3000, "published": True}
+    datanodes = ozone_datanode_count(1)
+    assert graph["Supply"] == {"label": "Supply", "watts": 2 * 3000 + datanodes * 1200, "published": True}
     assert graph["CPU"]["published"] is False
     assert graph["Memory"]["published"] is False
     assert graph["GPU"]["published"] is False
     armed = estimate({"racks": 2, "material": "tb", "millions": 1, "tenstorrent": True, "tenstorrent_units": 5})
-    assert {row["label"]: row["watts"] for row in armed["power_graph"] if row["published"]}["Supply"] == 3000 + 5 * 12000
+    assert {row["label"]: row["watts"] for row in armed["power_graph"] if row["published"]}["Supply"] == 2 * 3000 + datanodes * 1200 + 5 * 12000
+
+
+def test_power_follows_racks_and_published_datanode_supplies() -> None:
+    from signals_hardware.catalog_space import ozone_datanode_count
+
+    two = estimate({"racks": 2, "material": "tb", "millions": 1})
+    three = estimate({"racks": 3, "material": "pb", "millions": 1})
+    self_support = estimate({"racks": 3, "material": "pb", "millions": 0})
+    assert three["published_power_w"] > two["published_power_w"]
+    assert three["published_power_w"] > self_support["published_power_w"]
+    assert self_support["published_power_w"] == 3 * 3000
+    quantities = {row["sku"]: row["quantity"] for row in three["lines"]}
+    assert quantities["CX22865g-X6"] == 3
+    assert quantities["CX4220LPs-S24-X9"] == 9
+    assert ozone_datanode_count(1000) == 9
+    assert ozone_datanode_count(2000) == 9
+    assert ozone_datanode_count(4000) == 16
 
 
 def test_estimate_prices_only_published_rows_and_keeps_the_spectrum() -> None:
