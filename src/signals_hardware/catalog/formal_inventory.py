@@ -15,7 +15,9 @@ cores field is the count. Each system also keeps the CPU parts its spec names.
 from __future__ import annotations
 
 import json
+import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from signals_hardware.catalog.lattice_bill import (
@@ -253,7 +255,29 @@ def refresh(store=None, discovery=None, path: Path | None = None) -> dict:
         read_product(path),
     )
     write_product(document, path)
+    from signals_hardware.catalog.inventory_warehouse import capture_rows, epoch_hour, land
+
+    when = datetime.now(timezone.utc)
+    document["warehouse"] = _land(capture_rows(document, epoch_hour=epoch_hour(when), ts_ns=int(when.timestamp() * 1_000_000_000)))
     return document
+
+
+def _land(rows: list[dict]) -> dict:
+    """Best-effort insert into Kudu. A missing table does not discard the product."""
+    url = (os.environ.get("HARDWARE_DATABASE_URL") or "").strip()
+    if not url or not rows:
+        return {"status": "skipped", "rows": 0}
+    try:
+        import psycopg
+
+        from signals_hardware.catalog.inventory_warehouse import land
+
+        with psycopg.connect(url) as conn:
+            written = land(conn, rows)
+            conn.commit()
+    except Exception as exc:
+        return {"status": "unavailable", "reason": exc.__class__.__name__, "rows": 0}
+    return {"status": "ok", "rows": written}
 
 
 def view(snapshot, stock: dict | None = None) -> dict:

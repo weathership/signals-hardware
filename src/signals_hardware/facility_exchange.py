@@ -64,11 +64,14 @@ class FacilityExchangeServicer(facility_pb2_grpc.FacilityExchangeServicer):
         return reply
 
     def ListInventory(self, request, context):
-        from signals_hardware.catalog.compose import load_shelf
-        from signals_hardware.catalog.formal_inventory import view
         from signals_hardware.catalog.inventory import _cpu_text
+        from signals_hardware.catalog.inventory_warehouse import load_listings
 
-        payload = view(load_shelf(), self.store.inventory_stock())
+        try:
+            lines = load_listings()
+        except Exception as exc:
+            context.abort(grpc.StatusCode.UNAVAILABLE, f"hardware inventory warehouse: {exc.__class__.__name__}")
+        payload = {"verified_at": lines[0]["verified_at"] if lines else "", "lines": lines}
         reply = facility_pb2.ListInventoryResponse(verified_at=payload["verified_at"])
         for row in payload["lines"]:
             line = reply.lines.add(

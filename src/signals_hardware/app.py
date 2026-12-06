@@ -322,7 +322,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             from signals_hardware.catalog.vendors import page as vendors_page
 
-            self._send(200, "text/html; charset=utf-8", vendors_page())
+            notice = ""
+            lines = []
+            try:
+                lines = _client().list_inventory().get("lines") or []
+            except Exception:
+                notice = "The warehouse did not return the vendor list."
+            self._send(200, "text/html; charset=utf-8", vendors_page(lines, notice))
             return
         if path == "/inventory":
             if urlparse(self.path).query:
@@ -491,7 +497,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = _client().list_inventory()
         except Exception:
             payload = {"verified_at": "", "lines": []}
-            notice = notice or "The engine did not return the inventory."
+            notice = notice or "The warehouse did not return the inventory."
         return inventory_page(payload, notice)
 
     def _facilities_page(self, notice: str = "") -> bytes:

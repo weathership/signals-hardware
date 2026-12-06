@@ -121,13 +121,33 @@ def roster() -> list[dict]:
     return rows
 
 
-def page() -> bytes:
-    """Vendors in the cognition shell."""
+def page(lines: list[dict] | None = None, notice: str = "") -> bytes:
+    """Vendors present in the warehouse projection."""
     from html import escape
 
     from signals_hardware.shell import document
 
-    rows = roster()
+    known = {row["id"]: row for row in roster()}
+    grouped: dict[str, list[dict]] = {}
+    for line in lines or []:
+        vendor = str(line.get("vendor") or "")
+        if vendor == "profile" or not vendor:
+            continue
+        grouped.setdefault(vendor, []).append(line)
+    rows = []
+    for vendor, items in sorted(grouped.items()):
+        meta = known.get(vendor, {})
+        flows = meta.get("workflows") or []
+        rows.append(
+            {
+                "name": items[0].get("vendor_name") or meta.get("name") or vendor,
+                "known": meta.get("known") or items[0].get("known") or "",
+                "source": items[0].get("source") or meta.get("source") or "",
+                "workflows": flows,
+                "covered": bool(flows),
+                "listings": len(items),
+            }
+        )
     covered = sum(1 for row in rows if row["covered"])
     rail = []
     body = []
@@ -158,6 +178,7 @@ def page() -> bytes:
         "</tr>"
         for item in WORKFLOWS
     )
+    note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     inner = f"""
 <div class="cog-page" id="cog-page">
   <aside class="cog-rail" aria-label="Vendors">
@@ -166,6 +187,7 @@ def page() -> bytes:
     <div class="cog-rail-foot mono">{covered} covered by a scheduled workflow</div>
   </aside>
   <section class="cog-main">
+    {note}
     <div class="cog-stats" aria-label="Vendor coverage">
       <div class="landing-stat"><div class="landing-stat-label">Vendors</div><div class="landing-stat-value">{len(rows)}</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Covered</div><div class="landing-stat-value">{covered}</div></div>

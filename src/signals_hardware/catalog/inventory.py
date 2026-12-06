@@ -215,7 +215,7 @@ def page(payload: dict, notice: str = "") -> bytes:
         <h2>Inventory</h2>
         <span class="muted mono">{escape(PRODUCT_ID)} {verified}</span>
       </div>
-      <p class="muted">What the vendors list. A physical field is published, estimated, or missing. An estimate is not a published specification. The cores field is the count. CPU parts are the processors the system spec names. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
+      <p class="muted">The current projection of hardware_inventory. Hot rows are on Kudu and closed days settle to Iceberg. An estimate is not a published specification. A hardware profile is not a vendor. On hand and lead time stay empty until a count or a quoted lead time exists.</p>
       <table>
         <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr></thead>
         <tbody>{listed}</tbody>
