@@ -1,0 +1,51 @@
+{
+  "options": [
+    {
+      "sku": "CX22865g-X6",
+      "supply_w": 3000,
+      "bays": null,
+      "drives_tb": [],
+      "cpus": []
+    },
+    {
+      "sku": "CX1150s-S4-X6",
+      "supply_w": 860,
+      "bays": null,
+      "drives_tb": [],
+      "cpus": [
+        {
+          "cores": 16,
+          "tdp_w": 150
+        }
+      ]
+    },
+    {
+      "sku": "CX4220LPs-S24-X9",
+      "supply_w": 1200,
+      "bays": 24,
+      "drives_tb": [
+        16
+      ],
+      "cpus": [
+        {
+          "cores": 12,
+          "tdp_w": 150
+        }
+      ]
+    },
+    {
+      "sku": "TENSTORRENT-GALAXY",
+      "supply_w": 12000,
+      "bays": null,
+      "drives_tb": [],
+      "cpus": []
+    },
+    {
+      "sku": "VAST-CERES",
+      "supply_w": 850,
+      "bays": null,
+      "drives_tb": [],
+      "cpus": []
+    }
+  ]
+}

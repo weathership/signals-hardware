@@ -164,6 +164,8 @@ def store_manifest(store, manifest: dict) -> int:
         if (line["vendor"], line["sku"]) in offered:
             continue
         store.remember_assignment(line["entity_id"], False, True)
+        if line.get("envelope"):
+            store.remember_envelope(line["entity_id"], line["envelope"])
         stored += 1
     return stored
 
@@ -233,7 +235,14 @@ def _from_record(vendor: str, record: dict) -> dict | None:
     sku = _sku(url)
     if not sku or not title:
         return None
-    return _line(vendor, sku, title, url)
+    line = _line(vendor, sku, title, url)
+    from signals_hardware.catalog.power_envelope import parse_envelope
+
+    text = " ".join([title, str(record.get("markdown") or "")])
+    found = parse_envelope(text)
+    if found:
+        line["envelope"] = found
+    return line
 
 
 def _from_agent(vendor: str, record: dict, complete) -> tuple[dict | None, dict]:

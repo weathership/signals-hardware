@@ -15,7 +15,6 @@ storage can travel on our wire. Networking has no captured SKU yet.
 
 from __future__ import annotations
 
-import math
 import os
 from pathlib import Path
 
@@ -297,11 +296,11 @@ OZONE_DRIVE_TB = 16
 OZONE_MIN_DATANODES = 9
 
 
-def ozone_datanode_count(logical_tb: float) -> int:
+def ozone_datanode_count(logical_tb: float, drive_tb: float = OZONE_DRIVE_TB) -> int:
     """How many published 24-bay DataNodes cover this logical size at RS(6,3)."""
-    raw_tb = logical_tb * 9 / 6
-    per_node = OZONE_DATA_BAYS * OZONE_DRIVE_TB
-    return max(OZONE_MIN_DATANODES, math.ceil(raw_tb / per_node))
+    from signals_hardware.catalog.power_envelope import datanode_count
+
+    return datanode_count(logical_tb, bays=OZONE_DATA_BAYS, drive_tb=drive_tb)
 
 
 def _logical_tb(material: str) -> float:
@@ -336,8 +335,9 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     # One worker chassis in every rack once the layout has a worker column.
     if racks >= 2:
         add("CX22865g-X6", racks)
+    drive_tb = float(request.get("drive_tb") or OZONE_DRIVE_TB)
     if millions >= 1:
-        add("CX4220LPs-S24-X9", ozone_datanode_count(_logical_tb(material)))
+        add("CX4220LPs-S24-X9", ozone_datanode_count(_logical_tb(material), drive_tb))
     if request.get("flow"):
         add("CX1150s-S4-X6", 3)
     if millions == 0 and material == "tb":
@@ -389,8 +389,24 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     lines = [_line(option, quantity, price_cents=cents, price_published=flag) for option, quantity, cents, flag in selected]
     published_cents = sum(row["price_cents"] * row["quantity"] for row in lines if row["price_published"])
     published_rack_u = sum(row["rack_u"] * row["quantity"] for row in lines if row["rack_published"])
-    published_power_w = sum(row["power_w"] * row["quantity"] for row in lines if row["power_published"])
-    power_graph = _power_graph(lines)
+    from signals_hardware.catalog.extensions import galaxy_units
+    from signals_hardware.catalog.power_envelope import user_power
+
+    power = user_power(
+        {
+            "racks": racks,
+            "material": material,
+            "millions": millions,
+            "flow": bool(request.get("flow")),
+            "drive_tb": drive_tb,
+            "cores": request.get("cores"),
+            "vast": bool(request.get("vast")),
+            "tenstorrent": bool(request.get("tenstorrent")),
+            "tenstorrent_units": int(request.get("tenstorrent_units") or galaxy_units()) if request.get("tenstorrent") else 0,
+        }
+    )
+    published_power_w = power["watts"]
+    power_graph = power["graph"]
     chosen = {row["sku"] for row in lines}
     spectrum = [row.sku for row in book.option if row.sku not in chosen]
     summary = (

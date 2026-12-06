@@ -81,17 +81,29 @@ def test_estimate_prices_only_published_rows_and_keeps_the_spectrum() -> None:
     assert all(row["sku"] != "CX31612s-E1-JBOD" for row in paid["lines"])
 
 
-def test_the_phone_power_table_matches_the_engine() -> None:
+def test_the_phone_power_uses_the_published_envelope() -> None:
     import json
     from pathlib import Path
 
-    table = json.loads(Path("workers/zcfg/src/rack-power.json").read_text())
+    from signals_hardware.catalog.power_envelope import publish_document, user_power
+
     page = Path("workers/zcfg/src/index.js").read_text()
-    bill = estimate({"racks": 2, "material": "tb", "millions": 1})
-    assert table["2|tb|1|0|0|0|0"]["watts"] == bill["published_power_w"]
-    assert "Racks" in page
-    assert "Bill " not in page
-    assert '"CPU"' in page and '"Memory"' in page and '"GPU"' in page and '"Supply"' in page
+    document = json.loads(Path("workers/zcfg/src/envelopes.json").read_text())
+    assert document == publish_document()
+    assert "envelopes.json" in page
+    assert "rack-power.json" not in page
+    assert "envelopePower" in page
+    thick = user_power({"racks": 3, "material": "pb", "millions": 1, "drive_tb": 16, "cores": 12})
+    wider = publish_document([{"sku": "CX4220LPs-S24-X9", "envelope": {"drives_tb": [4], "cores": [24]}}])
+    thin = user_power({"racks": 3, "material": "pb", "millions": 1, "drive_tb": 4, "cores": 12}, wider)
+    unnamed = user_power({"racks": 3, "material": "pb", "millions": 1, "drive_tb": 16, "cores": 24}, wider)
+    assert thin["watts"] > thick["watts"]
+    assert unnamed["watts"] < thick["watts"]
+    assert bill_matches(thick, estimate({"racks": 3, "material": "pb", "millions": 1, "drive_tb": 16, "cores": 12}))
+
+
+def bill_matches(power: dict, bill: dict) -> bool:
+    return power["watts"] == bill["published_power_w"]
 
 
 def test_the_phone_worker_does_not_embed_the_catalog() -> None:

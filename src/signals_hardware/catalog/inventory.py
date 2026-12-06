@@ -47,6 +47,7 @@ def accept(snapshot: snap.VendorSnapshot, stock: dict | None = None) -> dict:
                 "hidden": (vendor, sku) in unoffered,
                 "source": row.provenance.source_id,
                 "known": _known(asset),
+                "envelope": saved.get("envelope"),
             }
         )
     present = {(line["vendor"], line["sku"]) for line in lines}
@@ -124,6 +125,21 @@ def _parents(row) -> list[str]:
     ]
 
 
+def _envelope_text(envelope: dict | None) -> str:
+    if not envelope:
+        return ""
+    parts = []
+    if envelope.get("supply_w"):
+        parts.append(f"{envelope['supply_w']} W")
+    if envelope.get("cores"):
+        parts.append("/".join(str(item) for item in envelope["cores"]) + " cores")
+    if envelope.get("drives_tb"):
+        parts.append("/".join(str(item) for item in envelope["drives_tb"]) + " TB")
+    if envelope.get("bays"):
+        parts.append(f"{envelope['bays']} bays")
+    return ", ".join(parts)
+
+
 def page(payload: dict, notice: str = "") -> bytes:
     """High-level inventory. On hand and lead time render blank while unset."""
     from html import escape
@@ -139,6 +155,7 @@ def page(payload: dict, notice: str = "") -> bytes:
         lead = "" if row["lead_time_days"] is None else str(row["lead_time_days"])
         assigned = "yes" if row["assigned"] else "no"
         hidden = "yes" if row.get("hidden") else "no"
+        envelope = _envelope_text(row.get("envelope"))
         body.append(
             "<tr>"
             f"<td>{escape(row['vendor'])}</td>"
@@ -151,6 +168,7 @@ def page(payload: dict, notice: str = "") -> bytes:
             f"<td class='mono'>{escape(lead)}</td>"
             f"<td>{assigned}</td>"
             f"<td>{hidden}</td>"
+            f"<td class='mono'>{escape(envelope)}</td>"
             "</tr>"
         )
     rail_items = "".join(
@@ -162,7 +180,7 @@ def page(payload: dict, notice: str = "") -> bytes:
     ) or "<div class='cog-rail-empty'>No vendor listings yet.</div>"
     unassigned = sum(1 for row in lines if not row["assigned"])
     concealed = sum(1 for row in lines if row.get("hidden"))
-    listed = "".join(body) or "<tr><td colspan='10'>No vendor listings yet.</td></tr>"
+    listed = "".join(body) or "<tr><td colspan='11'>No vendor listings yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
     inner = f"""
@@ -189,7 +207,7 @@ def page(payload: dict, notice: str = "") -> bytes:
       </div>
       <p class="muted">What the vendors list. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
       <table>
-        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th></tr></thead>
+        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th></tr></thead>
         <tbody>{listed}</tbody>
       </table>
     </div>

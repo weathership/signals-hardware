@@ -4,7 +4,7 @@
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
 import { Badge, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
-import rackPowerTable from "./rack-power.json" with { type: "json" };
+import envelopes from "./envelopes.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -206,11 +206,68 @@ function formatWatts(watts) {
   return `${watts} W`;
 }
 
-function rackPowerKey(here, step, fit) {
-  const vast = here.vastAllowed && (here.material === "pb" || here.material === "2pb") ? "1" : "0";
-  const tenstorrent = here.galaxyAllowed && step.inference && step.millions >= 1 ? "1" : "0";
-  const flow = here.flow && step.millions > 0 ? "1" : "0";
-  return [fit.racks, here.material || "tb", step.millions === 0 ? "0" : "1", flow, step.inference ? "1" : "0", tenstorrent, vast].join("|");
+function envelopeOption(sku) {
+  return (envelopes.options || []).find((row) => row.sku === sku);
+}
+
+function logicalTb(material) {
+  if (material === "pb") return 1000;
+  if (material === "2pb") return 2000;
+  return 1;
+}
+
+function datanodeCount(logical, bays, driveTb, minimum) {
+  const per = bays * driveTb;
+  if (!per) return minimum;
+  return Math.max(minimum, Math.ceil((logical * 9) / 6 / per));
+}
+
+function envelopePower(here, step, fit) {
+  const graph = { CPU: 0, Memory: 0, GPU: 0, Supply: 0 };
+  const seen = { CPU: false, Memory: false, GPU: false, Supply: false };
+  const racks = Number(fit.racks);
+  const worker = envelopeOption("CX22865g-X6");
+  if (racks >= 2 && worker && worker.supply_w) {
+    graph.Supply += racks * worker.supply_w;
+    seen.Supply = true;
+  }
+  if (here.flow && step.millions > 0) {
+    const edge = envelopeOption("CX1150s-S4-X6");
+    if (edge && edge.supply_w) {
+      graph.Supply += 3 * edge.supply_w;
+      seen.Supply = true;
+    }
+  }
+  const node = envelopeOption("CX4220LPs-S24-X9");
+  if (step.millions >= 1 && node && node.supply_w && node.bays && (node.drives_tb || []).length) {
+    const drive = (node.drives_tb || []).includes(Number(here.driveTb)) ? Number(here.driveTb) : node.drives_tb[0];
+    const count = datanodeCount(logicalTb(here.material || "tb"), node.bays, drive, 9);
+    graph.Supply += count * node.supply_w;
+    seen.Supply = true;
+    const cpu = (node.cpus || []).find((item) => item.cores === Number(here.cores));
+    if (cpu && cpu.tdp_w) {
+      graph.CPU += count * 2 * cpu.tdp_w;
+      seen.CPU = true;
+    }
+  }
+  if (here.vastAllowed && (here.material === "pb" || here.material === "2pb")) {
+    const vast = envelopeOption("VAST-CERES");
+    if (vast && vast.supply_w) {
+      graph.Supply += vast.supply_w;
+      seen.Supply = true;
+    }
+  }
+  if (here.galaxyAllowed && step.inference && step.millions >= 1) {
+    const galaxy = envelopeOption("TENSTORRENT-GALAXY");
+    if (galaxy && galaxy.supply_w) {
+      graph.Supply += 5 * galaxy.supply_w;
+      seen.Supply = true;
+    }
+  }
+  return {
+    watts: graph.CPU + graph.Memory + graph.GPU + graph.Supply,
+    graph: ["CPU", "Memory", "GPU", "Supply"].map((label) => ({ label, watts: graph[label], published: seen[label] })),
+  };
 }
 
 function massedHourly(cents) {
@@ -252,6 +309,9 @@ function pathFor(state) {
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
   if (state.postTraining) parts.push("post-training");
+  const node = envelopeOption("CX4220LPs-S24-X9");
+  if (node && (node.drives_tb || []).includes(Number(state.driveTb))) parts.push("drive", String(state.driveTb));
+  if (node && (node.cpus || []).some((item) => item.cores === Number(state.cores))) parts.push("cores", String(state.cores));
   if (state.summary) parts.push("summary");
   else if (state.ccu) parts.push("ccu");
   if (step.index === 0) parts = ["self-support", ...parts];
@@ -263,6 +323,8 @@ function stateFromPath(pathname) {
   const state = {
     budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
+    driveTb: null,
+    cores: null,
   };
   if (!parts.length) return state;
   const slug = parts.shift();
@@ -328,6 +390,16 @@ function stateFromPath(pathname) {
   if (parts[0] === "post-training") {
     state.postTraining = true;
     parts.shift();
+  }
+  const driveMenu = ((envelopeOption("CX4220LPs-S24-X9") || {}).drives_tb || []).map(String);
+  if (parts[0] === "drive" && driveMenu.includes(parts[1])) {
+    state.driveTb = Number(parts[1]);
+    parts.splice(0, 2);
+  }
+  const coreMenu = ((envelopeOption("CX4220LPs-S24-X9") || {}).cpus || []).map((item) => String(item.cores));
+  if (parts[0] === "cores" && coreMenu.includes(parts[1])) {
+    state.cores = Number(parts[1]);
+    parts.splice(0, 2);
   }
   if (parts[0] === "summary") {
     state.summary = true;
@@ -856,15 +928,18 @@ function page(answer) {
   if (answer.summary) return summaryDocument(step, here);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
-  const power = rackPowerTable[rackPowerKey(here, step, fit)] || {
-    watts: 0,
-    graph: [
-      { label: "CPU", watts: 0, published: false },
-      { label: "Memory", watts: 0, published: false },
-      { label: "GPU", watts: 0, published: false },
-      { label: "Supply", watts: 0, published: false },
-    ],
-  };
+  const power = envelopePower(here, step, fit);
+  const node = envelopeOption("CX4220LPs-S24-X9") || { drives_tb: [], cpus: [] };
+  const driveChoices = (node.drives_tb || []).map((size) => ({
+    href: pathFor({ ...here, driveTb: size }),
+    on: Number(here.driveTb || node.drives_tb[0]) === size,
+    label: `${size} TB`,
+  }));
+  const coreChoices = (node.cpus || []).map((item) => ({
+    href: pathFor({ ...here, cores: item.cores }),
+    on: Number(here.cores || item.cores) === item.cores,
+    label: item.tdp_w ? `${item.cores} cores, ${item.tdp_w} W` : `${item.cores} cores`,
+  }));
   return shell(step.title, <>
     <Brand />
     <Text variant="heading" size="lg" as="h1">{step.title}</Text>
@@ -912,6 +987,18 @@ function page(answer) {
         <div className="grid grid-cols-3 gap-1" aria-label="Racks">
           {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} fill>{choice.label}</ChoiceLink>)}
         </div>
+        {driveChoices.length ? <>
+          <Text as="h2" bold>Drive density</Text>
+          <div className="flex flex-wrap gap-2" aria-label="Drive density">
+            {driveChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+          </div>
+        </> : null}
+        {coreChoices.length ? <>
+          <Text as="h2" bold>DataNode cores</Text>
+          <div className="flex flex-wrap gap-2" aria-label="DataNode cores">
+            {coreChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+          </div>
+        </> : null}
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
         <Text as="h2" bold>Storage</Text>

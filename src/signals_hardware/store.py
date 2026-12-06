@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS inventory_stock (
 );
 ALTER TABLE inventory_stock ADD COLUMN IF NOT EXISTS assigned boolean NOT NULL DEFAULT false;
 ALTER TABLE inventory_stock ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE inventory_stock ADD COLUMN IF NOT EXISTS envelope text;
 CREATE TABLE IF NOT EXISTS comments (
   id text PRIMARY KEY,
   profile_id text NOT NULL REFERENCES profiles(id),
@@ -205,6 +206,16 @@ class MemoryStore:
         current = self._inventory.get(entity_id) or {"on_hand": None, "lead_time_days": None}
         current["assigned"] = bool(assigned)
         current["hidden"] = bool(hidden)
+        self._inventory[entity_id] = current
+
+    def remember_envelope(self, entity_id: str, envelope: dict) -> None:
+        current = self._inventory.get(entity_id) or {
+            "on_hand": None,
+            "lead_time_days": None,
+            "assigned": False,
+            "hidden": False,
+        }
+        current["envelope"] = dict(envelope)
         self._inventory[entity_id] = current
 
 
@@ -444,7 +455,7 @@ class PostgresStore:
     def inventory_stock(self) -> dict[str, dict]:
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT entity_id, on_hand, lead_time_days, assigned, hidden FROM inventory_stock"
+                "SELECT entity_id, on_hand, lead_time_days, assigned, hidden, envelope FROM inventory_stock"
             ).fetchall()
         return {
             row[0]: {
@@ -452,6 +463,7 @@ class PostgresStore:
                 "lead_time_days": row[2],
                 "assigned": bool(row[3]),
                 "hidden": bool(row[4]),
+                "envelope": _envelope(row[5]),
             }
             for row in rows
         }
@@ -482,6 +494,31 @@ class PostgresStore:
                 """,
                 (entity_id, bool(assigned), bool(hidden)),
             )
+
+    def remember_envelope(self, entity_id: str, envelope: dict) -> None:
+        import json
+
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO inventory_stock (entity_id, envelope)
+                VALUES (%s, %s)
+                ON CONFLICT (entity_id) DO UPDATE SET envelope = EXCLUDED.envelope
+                """,
+                (entity_id, json.dumps(envelope)),
+            )
+
+
+def _envelope(raw: str | None) -> dict | None:
+    import json
+
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
 
 
 def open_store() -> ProfileStore:
