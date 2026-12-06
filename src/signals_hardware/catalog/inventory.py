@@ -160,6 +160,7 @@ def page(payload: dict, notice: str = "") -> bytes:
         hidden = "yes" if row.get("hidden") else "no"
         envelope = _envelope_text(row.get("envelope"))
         physical = row.get("physical") or ""
+        cpu_text = _cpu_text(row.get("cpus"))
         body.append(
             "<tr>"
             f"<td>{escape(row.get('vendor_name') or row['vendor'])}</td>"
@@ -174,6 +175,7 @@ def page(payload: dict, notice: str = "") -> bytes:
             f"<td>{hidden}</td>"
             f"<td class='mono'>{escape(envelope)}</td>"
             f"<td>{escape(physical)}</td>"
+            f"<td>{escape(cpu_text)}</td>"
             "</tr>"
         )
     rail_items = "".join(
@@ -186,7 +188,7 @@ def page(payload: dict, notice: str = "") -> bytes:
     unassigned = sum(1 for row in lines if not row["assigned"])
     concealed = sum(1 for row in lines if row.get("hidden"))
     incomplete = sum(1 for row in lines if str(row.get("physical") or "").startswith("incomplete"))
-    listed = "".join(body) or "<tr><td colspan='12'>No vendor listings yet.</td></tr>"
+    listed = "".join(body) or "<tr><td colspan='13'>No vendor listings yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
     inner = f"""
@@ -212,9 +214,9 @@ def page(payload: dict, notice: str = "") -> bytes:
         <h2>Inventory</h2>
         <span class="muted mono">{escape(PRODUCT_ID)} {verified}</span>
       </div>
-      <p class="muted">What the vendors list. A physical field is published, estimated, or missing. An estimate is not a published specification. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
+      <p class="muted">What the vendors list. A physical field is published, estimated, or missing. An estimate is not a published specification. The cores field is the count. CPU parts are the processors the system spec names. On hand and lead time stay empty until a count or a quoted lead time exists. Verified is the workflow clock.</p>
       <table>
-        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th></tr></thead>
+        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr></thead>
         <tbody>{listed}</tbody>
       </table>
     </div>
@@ -222,6 +224,18 @@ def page(payload: dict, notice: str = "") -> bytes:
 </div>
 """
     return document(title="Inventory", active="inventory", body=inner).encode()
+
+
+def _cpu_text(cpus) -> str:
+    if isinstance(cpus, str):
+        return cpus
+    names = []
+    for item in cpus or []:
+        if isinstance(item, dict) and item.get("name"):
+            names.append(str(item["name"]))
+        elif isinstance(item, str):
+            names.append(item)
+    return "; ".join(names)
 
 
 def _known(asset) -> str:

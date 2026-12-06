@@ -131,6 +131,7 @@ class HardwareClient:
                     "hidden": row.hidden,
                     "vendor_name": row.vendor_name,
                     "physical": row.physical,
+                    "cpus": row.cpus,
                 }
                 for row in reply.lines
             ],

@@ -66,6 +66,7 @@ class FacilityExchangeServicer(facility_pb2_grpc.FacilityExchangeServicer):
     def ListInventory(self, request, context):
         from signals_hardware.catalog.compose import load_shelf
         from signals_hardware.catalog.formal_inventory import view
+        from signals_hardware.catalog.inventory import _cpu_text
 
         payload = view(load_shelf(), self.store.inventory_stock())
         reply = facility_pb2.ListInventoryResponse(verified_at=payload["verified_at"])
@@ -83,6 +84,7 @@ class FacilityExchangeServicer(facility_pb2_grpc.FacilityExchangeServicer):
                 hidden=bool(row.get("hidden")),
                 vendor_name=row.get("vendor_name") or "",
                 physical=row.get("physical") or "",
+                cpus=_cpu_text(row.get("cpus")),
             )
             self.store.remember_assignment(row["entity_id"], bool(row["assigned"]), bool(row.get("hidden")))
             if row["on_hand"] is not None:

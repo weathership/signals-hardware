@@ -243,6 +243,12 @@ def _from_record(vendor: str, record: dict) -> dict | None:
 
     text = " ".join([title, str(record.get("markdown") or "")])
     found = parse_envelope(text)
+    from signals_hardware.catalog.formal_inventory import cpu_phrases
+
+    named = cpu_phrases(text)
+    if named:
+        found = dict(found)
+        found["cpus"] = named
     if found:
         line["envelope"] = found
     return line

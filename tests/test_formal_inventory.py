@@ -32,6 +32,8 @@ def test_massedcompute_is_a_complete_rental_and_not_a_chassis() -> None:
     for key in ("supply_w", "cores", "bays", "drives_tb", "rack_u"):
         assert h100["fields"][key]["status"] == "not_applicable"
     assert h100["published_complete"] is True
+    assert h100["cpus"] == []
+    assert h100["fields"]["cpus"]["status"] == "not_applicable"
     assert "supply_w" not in h100["published"]
     encoded = json.dumps(product)
     assert "MassedCompute" in encoded
@@ -62,6 +64,8 @@ def test_an_estimate_does_not_become_a_published_spec() -> None:
     )
     line = next(row for row in product["lines"] if row["sku"] == "CX-NEW")
     assert line["published"] == {}
+    assert line["cpus"] == []
+    assert line["fields"]["cpus"]["status"] == "missing"
     assert line["fields"]["supply_w"] == {"status": "estimated", "value": 800}
     assert line["complete"] is True
     assert line["published_complete"] is False
@@ -88,6 +92,108 @@ def test_a_published_chassis_fact_stays_ahead_of_an_estimate() -> None:
     assert "supply_w" not in line["estimates"]
     assert "cores" not in line["estimates"]
     assert line["published_complete"] is True
+
+
+def test_a_system_spec_keeps_its_named_cpu_parts() -> None:
+    product = build_product()
+    utility = next(row for row in product["lines"] if row["sku"] == "CX1150s-S4-X6")
+    names = [part["name"] for part in utility["cpus"]]
+    assert "1x Intel Xeon 6, LGA 4710, 6700E, 6700P, or 6500P" in names
+    chosen = next(part for part in utility["cpus"] if "6511P" in part["name"])
+    assert chosen["status"] == "published"
+    assert chosen["cores"] == 16
+    assert chosen["tdp_w"] == 150
+    assert chosen["architecture"] == "Xeon 6"
+    assert utility["fields"]["cpus"]["status"] == "published"
+    assert 16 in utility["published"]["cores"]
+    assert 144 in utility["published"]["cores"]
+    storage = next(row for row in product["lines"] if row["sku"] == "CX2275s-NVMe4-S24-E9")
+    stored = {part["name"] for part in storage["cpus"]}
+    assert any("EPYC 9005" in name for name in stored)
+    assert any("EPYC 9255" in name and part["cores"] == 24 for name, part in ((item["name"], item) for item in storage["cpus"]))
+    assert any("EPYC 9115" in item["name"] and item["cores"] == 16 for item in storage["cpus"])
+    datanode = next(row for row in product["lines"] if row["sku"] == "CX4220LPs-S24-JBOD-X9")
+    silver = next(part for part in datanode["cpus"] if "4510" in part["name"])
+    assert silver["quantity"] == 2
+    assert silver["cores"] == 12
+    assert silver["status"] == "published"
+
+
+def test_a_configurator_choice_is_a_cpu_part_on_the_system() -> None:
+    from signals_hardware.catalog.lattice_bill import entity, measure, relate
+    from signals_hardware.hwpb.signals.hardware.v1 import lattice_snapshot_pb2 as snap
+
+    when = "2026-12-06T00:00:00+00:00"
+    parent = entity(
+        vendor="colfax",
+        sku="CX-MENU",
+        name="CX-MENU",
+        platform_type="compute",
+        specific_type="CX-MENU",
+        data_type="colfax",
+        source_id="https://www.colfax-intl.com/Servers/CX-MENU",
+        source_update_time=when,
+    )
+    slot = entity(
+        vendor="colfax",
+        sku="CX-MENU:primary-cpu",
+        name="Primary CPU",
+        platform_type="compute",
+        specific_type="primary-cpu",
+        data_type="colfax",
+        source_id=parent.entity.provenance.source_id,
+        source_update_time=when,
+    )
+    option = entity(
+        vendor="colfax",
+        sku="CX-MENU:opt:6710e",
+        name="Intel Xeon 6 6710E 64C/64T 2.4Ghz 205W",
+        platform_type="compute",
+        specific_type="6710e",
+        data_type="colfax",
+        source_id=parent.entity.provenance.source_id,
+        source_update_time=when,
+    )
+    measure(option, specs=[{"label": "cores", "value": "64"}, {"label": "tdp_w", "value": "205"}, {"label": "architecture", "value": "Xeon 6"}])
+    relate(parent, slot)
+    relate(slot, option)
+    record = snap.VendorSnapshot(captured_at=when)
+    for node in (parent, slot, option):
+        record.assets.add().CopyFrom(node.pack())
+    line = next(row for row in build_product(record)["lines"] if row["sku"] == "CX-MENU")
+    part = next(item for item in line["cpus"] if "6710E" in item["name"])
+    assert part["cores"] == 64
+    assert part["tdp_w"] == 205
+    assert part["architecture"] == "Xeon 6"
+    assert part["status"] == "published"
+    assert 64 in line["published"]["cores"]
+    assert all(item["name"] != "Primary CPU" for item in line["cpus"])
+    assert not any(row["sku"] == "6710e" for row in build_product(record)["lines"])
+
+
+def test_a_crawled_processor_name_is_not_an_estimate() -> None:
+    product = build_product(
+        discovery=[
+            {
+                "vendor": "colfax",
+                "sku": "CX-CRAWL",
+                "name": "CX-CRAWL",
+                "envelope": {
+                    "cpus": ["AMD EPYC 9255 24C/48T 200W"],
+                    "estimates": {"cores": [32], "supply_w": 800, "rack_u": 2, "bays": 4, "drives_tb": [1.92]},
+                },
+            }
+        ]
+    )
+    line = next(row for row in product["lines"] if row["sku"] == "CX-CRAWL")
+    part = line["cpus"][0]
+    assert part["name"] == "AMD EPYC 9255 24C/48T 200W"
+    assert part["status"] == "published"
+    assert part["cores"] == 24
+    assert part["tdp_w"] == 200
+    assert line["fields"]["cores"]["status"] == "published"
+    assert 24 in line["published"]["cores"]
+    assert 32 not in line.get("estimates", {}).get("cores", [])
 
 
 def test_a_chassis_with_only_supply_and_rack_is_incomplete() -> None:
@@ -179,5 +285,8 @@ def test_the_inventory_page_names_the_product() -> None:
     assert "Physical" in body
     assert "gpu_1x_h100" in body
     assert "An estimate is not a published specification." in body
+    assert "6511P" in body
+    assert "EPYC 9255" in body
+    assert ">CPUs<" in body
 
 

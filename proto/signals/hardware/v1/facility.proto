@@ -83,6 +83,8 @@ message InventoryLine {
   string vendor_name = 13;
   // published, estimated, or incomplete. An estimate is not a published spec.
   string physical = 14;
+  // Named CPU parts for this system. The cores count stays on the product.
+  string cpus = 15;
 }
 
 message ListInventoryResponse {

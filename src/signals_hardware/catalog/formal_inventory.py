@@ -6,9 +6,10 @@ check all refresh it. A physical field is published, estimated, missing, or
 not_applicable. An estimate is never stored as a published specification.
 
 MassedCompute is an API inventory, not a crawl seed. A rental has no chassis,
-so supply, bays, drives, and rack height are not_applicable. The physical
-fact that API publishes for a card is the GPU memory. A chassis still needs
-supply watts, cores, bays, drive sizes, and rack height.
+so supply, bays, drives, rack height, and CPU parts are not_applicable. The
+physical fact that API publishes for a card is the GPU memory. A chassis
+still needs supply watts, cores, bays, drive sizes, and rack height. The
+cores field is the count. Each system also keeps the CPU parts its spec names.
 """
 
 from __future__ import annotations
@@ -24,7 +25,6 @@ from signals_hardware.catalog.lattice_bill import (
     MASSED_URL,
     decode_entity,
     entity_id,
-    parents,
     slug,
 )
 from signals_hardware.catalog.power_envelope import accept_estimates, parse_envelope
@@ -48,6 +48,53 @@ _FLOW_ORDER = (
     "hardware_catalog_space",
 )
 _GB = re.compile(r"(\d+)\s*GB\b", re.IGNORECASE)
+_PROCESSOR = re.compile(r"\b(Xeon|EPYC|Threadripper|Ryzen)\b", re.IGNORECASE)
+_CPU_HIT = re.compile(
+    r"((?:\d+\s*x\s+)?(?:(?:Intel|AMD)\s+)?(?:Xeon|EPYC|Threadripper|Ryzen)"
+    r"(?:\s+\S+){0,10}?\d+\s*C/\d+\s*T(?:\s+\S+){0,8})",
+    re.IGNORECASE,
+)
+_LEADING_COUNT = re.compile(r"(\d+)\s*x\b", re.IGNORECASE)
+
+
+def cpu_part(name: str) -> dict | None:
+    """One published processor. A bare core count is not a part."""
+    text = " ".join((name or "").split()).strip(" ,.;")
+    if not text or not _PROCESSOR.search(text):
+        return None
+    part: dict = {"name": text, "status": "published"}
+    count = _LEADING_COUNT.match(text)
+    if count:
+        part["quantity"] = int(count.group(1))
+    from signals_hardware.catalog.vendor_gather import _spec_pairs
+
+    specs = {row["label"]: row["value"] for row in _spec_pairs(text)}
+    for key in ("cores", "threads", "tdp_w"):
+        if str(specs.get(key) or "").isdigit():
+            part[key] = int(specs[key])
+    if specs.get("architecture"):
+        part["architecture"] = specs["architecture"]
+    elif re.search(r"\bEPYC\b", text, re.IGNORECASE):
+        part["architecture"] = "EPYC"
+    elif re.search(r"\bXeon\b", text, re.IGNORECASE):
+        part["architecture"] = "Xeon"
+    return part
+
+
+def cpu_phrases(text: str) -> list[str]:
+    """Processor names printed with a core/thread count. Series lines stay on the spec."""
+    found = []
+    seen = set()
+    for match in _CPU_HIT.finditer(text or ""):
+        part = cpu_part(match.group(1))
+        if not part:
+            continue
+        key = part["name"].casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        found.append(part["name"])
+    return found
 
 
 def vendor_name(vendor_id: str) -> str:
@@ -98,6 +145,8 @@ def score_facts(published: dict, estimates: dict | None, *, rental: bool) -> tup
 
 
 def physical_label(fields: dict, quality: dict) -> str:
+    """The cores summary. Named CPU parts are recorded beside it."""
+    fields = {key: row for key, row in fields.items() if key in (*CHASSIS_FIELDS, *RENTAL_FIELDS)}
     if quality["published_complete"]:
         return "published"
     if quality["complete"]:
@@ -139,7 +188,10 @@ def build_product(snapshot=None, stock=None, massed=None, discovery=None, previo
     held = stock or {}
     rows: dict[tuple[str, str], dict] = {}
     _add_catalog(rows)
+    _add_spec_cpus(rows)
+    _add_configured_cpus(rows)
     _add_snapshot(rows, snapshot)
+    _add_snapshot_cpus(rows, snapshot)
     _add_known(rows)
     _add_liqid_card(rows)
     _add_massed(rows, massed)
@@ -235,7 +287,7 @@ def _add_snapshot(rows: dict, snapshot) -> None:
 
     for asset in snapshot.assets:
         decoded = decode_entity(asset.entity)
-        if parents(decoded):
+        if _parent_ids(decoded):
             continue
         vendor = decoded.provenance.data_type
         sku = decoded.ontology.specific_type
@@ -339,6 +391,9 @@ def _add_discovery(rows: dict, discovery, previous) -> None:
             row["workflows"].add("hardware_discovery")
             _fill(row["published"], line.get("published") or {})
             _fill(row["estimates"], line.get("estimates") or {})
+            for part in line.get("cpus") or []:
+                if isinstance(part, dict):
+                    _add_cpu(row, part)
         return
     for line in discovery:
         vendor = str(line.get("vendor") or "")
@@ -346,10 +401,13 @@ def _add_discovery(rows: dict, discovery, previous) -> None:
         if vendor not in VENDOR_NAMES or not sku:
             continue
         published, estimates = _split_envelope(line.get("envelope") or {})
+        named = _cpus_from_envelope(line.get("envelope") or {})
         key = (vendor, sku.lower())
         if key in rows and rows[key]["origin"] != "discovery":
             _fill(rows[key]["published"], published)
             _fill(rows[key]["estimates"], estimates)
+            for part in named:
+                _add_cpu(rows[key], part)
             rows[key]["workflows"].add("hardware_discovery")
             continue
         row = _ensure(rows, vendor, sku, "discovery")
@@ -361,6 +419,8 @@ def _add_discovery(rows: dict, discovery, previous) -> None:
         row["workflows"].add("hardware_discovery")
         _fill(row["published"], published)
         _fill(row["estimates"], estimates)
+        for part in named:
+            _add_cpu(row, part)
 
 
 def _apply_stock(rows: dict, stock: dict) -> None:
@@ -372,6 +432,9 @@ def _apply_stock(rows: dict, stock: dict) -> None:
         if row["rental"]:
             published = {key: value for key, value in published.items() if key in RENTAL_FIELDS}
             estimates = {}
+        else:
+            for part in _cpus_from_envelope(saved.get("envelope") or {}):
+                _add_cpu(row, part)
         _fill(row["published"], published)
         _fill(row["estimates"], estimates)
 
@@ -381,6 +444,7 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         for key in CHASSIS_FIELDS:
             row["published"].pop(key, None)
         row["estimates"] = {key: value for key, value in row["estimates"].items() if key in RENTAL_FIELDS}
+        row["cpus"] = []
     else:
         row["estimates"] = {key: value for key, value in row["estimates"].items() if key in CHASSIS_FIELDS}
         row["estimates"] = accept_estimates({"estimates": row["estimates"]})
@@ -390,6 +454,13 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
     saved = _stock_row(row, stock)
     assigned = (row["vendor"], row["sku"]) in roles
     fields, quality = score_facts(row["published"], row["estimates"], rental=row["rental"])
+    cpus = sorted(row.get("cpus") or [], key=lambda item: item.get("name") or "")
+    if row["rental"]:
+        fields["cpus"] = {"status": "not_applicable"}
+    elif cpus:
+        fields["cpus"] = {"status": "published", "value": cpus}
+    else:
+        fields["cpus"] = {"status": "missing"}
     hidden = bool(row["hidden"])
     return {
         "entity_id": row["entity_id"],
@@ -409,6 +480,7 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         "hidden": hidden,
         "workflow": ", ".join(flow for flow in _FLOW_ORDER if flow in row["workflows"]),
         "published": row["published"],
+        "cpus": cpus,
         "estimates": {key: value for key, value in row["estimates"].items() if key in (*CHASSIS_FIELDS, *RENTAL_FIELDS)},
         "fields": fields,
         "physical": physical_label(fields, quality),
@@ -416,6 +488,170 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         "published_complete": quality["published_complete"],
         "offerable": bool(quality["complete"] and not hidden),
     }
+
+
+def _add_spec_cpus(rows: dict) -> None:
+    """The processor line on a captured system spec, plus its published core menu."""
+    from signals_hardware.catalog.profiles import hardware_profiles
+
+    for profile in hardware_profiles():
+        for component in profile.components:
+            for item in component.fulfillments:
+                if item.vendor not in VENDOR_NAMES:
+                    continue
+                parts = []
+                menu: list[int] = []
+                for spec in item.specs:
+                    if spec.label == "cpu" and spec.value:
+                        part = cpu_part(spec.value)
+                        if part:
+                            parts.append(part)
+                    elif spec.label == "cpu_cores" and spec.value:
+                        menu.extend(_menu_cores(spec.value))
+                if not parts and not menu:
+                    continue
+                row = _ensure(rows, item.vendor, item.sku, "spec")
+                row["workflows"].add("hardware_catalog_space")
+                if item.source and not row["source"]:
+                    row["source"] = item.source
+                for part in parts:
+                    _add_cpu(row, part)
+                    if part.get("cores"):
+                        _note_cores(row, [part["cores"]])
+                _note_cores(row, menu)
+
+
+def _add_configured_cpus(rows: dict) -> None:
+    """Processors selected on a configured chassis. The series line stays too."""
+    from signals_hardware.catalog.deployment import hardware_document
+
+    for host in hardware_document().get("hosts") or []:
+        sku = str(host.get("sku") or "")
+        if not sku:
+            continue
+        parts = []
+        for item in host.get("parts") or []:
+            if item.get("kind") != "cpu":
+                continue
+            part = cpu_part(str(item.get("name") or ""))
+            if part:
+                parts.append(part)
+        if not parts and not host.get("power_w") and not host.get("rack_u"):
+            continue
+        row = _ensure(rows, "colfax", sku, "configured")
+        row["workflows"].add("hardware_catalog_space")
+        if host.get("power_w") and not _present(row["published"].get("supply_w")):
+            row["published"]["supply_w"] = int(host["power_w"])
+        if host.get("rack_u") and not _present(row["published"].get("rack_u")):
+            row["published"]["rack_u"] = int(host["rack_u"])
+        for part in parts:
+            _add_cpu(row, part)
+            if part.get("cores"):
+                _note_cores(row, [part["cores"]])
+
+
+def _add_snapshot_cpus(rows: dict, snapshot) -> None:
+    """Configurator choices and other processor children belong to the system."""
+    by_id = {}
+    parent_of: dict[str, str] = {}
+    for asset in snapshot.assets:
+        decoded = decode_entity(asset.entity)
+        by_id[decoded.entity_id] = (asset, decoded)
+        for parent in _parent_ids(decoded):
+            parent_of.setdefault(decoded.entity_id, parent)
+
+    def top(ident: str) -> str:
+        seen = set()
+        while ident in parent_of and ident not in seen:
+            seen.add(ident)
+            ident = parent_of[ident]
+        return ident
+
+    for ident, (asset, decoded) in by_id.items():
+        part = cpu_part(decoded.aliases.name)
+        if part is None:
+            continue
+        specs = {spec.label: spec.value for spec in asset.captured.specs}
+        for key in ("cores", "threads", "tdp_w"):
+            if str(specs.get(key) or "").isdigit():
+                part[key] = int(specs[key])
+        if specs.get("architecture"):
+            part["architecture"] = specs["architecture"]
+        if asset.captured.HasField("quantity") and asset.captured.quantity.value:
+            part["quantity"] = int(asset.captured.quantity.value)
+        ancestor = by_id.get(top(ident))
+        if ancestor is None:
+            continue
+        vendor = ancestor[1].provenance.data_type
+        sku = ancestor[1].ontology.specific_type
+        if vendor not in VENDOR_NAMES or not sku or top(ident) == ident:
+            continue
+        row = _ensure(rows, vendor, sku, "gather")
+        row["workflows"].add("hardware_vendor_gather")
+        _add_cpu(row, part)
+        if part.get("cores"):
+            _note_cores(row, [part["cores"]])
+
+
+def _add_cpu(row: dict, part: dict) -> None:
+    if not part or not part.get("name") or part.get("status") != "published":
+        return
+    kept = {key: value for key, value in part.items() if value not in (None, "")}
+    name = str(kept.get("name") or "")
+    if not _PROCESSOR.search(name):
+        return
+    current = {item["name"].casefold(): item for item in row["cpus"]}
+    prior = current.get(name.casefold())
+    if prior is None:
+        row["cpus"].append(kept)
+    else:
+        for key, value in kept.items():
+            if key not in prior:
+                prior[key] = value
+    if isinstance(kept.get("cores"), int):
+        _note_cores(row, [kept["cores"]])
+
+
+def _cpus_from_envelope(envelope: dict) -> list[dict]:
+    """Named processors on a crawled page. An estimate cannot name a CPU."""
+    if not isinstance(envelope, dict):
+        return []
+    found = []
+    for item in envelope.get("cpus") or []:
+        if isinstance(item, str):
+            part = cpu_part(item)
+        elif isinstance(item, dict):
+            part = cpu_part(str(item.get("name") or ""))
+        else:
+            part = None
+        if part:
+            found.append(part)
+    for phrase in cpu_phrases(" ".join(str(envelope.get(key) or "") for key in ("text", "markdown"))):
+        part = cpu_part(phrase)
+        if part:
+            found.append(part)
+    return found
+
+
+def _note_cores(row: dict, values: list[int]) -> None:
+    numbers = sorted({int(value) for value in values if isinstance(value, int) and value > 0})
+    if not numbers:
+        return
+    current = [int(item) for item in row["published"].get("cores") or [] if isinstance(item, int)]
+    row["published"]["cores"] = sorted(set(current) | set(numbers))
+
+
+def _parent_ids(row) -> list[str]:
+    return [
+        link.related_entity_id
+        for link in row.relationships.relationships
+        if link.relationship_type.WhichOneof("type") == "group_parent" and link.related_entity_id
+    ]
+
+
+def _menu_cores(text: str) -> list[int]:
+    tail = text.split(":", 1)[-1]
+    return [int(item) for item in re.findall(r"\d+", tail)]
 
 
 def _ensure(rows: dict, vendor: str, sku: str, origin: str) -> dict:
@@ -433,6 +669,7 @@ def _ensure(rows: dict, vendor: str, sku: str, origin: str) -> dict:
             "workflows": set(),
             "published": {},
             "estimates": {},
+            "cpus": [],
             "rental": vendor == "massed",
             "hidden": False,
             "hourly_cents": None,
