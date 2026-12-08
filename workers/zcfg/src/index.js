@@ -1,9 +1,10 @@
-// The page is public. It shows published hardware figures and says when a Cloudera rate is not published.
+// A GitHub sign-in is required before a configuration is shown. The page shows published hardware figures and says when a Cloudera rate is not published.
 // The page is the software stops, the racks, the store, and the capabilities.
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
 import { Badge, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
+import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
@@ -492,6 +493,8 @@ async function estimateResponse(request, env) {
 
 export default {
   async fetch(request, env) {
+    const denied = await gate(request, env);
+    if (denied) return denied;
     const url = new URL(request.url);
     if (url.pathname === "/kumo.css") {
       return new Response(kumoCss, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=86400" } });
