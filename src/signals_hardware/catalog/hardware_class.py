@@ -33,7 +33,7 @@ INFERENCE = HardwareClass(
     "disaggregated-inference",
     "disaggregated inference",
     "hw:DisaggregatedInferenceSystem",
-    ("system_count",),
+    ("wafer_count", "sram_gb", "supply_w", "rack_u"),
 )
 STORE = HardwareClass(
     "disaggregated-store",

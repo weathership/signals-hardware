@@ -150,7 +150,20 @@ def score_facts(
 
     if applicable is None:
         applicable = RENTAL.fields if rental else SERVER.fields
-    idle = tuple(key for key in (*CHASSIS_FIELDS, *RENTAL_FIELDS, "gpu_count", "system_count", "capacity_pb", "dram_gb") if key not in applicable)
+    idle = tuple(
+        key
+        for key in (
+            *CHASSIS_FIELDS,
+            *RENTAL_FIELDS,
+            "gpu_count",
+            "system_count",
+            "capacity_pb",
+            "dram_gb",
+            "wafer_count",
+            "sram_gb",
+        )
+        if key not in applicable
+    )
     fields = {}
     for key in applicable:
         if _present(published.get(key)):
@@ -168,7 +181,16 @@ def score_facts(
 
 def physical_label(fields: dict, quality: dict) -> str:
     """The cores summary. Named CPU parts are recorded beside it."""
-    scored = (*CHASSIS_FIELDS, *RENTAL_FIELDS, "gpu_count", "system_count", "capacity_pb", "dram_gb")
+    scored = (
+        *CHASSIS_FIELDS,
+        *RENTAL_FIELDS,
+        "gpu_count",
+        "system_count",
+        "capacity_pb",
+        "dram_gb",
+        "wafer_count",
+        "sram_gb",
+    )
     fields = {key: row for key, row in fields.items() if key in scored}
     if quality["published_complete"]:
         return "published"
@@ -396,6 +418,14 @@ def _add_class_lines(rows: dict) -> None:
         galaxy["published"]["rack_u"] = GALAXY_U
         galaxy["published"]["supply_w"] = int(GALAXY_MAX_KW * 1000)
         galaxy["published"]["dram_gb"] = GALAXY_DRAM_GB
+    from signals_hardware.catalog.cerebras import DATASHEET_URL, KNOWN, PUBLISHED
+
+    cerebras = rows.get(("cerebras", "cs-3"))
+    if cerebras is not None:
+        cerebras["name"] = "CS-3"
+        cerebras["source"] = DATASHEET_URL
+        cerebras["known"] = KNOWN
+        cerebras["published"].update(PUBLISHED)
 
 
 def _add_liqid_card(rows: dict) -> None:
@@ -572,11 +602,19 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
     else:
         fields["cpus"] = {"status": "missing"}
     hidden = bool(row["hidden"])
-    physical = physical_label(fields, quality)
-    if spec.id != "server":
-        if physical.startswith("incomplete · "):
-            physical = physical.removeprefix("incomplete · ")
-        physical = f"{spec.label} · {physical}"
+    custom = None
+    if spec.id == "disaggregated-inference":
+        from signals_hardware.catalog.cerebras import physical_line
+
+        custom = physical_line(row["published"])
+    if custom:
+        physical = custom
+    else:
+        physical = physical_label(fields, quality)
+        if spec.id != "server":
+            if physical.startswith("incomplete · "):
+                physical = physical.removeprefix("incomplete · ")
+            physical = f"{spec.label} · {physical}"
     return {
         "entity_id": row["entity_id"],
         "vendor": row["vendor"],
@@ -824,7 +862,7 @@ def _split_envelope(envelope: dict) -> tuple[dict, dict]:
     if not isinstance(envelope, dict):
         return {}, {}
     published = {}
-    for key in (*CHASSIS_FIELDS, *RENTAL_FIELDS):
+    for key in (*CHASSIS_FIELDS, *RENTAL_FIELDS, "wafer_count", "sram_gb"):
         if _present(envelope.get(key)):
             published[key] = envelope[key]
     estimates = accept_estimates({"estimates": envelope.get("estimates")})

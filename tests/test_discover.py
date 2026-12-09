@@ -19,6 +19,77 @@ from signals_hardware.catalog.discover import (
 from signals_hardware.store import MemoryStore
 
 
+def test_the_cerebras_seed_is_the_chip_page_and_a_blog_is_not_a_product() -> None:
+    from signals_hardware.catalog.cerebras import CHIP_URL, DATASHEET_URL
+
+    seed = next(row for row in SEEDS if row["vendor"] == "cerebras")
+    assert seed["url"] == CHIP_URL
+    assert all("/blog/" not in item for item in seed["include"])
+    assert DATASHEET_URL not in seed["include"]
+    calls = []
+
+    def complete(prompt):
+        calls.append(prompt)
+        return "{}"
+
+    blog = {
+        "url": "https://www.cerebras.ai/blog/cerebras-february-2026-highlights",
+        "status": "completed",
+        "outcome": "success",
+        "markdown": "CS-3 is mentioned. 900,000 cores. 1.2 Tb/s.",
+        "metadata": {
+            "title": "February highlights",
+            "url": "https://www.cerebras.ai/blog/cerebras-february-2026-highlights",
+        },
+    }
+    sheet = {
+        "url": DATASHEET_URL,
+        "status": "completed",
+        "outcome": "success",
+        "markdown": (
+            "CS-3 System Specifications. Processor 1x Cerebras 3rd Gen Wafer-Scale Engine (WSE-3). "
+            "Processor Memory 44 GB total, 21 PB/s SRAM bandwidth. "
+            "System Power 27 kW max. System Dimensions 16 RU. "
+            "CS-3 Rack Specifications. 2x Cerebras CS-3 systems. Total Power per Rack: 54 kW. 48RU."
+        ),
+        "metadata": {"title": "CS-3", "url": DATASHEET_URL},
+    }
+    found, notes = products_from_records("cerebras", [blog, sheet], complete)
+    assert calls == []
+    assert notes == []
+    assert len(found) == 1
+    assert found[0]["sku"] == "CS-3"
+    assert found[0]["envelope"] == {"wafer_count": 1, "sram_gb": 44, "supply_w": 27000, "rack_u": 16}
+    assert "cores" not in found[0]["envelope"]
+    assert "drives_tb" not in found[0]["envelope"]
+    chip = {
+        "url": CHIP_URL,
+        "status": "completed",
+        "outcome": "success",
+        "markdown": "The WSE-3 packs 900,000 AI cores and 44 GB of on-chip SRAM. 21 PB/s.",
+        "metadata": {"title": "WSE-3", "url": CHIP_URL},
+    }
+    turbo = {
+        "url": "https://www.cerebras.ai/system",
+        "status": "completed",
+        "outcome": "success",
+        "markdown": "Three WSE-3 Turbo processors. 900,000 AI cores. 250 PFLOPS.",
+        "metadata": {"title": "CS-4", "url": "https://www.cerebras.ai/system"},
+    }
+    blocked = {
+        "url": DATASHEET_URL,
+        "status": "disallowed",
+        "markdown": " ",
+        "metadata": {"title": "", "url": DATASHEET_URL},
+    }
+    chip_found, _notes = products_from_records("cerebras", [chip, turbo, blocked], complete)
+    assert calls == []
+    assert len(chip_found) == 1
+    assert chip_found[0]["sku"] == "CS-3"
+    assert chip_found[0]["envelope"] == {"sram_gb": 44}
+    assert "cores" not in chip_found[0]["envelope"]
+
+
 def test_the_crawl_request_is_a_bounded_reference_read() -> None:
     body = crawl_request({"vendor": "colfax", "url": "https://www.colfax-intl.com/Servers/", "include": ["https://www.colfax-intl.com/Servers/**"]})
     assert body["url"].startswith("https://www.colfax-intl.com/")

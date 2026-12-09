@@ -7,7 +7,8 @@ on_hand and lead_time_days stay unset until a later count or quote fills them.
 
 from __future__ import annotations
 
-from signals_hardware.catalog.extensions import CEREBRAS_URL, GALAXY_URL
+from signals_hardware.catalog.cerebras import DATASHEET_URL, KNOWN
+from signals_hardware.catalog.extensions import GALAXY_URL
 from signals_hardware.catalog.formal_inventory import PRODUCT_ID, VENDOR_NAMES, attach, published_from_asset
 from signals_hardware.catalog.lattice_bill import decode_entity, slug
 from signals_hardware.catalog.prices import money
@@ -114,8 +115,8 @@ def known_unassigned() -> list[dict]:
             "name": "CS-3",
             "assigned": False,
             "hidden": True,
-            "source": CEREBRAS_URL,
-            "known": "Named on the disaggregated-inference page. The device count is not published. We do not offer it.",
+            "source": DATASHEET_URL,
+            "known": KNOWN,
         }
     )
     return rows
@@ -199,7 +200,12 @@ def page(payload: dict, notice: str = "") -> bytes:
     apps = []
     for key, title, rows in _apps(lines):
         spec = hardware_class(key)
-        apps.append((key, title, len(rows), spec.label, _lines(rows)))
+        description = spec.label
+        if key == "cerebras":
+            from signals_hardware.catalog.cerebras import MODULE
+
+            description = MODULE
+        apps.append((key, title, len(rows), description, _lines(rows)))
     body = app_page_body(
         kicker="Inventory",
         summary="An inferred value is not an installed part. An estimate is not a published specification.",

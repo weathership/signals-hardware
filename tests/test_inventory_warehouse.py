@@ -68,12 +68,23 @@ def test_the_page_projection_keeps_the_latest_capture() -> None:
     }
     newer = {**older, "epoch_hour": 124, "ts_ns": 9, "name": "Liqid UltraStack", "physical": "published"}
     profile = {**older, "vendor": "profile", "vendor_name": "profile", "sku": "mi350-static"}
-    listings = project([older, newer, profile])
-    assert [row["sku"] for row in listings] == ["ultrastack-mi350p-4"]
-    assert listings[0]["name"] == "Liqid UltraStack"
-    assert listings[0]["vendor_name"] == "Liqid"
+    blog = {
+        **older,
+        "vendor": "cerebras",
+        "vendor_name": "Cerebras",
+        "sku": "cerebras-february-2026-highlights",
+        "name": "February highlights",
+        "source": "https://www.cerebras.ai/blog/cerebras-february-2026-highlights",
+    }
+    system = {**blog, "sku": "CS-3", "name": "CS-3", "physical": "disaggregated inference · 1 WSE-3"}
+    listings = project([older, newer, profile, blog, system])
+    assert [row["sku"] for row in listings] == ["CS-3", "ultrastack-mi350p-4"]
+    liqid = next(row for row in listings if row["vendor"] == "liqid")
+    assert liqid["name"] == "Liqid UltraStack"
+    assert liqid["vendor_name"] == "Liqid"
     body = page(listings).decode()
     assert "Liqid" in body
+    assert "February highlights" not in body
     assert "profile" not in body.split("Vendors")[-1]
 
 

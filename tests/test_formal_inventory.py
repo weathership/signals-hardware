@@ -214,9 +214,19 @@ def test_cerebras_blog_pages_are_not_server_chassis() -> None:
     cs3 = next(row for row in product["lines"] if row["sku"] == "CS-3")
     assert cs3["kind"] == "disaggregated-inference"
     assert cs3["hardware_class"] == "hw:DisaggregatedInferenceSystem"
-    assert cs3["fields"]["system_count"]["status"] == "missing"
+    assert cs3["fields"]["wafer_count"] == {"status": "published", "value": 1}
+    assert cs3["fields"]["sram_gb"] == {"status": "published", "value": 44}
+    assert cs3["fields"]["supply_w"] == {"status": "published", "value": 27000}
+    assert cs3["fields"]["rack_u"] == {"status": "published", "value": 16}
     assert cs3["fields"]["cores"]["status"] == "not_applicable"
-    assert cs3["physical"].startswith("disaggregated inference · ")
+    assert cs3["fields"]["bays"]["status"] == "not_applicable"
+    assert cs3["fields"]["system_count"]["status"] == "not_applicable"
+    assert cs3["cpus"] == []
+    assert cs3["physical"] == "disaggregated inference · 1 WSE-3 · 44 GB SRAM · no DRAM · 16U · 27 kW max"
+    assert "blog" not in cs3["source"]
+    assert "900,000" in cs3["known"]
+    assert "not CPU cores" in cs3["known"]
+    assert "sparse" in cs3["known"]
 
 
 def test_liqid_and_vast_use_their_own_fields() -> None:

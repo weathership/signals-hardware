@@ -22,7 +22,8 @@ import urllib.request
 from urllib.parse import urlparse
 
 from signals_hardware.catalog.acp import AcpError
-from signals_hardware.catalog.extensions import CEREBRAS_URL, GALAXY_URL
+from signals_hardware.catalog.cerebras import CHIP_URL, SYSTEM_URL
+from signals_hardware.catalog.extensions import GALAXY_URL
 from signals_hardware.catalog.lattice_bill import slug
 from signals_hardware.catalog.profiles import LIQID_URL
 from signals_hardware.catalog.vendor_gather import ICC_COLLECTION
@@ -61,8 +62,8 @@ SEEDS = (
     },
     {
         "vendor": "cerebras",
-        "url": CEREBRAS_URL,
-        "include": ["https://www.cerebras.ai/blog/**"],
+        "url": CHIP_URL,
+        "include": [CHIP_URL, SYSTEM_URL, "https://www.cerebras.ai/product-chip"],
     },
 )
 
@@ -120,6 +121,11 @@ def products_from_records(vendor: str, records: list[dict], complete) -> tuple[l
     found = []
     notes = []
     for record in records:
+        if vendor == "cerebras":
+            product = _cerebras_product(record)
+            if product:
+                found.append(product)
+            continue
         if str(record.get("status") or "") == "skipped":
             continue
         if unexpected(record):
@@ -134,12 +140,14 @@ def products_from_records(vendor: str, records: list[dict], complete) -> tuple[l
     return found, notes
 
 
-def survey(post, get, complete, sleep=time.sleep) -> dict:
+def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = None) -> dict:
     """Crawl each seed and return a hidden manifest. post and get hide the token."""
     lines = []
     notes = []
     jobs = []
     for seed in SEEDS:
+        if vendors is not None and seed["vendor"] not in vendors:
+            continue
         body = crawl_request(seed)
         started = post("/browser-run/crawl", body)
         job = str(started.get("result") or "")
@@ -173,7 +181,7 @@ def store_manifest(store, manifest: dict) -> int:
     return stored
 
 
-def live_survey(complete=None) -> dict:
+def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
     """Crawl with CLOUDFLARE_BROWSER_USE. ACP names unexpected records and estimates gaps."""
     from signals_hardware.catalog.acp import complete_with_harness
 
@@ -193,7 +201,7 @@ def live_survey(complete=None) -> dict:
         body = _request("GET", f"{API}/accounts/{account}{path}", token, None, timeout=timeout)
         return body.get("result") or body
 
-    return survey(post, get, call)
+    return survey(post, get, call, vendors=vendors)
 
 
 def _wait(get, job: str, sleep) -> dict:
@@ -230,6 +238,19 @@ def _completed(get, job: str, sleep) -> dict:
 
 def _stalled(exc: DiscoveryError) -> bool:
     return "timed out" in str(exc)
+
+
+def _cerebras_product(record: dict) -> dict | None:
+    """A CS-3 system record. Blog posts and chip-only pages are not products."""
+    from signals_hardware.catalog.cerebras import parse_record
+
+    parsed = parse_record(record)
+    if not parsed:
+        return None
+    line = _line("cerebras", "CS-3", "CS-3", parsed["source"])
+    line["envelope"] = parsed["envelope"]
+    line["known"] = parsed["known"]
+    return line
 
 
 def _from_record(vendor: str, record: dict) -> dict | None:

@@ -118,6 +118,11 @@ def project(rows: list[dict]) -> list[dict]:
         sku = str(row.get("sku") or "")
         if vendor not in VENDOR_NAMES or not sku:
             continue
+        if vendor == "cerebras":
+            from signals_hardware.catalog.hardware_class import cerebras_system
+
+            if not cerebras_system(sku):
+                continue
         key = (vendor, sku)
         previous = latest.get(key)
         stamp = (int(row.get("epoch_hour") or 0), int(row.get("ts_ns") or 0))
