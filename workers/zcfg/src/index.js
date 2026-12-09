@@ -172,11 +172,22 @@ function clouderaEnabled(slug, step, base) {
   const covered = Boolean(base);
   if (slug === "cai") return Boolean(step.inference) && step.millions >= 1 && covered;
   if (slug === "efm") return step.millions > 2 && covered;
-  if (slug === "cfm") return step.millions >= 3 && covered;
-  if (slug === "csa") return step.millions >= 5 && covered;
-  if (slug === "csm") return step.millions >= 8 && covered;
+  if (slug === "cfm") return step.millions >= 3;
+  if (slug === "csa") return step.millions >= 5;
+  if (slug === "csm") return step.millions >= 8;
   return false;
 }
+
+const CIQ_ORCHESTRATION = [
+  ["fuzzball", "Fuzzball"],
+  ["stratum", "Stratum Pro"],
+  ["apptainer", "Apptainer Pro"],
+];
+const CIQ_AUTOMATION = [
+  ["warewulf", "Warewulf Pro"],
+  ["ascender", "Ascender Pro"],
+];
+const CIQ = [...CIQ_ORCHESTRATION, ...CIQ_AUTOMATION];
 
 function clouderaTitle(slug, step) {
   if (slug === "awc" || slug === "base") return "Available from the one million supported stop.";
@@ -322,6 +333,9 @@ function pathFor(state) {
     if (state[slug] && clouderaEnabled(slug, step, covered)) parts.push(slug);
   }
   if (RLC.some((row) => row[0] === state.rlc) && rlcEnabled(state.rlc, step)) parts.push("rlc", state.rlc);
+  for (const [slug] of CIQ) {
+    if (state[slug]) parts.push(slug);
+  }
   const racks = Number(state.racks) || 1;
   if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
   const material = state.material || "tb";
@@ -356,7 +370,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
     driveTb: null,
     cores: null,
@@ -381,6 +395,10 @@ function stateFromPath(pathname) {
   if (parts[0] === "rlc" && RLC.some((row) => row[0] === parts[1]) && rlcEnabled(parts[1], budgetOf(state.budget))) {
     state.rlc = parts[1];
     parts.splice(0, 2);
+  }
+  while (parts[0] && CIQ.some((row) => row[0] === parts[0])) {
+    state[parts[0]] = true;
+    parts.shift();
   }
   if (parts[0] === "racks" && ["1", "2", "3"].includes(parts[1])) {
     state.racks = parts[1];
@@ -508,6 +526,11 @@ async function estimateResponse(request, env) {
     cfm: Boolean(answer.cfm),
     csa: Boolean(answer.csa),
     csm: Boolean(answer.csm),
+    fuzzball: Boolean(answer.fuzzball),
+    stratum: Boolean(answer.stratum),
+    apptainer: Boolean(answer.apptainer),
+    warewulf: Boolean(answer.warewulf),
+    ascender: Boolean(answer.ascender),
   };
   const upstream = await fetch(String(target).replace(/\/$/, "") + "/estimate", {
     method: "POST",
@@ -821,6 +844,11 @@ function page(answer) {
     cfm: Boolean(answer.cfm) && clouderaEnabled("cfm", step, Boolean(answer.base)),
     csa: Boolean(answer.csa) && clouderaEnabled("csa", step, Boolean(answer.base)),
     csm: Boolean(answer.csm) && clouderaEnabled("csm", step, Boolean(answer.base)),
+    fuzzball: Boolean(answer.fuzzball),
+    stratum: Boolean(answer.stratum),
+    apptainer: Boolean(answer.apptainer),
+    warewulf: Boolean(answer.warewulf),
+    ascender: Boolean(answer.ascender),
     summary: false,
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
@@ -922,6 +950,10 @@ function page(answer) {
   const clouderaPicked = CLOUDERA.filter(([slug]) => slug !== "weathership" && here[slug]);
   if (clouderaPicked.length) {
     softwareRows.push(["Cloudera", clouderaPicked.map((row) => row[1]).join(", "), "Selected for this stop. On-premises rates are not published."]);
+  }
+  const ciqPicked = CIQ.filter(([slug]) => here[slug]);
+  if (ciqPicked.length) {
+    softwareRows.push(["CIQ", ciqPicked.map((row) => row[1]).join(", "), "Selected. Prices are not published."]);
   }
   if (here.dataScience) {
     softwareRows.push(["Data science", "in the ask", "Platform, operational tables, analytic warehouse, open tables, and machine learning."]);
@@ -1049,7 +1081,16 @@ function page(answer) {
           {RLC.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, rlc: here.rlc === slug ? "" : slug })} on={here.rlc === slug} disabled={!rlcEnabled(slug, step)} title={rlcEnabled(slug, step) ? undefined : rlcTitle(slug)}>{label}</ChoiceLink>)}
         </div>
         <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
-        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI, Edge Management, and the operators require CDP Base. On-premises rates are not published.</Text>
+        <Text as="h2" bold>Orchestration</Text>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Orchestration">
+          {CIQ_ORCHESTRATION.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]}>{label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>Automation</Text>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Automation">
+          {CIQ_AUTOMATION.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]}>{label}</ChoiceLink>)}
+        </div>
+        <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it. Prices are not published.</Text>
+        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI and Edge Management require CDP Base. The operators do not. On-premises rates are not published.</Text>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
         <Text as="h2" bold>How many racks</Text>

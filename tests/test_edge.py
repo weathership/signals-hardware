@@ -99,6 +99,18 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "kubernetes-operators" not in text
     assert text.index(">Cloudera<") < text.index(">Operators<")
     assert text.index(">Operators<") < text.index(">CIQ<")
+    assert text.index(">CIQ<") < text.index(">Orchestration<")
+    assert text.index(">Orchestration<") < text.index(">Automation<")
+    assert text.index(">Automation<") < text.index("How many racks")
+    assert ">Operating System<" not in text
+    assert "Fuzzball" in text
+    assert "Stratum Pro" in text
+    assert "Apptainer Pro" in text
+    assert "Warewulf Pro" in text
+    assert "Ascender Pro" in text
+    assert "the operators require CDP Base" not in text
+    assert "CAI and Edge Management require CDP Base." in text
+    assert "The operators do not." in text
     assert "edge-management.html" in text
     assert "Available above two million." in text
     assert "step.millions > 2" in text

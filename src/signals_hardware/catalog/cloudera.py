@@ -7,11 +7,11 @@ lines adds a published price.
 Weathership is available at every stop and sits above the Cloudera
 toggles. AWC and CDP Base open at the one million supported stop.
 AWC does not require CDP Base, and Base stays the user's choice.
-CAI and the operators require the user to select CDP Base. Edge
+CAI and Edge Management require the user to select CDP Base. Edge
 Management opens above two million. The Operators subsection is the
 Kubernetes operators: Flow Management, Streaming Analytics, and
 Streams Messaging. They open at three million, five million, and
-eight million.
+eight million, and they do not require CDP Base.
 
 A lower stop still shows the product and leaves it disabled.
 """
@@ -65,7 +65,7 @@ PRODUCTS: tuple[dict, ...] = (
         "sku": "CFM",
         "vendor": "cloudera",
         "url": "https://docs.cloudera.com/cfm-operator/3.4/index.html",
-        "note": "Flow Management Operator for Kubernetes. Opens at three million and requires CDP Base. On-premises rate is not published.",
+        "note": "Flow Management Operator for Kubernetes. Opens at three million and does not require CDP Base. On-premises rate is not published.",
     },
     {
         "slug": "csa",
@@ -73,7 +73,7 @@ PRODUCTS: tuple[dict, ...] = (
         "sku": "CSA",
         "vendor": "cloudera",
         "url": "https://docs.cloudera.com/csa-operator/1.6/index.html",
-        "note": "Streaming Analytics Operator for Kubernetes. Opens at five million and requires CDP Base. On-premises rate is not published.",
+        "note": "Streaming Analytics Operator for Kubernetes. Opens at five million and does not require CDP Base. On-premises rate is not published.",
     },
     {
         "slug": "csm",
@@ -81,7 +81,7 @@ PRODUCTS: tuple[dict, ...] = (
         "sku": "CSM",
         "vendor": "cloudera",
         "url": "https://docs.cloudera.com/csm-operator/1.7/index.html",
-        "note": "Streams Messaging Operator for Kubernetes. Opens at eight million and requires CDP Base. On-premises rate is not published.",
+        "note": "Streams Messaging Operator for Kubernetes. Opens at eight million and does not require CDP Base. On-premises rate is not published.",
     },
 )
 
@@ -101,9 +101,9 @@ def allowed(slug: str, *, millions: int, inference: bool, base: bool) -> bool:
     if slug == "efm":
         return millions > 2 and covered
     if slug == "cfm":
-        return millions >= 3 and covered
+        return millions >= 3
     if slug == "csa":
-        return millions >= 5 and covered
+        return millions >= 5
     if slug == "csm":
-        return millions >= 8 and covered
+        return millions >= 8
     return False

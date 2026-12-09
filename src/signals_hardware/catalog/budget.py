@@ -9,6 +9,8 @@ that card and raise the software budget. Tenstorrent and Cerebras are rarer allo
 than VAST. Tenstorrent lists at $160,000 and stays off this bill. TPU prices are not published.
 The path segment is ``inf``. VAST may be
 allowed. It is never required. ``liqid`` opens ``gpus`` and ``cxl``.
+CIQ orchestration and automation tokens follow an ``rlc`` edition and
+precede racks. They do not change the published total.
 A path we do not recognize is not rewritten.
 """
 
@@ -129,6 +131,12 @@ def _cloudera_covered(state: dict, step) -> bool:
     return bool(state.get("base"))
 
 
+def _ciq_keep(state: dict) -> list[str]:
+    from signals_hardware.catalog.ciq import ORDER
+
+    return [slug for slug in ORDER if state.get(slug)]
+
+
 def _cloudera_keep(state: dict, step) -> list[str]:
     from signals_hardware.catalog.cloudera import ORDER, allowed
 
@@ -158,6 +166,7 @@ def design_path(state: dict) -> str:
     rlc = str(state.get("rlc") or "")
     if rlc and _rlc_allowed(rlc, step):
         parts += ["rlc", rlc]
+    parts += _ciq_keep(state)
     racks = int(state.get("racks") or 1)
     if racks != 1:
         parts += ["racks", str(min(3, max(2, racks)))]
@@ -222,6 +231,11 @@ def _defaults() -> dict:
         "cfm": False,
         "csa": False,
         "csm": False,
+        "fuzzball": False,
+        "stratum": False,
+        "apptainer": False,
+        "warewulf": False,
+        "ascender": False,
         "summary": False,
         "ccu": False,
         "flow": False,
@@ -275,6 +289,18 @@ def parse_path(path: str) -> dict | None:
             return None
         state["rlc"] = parts[1]
         parts = parts[2:]
+    from signals_hardware.catalog.ciq import ORDER as CIQ_ORDER
+
+    seen_ciq: list[str] = []
+    while parts and parts[0] in CIQ_ORDER:
+        slug = parts[0]
+        if slug in seen_ciq:
+            return None
+        seen_ciq.append(slug)
+        state[slug] = True
+        parts = parts[1:]
+    if seen_ciq != [slug for slug in CIQ_ORDER if slug in seen_ciq]:
+        return None
     if len(parts) >= 2 and parts[0] == "racks" and parts[1] in {"1", "2", "3"}:
         state["racks"] = int(parts[1])
         parts = parts[2:]

@@ -214,7 +214,7 @@ option {
     specific_type: "cfm"
   }
   url: "https://docs.cloudera.com/cfm-operator/3.4/index.html"
-  note: "Flow Management Operator for Kubernetes. Opens at three million and requires CDP Base. On-premises rate is not published."
+  note: "Flow Management Operator for Kubernetes. Opens at three million and does not require CDP Base. On-premises rate is not published."
   on_control_surface: true
 }
 option {
@@ -226,7 +226,7 @@ option {
     specific_type: "csa"
   }
   url: "https://docs.cloudera.com/csa-operator/1.6/index.html"
-  note: "Streaming Analytics Operator for Kubernetes. Opens at five million and requires CDP Base. On-premises rate is not published."
+  note: "Streaming Analytics Operator for Kubernetes. Opens at five million and does not require CDP Base. On-premises rate is not published."
   on_control_surface: true
 }
 option {
@@ -238,7 +238,7 @@ option {
     specific_type: "csm"
   }
   url: "https://docs.cloudera.com/csm-operator/1.7/index.html"
-  note: "Streams Messaging Operator for Kubernetes. Opens at eight million and requires CDP Base. On-premises rate is not published."
+  note: "Streams Messaging Operator for Kubernetes. Opens at eight million and does not require CDP Base. On-premises rate is not published."
   on_control_surface: true
 }
 option {
@@ -288,6 +288,66 @@ option {
   }
   url: "https://ciq.com/pricing"
   note: "Annual per node. The support column is not selected and the node count is not applied."
+  on_control_surface: true
+}
+option {
+  sku: "FUZZBALL"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "fuzzball"
+  }
+  url: "https://ciq.com/products/fuzzball"
+  note: "Orchestration layer. Available at every stop. Price is not published."
+  on_control_surface: true
+}
+option {
+  sku: "STRATUM-PRO"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "stratum"
+  }
+  url: "https://ciq.com/products/stratum-pro"
+  note: "Orchestration layer. Available at every stop. Price is not published."
+  on_control_surface: true
+}
+option {
+  sku: "APPTAINER-PRO"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "apptainer"
+  }
+  url: "https://ciq.com/products/apptainer-pro"
+  note: "Orchestration layer. Available at every stop. Price is not published."
+  on_control_surface: true
+}
+option {
+  sku: "WAREWULF-PRO"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "warewulf"
+  }
+  url: "https://ciq.com/products/warewulfpro"
+  note: "Automation layer. Available at every stop. Price is not published."
+  on_control_surface: true
+}
+option {
+  sku: "ASCENDER-PRO"
+  vendor: "ciq"
+  ontology {
+    template: "TEMPLATE_ASSET"
+    platform_type: "unspecified"
+    specific_type: "ascender"
+  }
+  url: "https://ciq.com/products/ascender-pro"
+  note: "Automation layer. Available at every stop. Price is not published."
   on_control_surface: true
 }
 option {

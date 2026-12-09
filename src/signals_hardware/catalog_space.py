@@ -86,6 +86,23 @@ def _cloudera_options() -> list[catalog_pb2.Option]:
     ]
 
 
+def _ciq_options() -> list[catalog_pb2.Option]:
+    from signals_hardware.catalog.ciq import PRODUCTS
+
+    return [
+        _option(
+            row["sku"],
+            "ciq",
+            catalog_pb2.HARDWARE_CLASS_UNSPECIFIED,
+            row["slug"],
+            row["url"],
+            row["note"],
+            on_control_surface=True,
+        )
+        for row in PRODUCTS
+    ]
+
+
 def _rlc_options() -> list[catalog_pb2.Option]:
     from signals_hardware.catalog.rlc import EDITIONS
 
@@ -211,6 +228,7 @@ def captured_options() -> list[catalog_pb2.Option]:
         ),
         *_cloudera_options(),
         *_rlc_options(),
+        *_ciq_options(),
         _option(
             "VAST-CERES",
             "vast",
@@ -377,6 +395,17 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
         # The container applies the same budget gate as the phone. A disabled
         # edition stays off the estimate instead of becoming a node total.
         if sku in by_sku and allowed(rlc, millions=millions, inference=bool(request.get("inference"))):
+            add(sku, 1)
+        else:
+            unknown.append(sku)
+    from signals_hardware.catalog.ciq import ORDER as CIQ_ORDER, PRODUCTS as CIQ_PRODUCTS
+
+    ciq_sku = {row["slug"]: row["sku"] for row in CIQ_PRODUCTS}
+    for slug in CIQ_ORDER:
+        sku = ciq_sku[slug]
+        if not request.get(slug):
+            continue
+        if sku in by_sku:
             add(sku, 1)
         else:
             unknown.append(sku)
