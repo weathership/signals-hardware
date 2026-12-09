@@ -320,7 +320,8 @@ def _github_steps(auth: dict) -> str:
     callback = escape(auth.get("callback") or "https://zcfg.zndx.org/auth/callback")
     return f"""
 <ol class="auth-steps">
-  <li>Open <a href="https://github.com/settings/apps/new">Create GitHub App</a>. Use the GitHub account that will own the app.</li>
+  <li>GitHub shows “The redirect_uri is not associated with this application” when the Callback URL is missing. Open <a href="https://github.com/settings/apps/zndx-zcfg">zndx-zcfg</a>. Under Identifying and authorizing users, set Callback URL to <span class="mono">{callback}</span> and save. The Homepage URL is not the callback.</li>
+  <li>Open <a href="https://github.com/settings/apps/new">Create GitHub App</a> only if that app does not exist yet. Use the GitHub account that will own the app.</li>
   <li>GitHub App name: <span class="mono">{name}</span>. If GitHub says that name is taken, choose another. People see this name when they authorize.</li>
   <li>Description is the Write box under the name. Enter <span class="mono">{description}</span>.</li>
   <li>Homepage URL: <span class="mono">{home}</span>.</li>

@@ -259,7 +259,9 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
         assert 'class="kumo-switch-hit"' in page
         github, fusion = page.split('class="auth-panel" data-provider="fusionauth"', 1)
         assert "Create GitHub App" in github
+        assert "https://github.com/settings/apps/zndx-zcfg" in github
         assert "https://github.com/settings/apps/new" in github
+        assert "redirect_uri is not associated" in github
         assert "GitHub App name" in github
         assert "Homepage URL" in github
         assert "Redirect URI" in github
