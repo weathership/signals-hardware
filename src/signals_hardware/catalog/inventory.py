@@ -197,6 +197,19 @@ def _attach_stored_cpus(lines: list[dict]) -> None:
             row["cpu_specs"] = specs
 
 
+def _config_url(row: dict) -> str:
+    """The Colfax configurator for this server. Other vendors stay unlabeled."""
+    if str(row.get("vendor") or "").lower() != "colfax":
+        return ""
+    source = str(row.get("source") or "")
+    if source.startswith("https://www.colfax-intl.com/") and ("/Servers/" in source or "/servers/" in source):
+        return source
+    sku = str(row.get("sku") or "").strip()
+    if not sku:
+        return ""
+    return f"https://www.colfax-intl.com/Servers/{sku}"
+
+
 def _lines(rows: list[dict]) -> str:
     from html import escape
 
@@ -207,9 +220,13 @@ def _lines(rows: list[dict]) -> str:
     body = []
     for row in sorted(rows, key=lambda item: str(item.get("sku") or "").lower()):
         detail = _cpu_detail(row)
+        sku = escape(str(row.get("sku") or ""))
+        url = _config_url(row)
+        if url:
+            sku = f'<a href="{escape(url)}" target="_blank" rel="noopener">{sku}</a>'
         body.append(
             "<tr>"
-            f"<td class='mono'>{escape(str(row.get('sku') or ''))}</td>"
+            f"<td class='mono'>{sku}</td>"
             f"<td>{escape(str(row.get('name') or ''))}{detail}</td>"
             f"<td>{escape(str(row.get('physical') or ''))}</td>"
             "</tr>"

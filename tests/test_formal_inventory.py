@@ -455,3 +455,23 @@ def test_the_inventory_page_names_the_product() -> None:
     assert "EPYC 9255" in body
 
 
+def test_a_colfax_sku_links_to_its_configurator() -> None:
+    body = page(
+        {
+            "lines": [
+                {
+                    "vendor": "colfax",
+                    "vendor_name": "Colfax",
+                    "sku": "CX10860s-X6B2",
+                    "name": "CX10860s-X6B2",
+                    "source": "https://www.colfax-intl.com/Servers/CX10860s-X6B2",
+                    "physical": "height not published",
+                    "cpus": "",
+                }
+            ]
+        }
+    ).decode()
+    assert 'href="https://www.colfax-intl.com/Servers/CX10860s-X6B2"' in body
+    assert ">CX10860s-X6B2</a>" in body
+
+
