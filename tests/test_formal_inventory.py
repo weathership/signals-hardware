@@ -367,7 +367,7 @@ def test_the_inventory_page_leads_with_the_servers_we_rack() -> None:
 
     def module(key: str) -> str:
         match = re.search(
-            rf'<section class="inventory-module" data-app="{key}">(.*?)</section>',
+            rf'<section class="app-module" id="{key}" data-app="{key}">(.*?)</section>',
             body,
             re.S,
         )

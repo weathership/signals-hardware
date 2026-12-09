@@ -265,8 +265,8 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
 def settings_page(types: list[dict], notice: str = "", error: str = "", auth: dict | None = None) -> bytes:
     from html import escape
 
-    from signals_hardware.kumo import button, checkbox, choices, field, layer_card, text, text_input
-    from signals_hardware.shell import document
+    from signals_hardware.kumo import button, checkbox, choices, field, text, text_input
+    from signals_hardware.shell import app_page_body, document
 
     flash = ""
     if error:
@@ -293,16 +293,16 @@ def settings_page(types: list[dict], notice: str = "", error: str = "", auth: di
         + button("Save card types")
         + "</form>"
     )
-    body = f"""
-<div class="settings-page">
-  {text("Settings", variant="title")}
-  {text("Deployment configuration for this peer.", variant="secondary")}
-  {flash}
-  {_authentication(auth or {})}
-  {layer_card("Map", _map_styles())}
-  {layer_card("Card types", card_form)}
-</div>
-"""
+    body = app_page_body(
+        kicker="Settings",
+        summary="Deployment configuration for this peer.",
+        apps=[
+            ("authentication", "Authentication", "Who may open the public site.", _authentication(auth or {})),
+            ("map", "Map", "Light and dark styles for this browser.", _map_styles()),
+            ("cards", "Card types", "Which events this peer shows.", card_form),
+        ],
+        banner=flash,
+    )
     return document(title="Settings", active="settings", body=body).encode()
 
 
@@ -327,7 +327,7 @@ def _map_styles() -> str:
 
 
 def _authentication(auth: dict) -> str:
-    from signals_hardware.kumo import button, field, layer_card, secret_input, switch, tabs, text_input
+    from signals_hardware.kumo import button, field, secret_input, switch, tabs, text_input
 
     provider = auth.get("provider") or "github"
     github_secret = "A secret is saved." if auth.get("github_secret_set") else "No secret saved."
@@ -374,7 +374,7 @@ def _authentication(auth: dict) -> str:
         + "</form>"
         + _sign_in_script()
     )
-    return layer_card("Authentication", body, section_id="authentication")
+    return body
 
 
 def _sign_in_script() -> str:

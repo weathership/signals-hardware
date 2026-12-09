@@ -191,51 +191,22 @@ def _apps(lines: list[dict]) -> list[tuple[str, str, list[dict]]]:
 
 def page(payload: dict, notice: str = "") -> bytes:
     """One app row, one module. Colfax is the app that opens."""
-    from html import escape
-
     from signals_hardware.catalog.hardware_class import hardware_class
     from signals_hardware.kumo import text
-    from signals_hardware.shell import document
+    from signals_hardware.shell import app_page_body, document
 
     lines = list(payload.get("lines") or [])
-    apps = _apps(lines)
-    note = text(notice, variant="error") if notice else ""
-    labels = []
-    modules = []
-    rules = []
-    for index, (key, title, rows) in enumerate(apps):
+    apps = []
+    for key, title, rows in _apps(lines):
         spec = hardware_class(key)
-        checked = " checked" if index == 0 else ""
-        labels.append(
-            f'<label data-app="{escape(key)}">'
-            f'<input type="radio" name="inventory-app" value="{escape(key)}"{checked}>'
-            f"{escape(title)} <span class='count'>{len(rows)}</span></label>"
-        )
-        modules.append(
-            f'<section class="inventory-module" data-app="{escape(key)}">'
-            "<header>"
-            f"<h2>{escape(title)}</h2>"
-            f"<p>{escape(spec.label)}</p>"
-            "</header>"
-            f"{_lines(rows)}</section>"
-        )
-        rules.append(
-            f'.inventory-page:has(input[value="{key}"]:checked) section[data-app="{key}"] {{ display: block; }}'
-            f'.inventory-page:has(input[value="{key}"]:checked) label[data-app="{key}"] '
-            "{ background: var(--color-kumo-tint); border-color: var(--color-kumo-interact); color: var(--text-color-kumo-strong); }"
-        )
-    style = f"<style>{''.join(rules)}</style>" if rules else ""
-    body = f"""
-<div class="inventory-page">
-  {style}
-  {text("Inventory", variant="title")}
-  {text(PRODUCT_ID, variant="mono")}
-  {text("An inferred value is not an installed part. An estimate is not a published specification.", variant="secondary")}
-  {note}
-  <nav class="inventory-apps" aria-label="Hardware">{''.join(labels)}</nav>
-  {''.join(modules)}
-</div>
-"""
+        apps.append((key, title, len(rows), spec.label, _lines(rows)))
+    body = app_page_body(
+        kicker="Inventory",
+        summary="An inferred value is not an installed part. An estimate is not a published specification.",
+        apps=apps,
+        notice=notice,
+        banner=text(PRODUCT_ID, variant="mono"),
+    )
     return document(title="Inventory", active="inventory", body=body).encode()
 
 

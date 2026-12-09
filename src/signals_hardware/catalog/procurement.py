@@ -74,25 +74,17 @@ def _shown(value) -> str:
 
 
 def page() -> bytes:
-    """The procurement process in the cognition shell."""
+    """The procurement process, then the manifests it governs."""
     from html import escape
 
-    from signals_hardware.shell import document
+    from signals_hardware.shell import app_page_body, document
 
     payload = view()
     procurement = payload["procurement"]
     collection = payload["collection"]
     force = "yes" if payload["in_force"] else "no"
     rows = []
-    rail = []
     for manifest in collection["manifests"]:
-        rail.append(
-            "<li class='cog-rail-item'>"
-            f"<div class='cog-rail-title'>{escape(manifest['name'])}</div>"
-            f"<div class='cog-rail-meta'><span>{escape(manifest['id'])}</span>"
-            f"<span class='mono'>{manifest['hosts']} hosts</span></div>"
-            "</li>"
-        )
         rows.append(
             "<tr>"
             f"<td>{escape(manifest['id'])}</td>"
@@ -102,48 +94,32 @@ def page() -> bytes:
             "</tr>"
         )
     listed = "".join(rows) or "<tr><td colspan='4'>No manifests in this collection.</td></tr>"
-    inner = f"""
-<div class="cog-page" id="cog-page">
-  <aside class="cog-rail" aria-label="Manifests">
-    <div class="cog-rail-head"><span class="cog-kicker">{len(collection['manifests'])} MANIFESTS</span></div>
-    <ul class="cog-rail-list">{''.join(rail)}</ul>
-    <div class="cog-rail-foot mono">{escape(collection['name'])}</div>
-  </aside>
-  <section class="cog-main">
-    <div class="cog-stats" aria-label="Procurement">
-      <div class="landing-stat"><div class="landing-stat-label">Status</div><div class="landing-stat-value">{escape(procurement['status'])}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">In force</div><div class="landing-stat-value">{force}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Manifests</div><div class="landing-stat-value">{len(collection['manifests'])}</div></div>
-    </div>
-    <div class="cog-panel">
-      <div class="cog-panel-head">
-        <h2>{escape(procurement['name'])}</h2>
-        <span class="muted">process</span>
-      </div>
-      <p class="muted">A procurement governs one collection. The window is [hasStartTime, hasEndTime). The end is exclusive. An unset bound means the process is not in force.</p>
-      <table>
-        <thead><tr><th>Property</th><th>Value</th></tr></thead>
-        <tbody>
-          <tr><td>hasStartTime</td><td class="mono">{escape(_shown(procurement['start']))}</td></tr>
-          <tr><td>hasEndTime</td><td class="mono">{escape(_shown(procurement['end']))}</td></tr>
-          <tr><td>Cycle</td><td class="mono">{escape(_shown(procurement['cycle']))}</td></tr>
-          <tr><td>Status</td><td>{escape(procurement['status'])}</td></tr>
-          <tr><td>Governs</td><td>{escape(collection['name'])}</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="cog-panel">
-      <div class="cog-panel-head">
-        <h2>{escape(collection['name'])}</h2>
-        <span class="muted">collection</span>
-      </div>
-      <p class="muted">Each manifest is one shipping container. A location deploys one or more manifests from this collection.</p>
-      <table>
-        <thead><tr><th>Manifest</th><th>Name</th><th>Hosts</th><th>Captured</th></tr></thead>
-        <tbody>{listed}</tbody>
-      </table>
-    </div>
-  </section>
-</div>
-"""
+    process = (
+        "<table><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>"
+        f"<tr><td>hasStartTime</td><td class='mono'>{escape(_shown(procurement['start']))}</td></tr>"
+        f"<tr><td>hasEndTime</td><td class='mono'>{escape(_shown(procurement['end']))}</td></tr>"
+        f"<tr><td>Cycle</td><td class='mono'>{escape(_shown(procurement['cycle']))}</td></tr>"
+        f"<tr><td>Status</td><td>{escape(procurement['status'])}</td></tr>"
+        f"<tr><td>In force</td><td>{force}</td></tr>"
+        f"<tr><td>Governs</td><td>{escape(collection['name'])}</td></tr>"
+        "</tbody></table>"
+    )
+    manifests = (
+        "<table><thead><tr><th>Manifest</th><th>Name</th><th>Hosts</th><th>Captured</th></tr></thead>"
+        f"<tbody>{listed}</tbody></table>"
+    )
+    inner = app_page_body(
+        kicker="Procurement",
+        summary="The window is [hasStartTime, hasEndTime). The end is exclusive.",
+        apps=[
+            ("process", procurement["name"], "One process governs one collection.", process),
+            (
+                "manifests",
+                "Manifests",
+                len(collection["manifests"]),
+                "Each manifest is one shipping container.",
+                manifests,
+            ),
+        ],
+    )
     return document(title="Procurement", active="procurement", body=inner).encode()

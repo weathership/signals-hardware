@@ -162,24 +162,16 @@ def _parents(row: entity_pb2.Entity) -> list[str]:
 
 
 def page(rows: list[dict], notice: str = "") -> bytes:
-    """Administrative list in the cognition shell. The operator types the WGS84 point."""
+    """Published facilities, then the form that adds one."""
     from html import escape
 
-    from signals_hardware.shell import document
+    from signals_hardware.kumo import button, field, text_input
+    from signals_hardware.shell import app_page_body, document
 
-    items = []
     body_rows = []
-    messages = 0
     for row in rows:
-        messages += int(row["messages"])
         lat = f"{row['latitude']:.6f}"
         lon = f"{row['longitude']:.6f}"
-        items.append(
-            "<li class='cog-rail-item'>"
-            f"<div class='cog-rail-title'>{escape(row['name'])}</div>"
-            f"<div class='cog-rail-meta mono'><span>{lat}</span><span>{int(row['messages'])}</span></div>"
-            "</li>"
-        )
         body_rows.append(
             "<tr>"
             f"<td>{escape(row['name'])}</td>"
@@ -188,14 +180,7 @@ def page(rows: list[dict], notice: str = "") -> bytes:
             f"<td class='mono'>{int(row['messages'])}</td>"
             "</tr>"
         )
-    if items:
-        rail = f"<ul class='cog-rail-list'>{''.join(items)}</ul>"
-    else:
-        rail = "<div class='cog-rail-empty'>No facilities yet.</div>"
     listed = "".join(body_rows) or "<tr><td colspan='4'>No facilities yet.</td></tr>"
-    note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
-    from signals_hardware.kumo import button, field, text_input
-
     facility_fields = "".join(
         [
             field("Name", text_input("name", required=True)),
@@ -204,38 +189,23 @@ def page(rows: list[dict], notice: str = "") -> bytes:
             field("Altitude HAE", text_input("altitude", inputmode="decimal")),
         ]
     )
-    publish_facility = button("Publish facility")
-    inner = f"""
-<div class="cog-page" id="cog-page">
-  <aside class="cog-rail" aria-label="Facilities">
-    <div class="cog-rail-head"><span class="cog-kicker">{len(rows)} FACILITIES</span></div>
-    {rail}
-    <div class="cog-rail-foot mono">signals-hardware</div>
-  </aside>
-  <section class="cog-main">
-    {note}
-    <form class="cog-toolbar" method="post" action="/facilities">
-      {facility_fields}
-      {publish_facility}
-    </form>
-    <div class="cog-stats" aria-label="Facility totals">
-      <div class="landing-stat"><div class="landing-stat-label">Facilities</div><div class="landing-stat-value">{len(rows)}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Messages</div><div class="landing-stat-value">{messages}</div></div>
-    </div>
-    <div class="cog-panel">
-      <div class="cog-panel-head">
-        <h2>Procurement and commissioning</h2>
-        <span class="muted">WGS84</span>
-      </div>
-      <p class="muted">Each facility is a Lattice asset. Inventory publishes on the engine with PublishEntities.</p>
-      <table>
-        <thead><tr><th>Name</th><th>Latitude</th><th>Longitude</th><th>Messages</th></tr></thead>
-        <tbody>{listed}</tbody>
-      </table>
-    </div>
-  </section>
-</div>
-"""
+    table = (
+        "<table><thead><tr><th>Name</th><th>Latitude</th><th>Longitude</th><th>Messages</th></tr></thead>"
+        f"<tbody>{listed}</tbody></table>"
+    )
+    form = (
+        "<form class='flex flex-col gap-4' method='post' action='/facilities'>"
+        f"{facility_fields}{button('Publish facility')}</form>"
+    )
+    inner = app_page_body(
+        kicker="Facilities",
+        summary="Each facility is a Lattice asset. Publish it here, then it is on the engine.",
+        apps=[
+            ("facilities", "Facilities", len(rows), "Published WGS84 points.", table),
+            ("publish", "Publish", "Add a facility by its WGS84 point.", form),
+        ],
+        notice=notice,
+    )
     return document(title="Procurement and commissioning", active="facilities", body=inner).encode()
 
 

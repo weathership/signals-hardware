@@ -202,6 +202,7 @@ def page(
     store: str = "standard",
     saved: list | None = None,
     notice: str = "",
+    focus: str = "",
 ) -> bytes:
     from signals_hardware.catalog.inspect import recorded_note
     from signals_hardware.catalog.interview import PERSPECTIVES, design as build
@@ -220,25 +221,10 @@ def page(
         else f"{result.masters} Kudu masters, {result.tablet_servers} tablet servers, {result.executors} Spark executors"
     )
     from signals_hardware.catalog.configurations import collect
-    from signals_hardware.shell import document
+    from signals_hardware.kumo import button, choices, field, text, text_input
+    from signals_hardware.shell import app_page_body, document
 
     held = collect(saved)
-    ours = [row for row in held["rows"] if row["origin"] == "ours"]
-    users = [row for row in held["rows"] if row["origin"] == "user"]
-    rail_ours = "".join(
-        "<li class='cog-rail-item'>"
-        f"<div class='cog-rail-title'>{escape(row['name'])}</div>"
-        f"<div class='cog-rail-meta'><span>{escape(row['state'])}</span></div>"
-        "</li>"
-        for row in ours
-    )
-    rail_users = "".join(
-        "<li class='cog-rail-item'>"
-        f"<div class='cog-rail-title'>{escape(row['name'])}</div>"
-        f"<div class='cog-rail-meta'><span>{escape(row['state'])}</span></div>"
-        "</li>"
-        for row in users
-    ) or "<div class='cog-rail-empty'>No user configurations yet.</div>"
     table = "".join(
         "<tr>"
         f"<td>{escape(row['name'])}</td>"
@@ -247,10 +233,7 @@ def page(
         f"<td>{escape(row['summary'])}</td>"
         "</tr>"
         for row in held["rows"]
-    )
-    note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
-    from signals_hardware.kumo import button, choices, field, text_input
-
+    ) or "<tr><td colspan='4'>No configurations yet.</td></tr>"
     match_fields = "".join(
         [
             field("Perspective", text_input("perspective", result.perspective)),
@@ -268,66 +251,57 @@ def page(
             ("vast", "VAST upgrade", store == "vast", ""),
         ],
     )
-    show_match = button("Show this match")
-    save_configuration = button("Save this configuration")
-    inner = f"""
-<div class="cog-page" id="cog-page">
-  <aside class="cog-rail" aria-label="Configurations">
-    <div class="cog-rail-head"><span class="cog-kicker">OURS</span></div>
-    <ul class="cog-rail-list">{rail_ours}</ul>
-    <div class="cog-rail-head"><span class="cog-kicker">USER</span></div>
-    {rail_users}
-    <div class="cog-rail-foot mono">signals-hardware {escape(__version__)}</div>
-  </aside>
-  <section class="cog-main">
-    {note}
-    <div class="cog-stats">
-      <div class="landing-stat"><div class="landing-stat-label">Ours</div><div class="landing-stat-value">{held['ours']}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">User</div><div class="landing-stat-value">{held['user']}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Capacity</div><div class="landing-stat-value">{result.storage_tb} TB</div></div>
-    </div>
-    <div class="cog-panel">
-      <div class="cog-panel-head"><h2>Configurations</h2><span class="muted mono">{escape(target)}</span></div>
-      <p class="muted">Ours are the shapes we keep. User configurations are harvested later and none are invented here.</p>
-      <table>
-        <thead><tr><th>Name</th><th>Origin</th><th>State</th><th>Summary</th></tr></thead>
-        <tbody>{table}</tbody>
-      </table>
-    </div>
-    <div class="cog-panel">
-      <div class="cog-panel-head"><h2>{escape(lens["label"])}</h2><span class="muted">{escape(store)}</span></div>
-      <p>{escape(result.summary)}</p>
-      <p class="muted">{escape(roles)}. On-prem object storage is {escape(store)}.</p>
-    </div>
-    {extra}
-    <form method="get" action="/configurations">
-      <div class="cog-panel">
-        <div class="cog-panel-head"><h2>Providers</h2></div>
-        <p class="muted">Colfax or ICC for the servers, one bill. Liqid for the accelerator. Standard storage is Ceph or Ozone. VAST is the upgrade.</p>
-        <p class="muted">{escape(describe(store))}</p>
-        <p class="muted">{escape(recorded_note())}</p>
-        <div class="cog-toolbar">
-          {match_fields}
-        </div>
-        {_choices(cluster, liqid)}
-        {store_choices}
-        {show_match}
-      </div>
-    </form>
-    <div class="cog-panel">
-      <div class="cog-panel-head"><h2>Provider detail</h2></div>
-      {_server_card(cluster_row)}
-      {liqid_card}
-      <form method="post" action="/save">
-        <input type="hidden" name="selected" value="{escape(cluster)}">
-        <input type="hidden" name="selected" value="{escape(liqid)}">
-        <input type="hidden" name="power_cap_kw" value="40">
-        {save_configuration}
-      </form>
-    </div>
-  </section>
-</div>
-"""
+    lead = (
+        "<div class='flex flex-col gap-2'>"
+        + text(lens["label"], variant="heading")
+        + text(result.summary)
+        + text(f"{roles}. On-prem object storage is {store}.", variant="secondary")
+        + text(describe(store), variant="secondary")
+        + text(recorded_note(), variant="secondary")
+        + text(f"signals-hardware {__version__} · {target or 'unset'}", variant="mono")
+        + "</div>"
+    )
+    match_form = (
+        "<form class='flex flex-col gap-4' method='get' action='/configurations'>"
+        + match_fields
+        + _choices(cluster, liqid)
+        + store_choices
+        + button("Show this match")
+        + "</form>"
+    )
+    save_form = (
+        "<form method='post' action='/save'>"
+        f"<input type='hidden' name='selected' value='{escape(cluster)}'>"
+        f"<input type='hidden' name='selected' value='{escape(liqid)}'>"
+        "<input type='hidden' name='power_cap_kw' value='40'>"
+        + button("Save this configuration")
+        + "</form>"
+    )
+    if extra and not focus:
+        focus = "match"
+    inner = app_page_body(
+        kicker="Configurations",
+        summary="Ours are the shapes we keep. A match is the shape these controls describe.",
+        apps=[
+            (
+                "saved",
+                "Saved",
+                len(held["rows"]),
+                "User configurations are harvested later. None are invented here.",
+                "<table><thead><tr><th>Name</th><th>Origin</th><th>State</th><th>Summary</th></tr></thead>"
+                f"<tbody>{table}</tbody></table>",
+            ),
+            (
+                "match",
+                "Match",
+                "Providers. Colfax or ICC for the servers, one bill. Liqid for the accelerator.",
+                lead + match_form + _server_card(cluster_row) + liqid_card + save_form,
+            ),
+        ],
+        notice=notice,
+        banner=extra,
+        selected=focus,
+    )
     return document(title="Configurations", active="configurations", body=inner).encode()
 
 
@@ -466,7 +440,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(
                 200,
                 "text/html; charset=utf-8",
-                page(result=result, cluster=cluster, liqid=liqid, store=store, saved=saved, notice=notice),
+                page(
+                    result=result,
+                    cluster=cluster,
+                    liqid=liqid,
+                    store=store,
+                    saved=saved,
+                    notice=notice,
+                    focus="match" if query else "",
+                ),
             )
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")

@@ -125,7 +125,7 @@ def page(lines: list[dict] | None = None, notice: str = "") -> bytes:
     """Vendors present in the warehouse projection."""
     from html import escape
 
-    from signals_hardware.shell import document
+    from signals_hardware.shell import app_page_body, document
 
     known = {row["id"]: row for row in roster()}
     grouped: dict[str, list[dict]] = {}
@@ -149,17 +149,10 @@ def page(lines: list[dict] | None = None, notice: str = "") -> bytes:
             }
         )
     covered = sum(1 for row in rows if row["covered"])
-    rail = []
     body = []
     for row in rows:
         mark = "covered" if row["covered"] else "not covered"
         names = ", ".join(f"{item['dag_id']} ({item['schedule']})" for item in row["workflows"]) or "none"
-        rail.append(
-            "<li class='cog-rail-item'>"
-            f"<div class='cog-rail-title'>{escape(row['name'])}</div>"
-            f"<div class='cog-rail-meta'><span>{mark}</span></div>"
-            "</li>"
-        )
         body.append(
             "<tr>"
             f"<td>{escape(row['name'])}</td>"
@@ -178,39 +171,21 @@ def page(lines: list[dict] | None = None, notice: str = "") -> bytes:
         "</tr>"
         for item in WORKFLOWS
     )
-    note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
-    inner = f"""
-<div class="cog-page" id="cog-page">
-  <aside class="cog-rail" aria-label="Vendors">
-    <div class="cog-rail-head"><span class="cog-kicker">{len(rows)} VENDORS</span></div>
-    <ul class="cog-rail-list">{''.join(rail)}</ul>
-    <div class="cog-rail-foot mono">{covered} covered by a scheduled workflow</div>
-  </aside>
-  <section class="cog-main">
-    {note}
-    <div class="cog-stats" aria-label="Vendor coverage">
-      <div class="landing-stat"><div class="landing-stat-label">Vendors</div><div class="landing-stat-value">{len(rows)}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Covered</div><div class="landing-stat-value">{covered}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Not covered</div><div class="landing-stat-value">{len(rows) - covered}</div></div>
-    </div>
-    <div class="cog-panel">
-      <div class="cog-panel-head">
-        <h2>Vendors</h2>
-        <span class="muted">scheduled workflows</span>
-      </div>
-      <table>
-        <thead><tr><th>Vendor</th><th>Known</th><th>Source</th><th>Workflow</th><th>Covered</th></tr></thead>
-        <tbody>{''.join(body)}</tbody>
-      </table>
-    </div>
-    <div class="cog-panel">
-      <div class="cog-panel-head"><h2>Active workflows</h2></div>
-      <table>
-        <thead><tr><th>DAG</th><th>Schedule</th><th>Reads</th><th>What it does</th></tr></thead>
-        <tbody>{flow_rows}</tbody>
-      </table>
-    </div>
-  </section>
-</div>
-"""
+    vendors_table = (
+        "<table><thead><tr><th>Vendor</th><th>Known</th><th>Source</th><th>Workflow</th><th>Covered</th></tr></thead>"
+        f"<tbody>{''.join(body) or '<tr><td colspan=\"5\">No vendors in the projection.</td></tr>'}</tbody></table>"
+    )
+    flows_table = (
+        "<table><thead><tr><th>DAG</th><th>Schedule</th><th>Reads</th><th>What it does</th></tr></thead>"
+        f"<tbody>{flow_rows}</tbody></table>"
+    )
+    inner = app_page_body(
+        kicker="Vendors",
+        summary=f"{covered} covered by a scheduled workflow. {len(rows) - covered} are not.",
+        apps=[
+            ("vendors", "Vendors", len(rows), "Who is in the warehouse projection.", vendors_table),
+            ("workflows", "Workflows", len(WORKFLOWS), "The scheduled reads.", flows_table),
+        ],
+        notice=notice,
+    )
     return document(title="Vendors", active="vendors", body=inner).encode()

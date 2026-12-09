@@ -1,7 +1,7 @@
-"""Admin chrome. Controls are Kumo. The layout is the cognition surface.
+"""Admin chrome. Controls and type are Kumo.
 
-Tokens and control classes come from the Kumo standalone stylesheet served
-at /kumo.css. This file only places the header, the rail, and the panels.
+Subpages share one shell: a title, a one-line summary, an app row, and one
+visible module. Tokens come from the Kumo stylesheet served at /kumo.css.
 """
 
 from __future__ import annotations
@@ -71,20 +71,22 @@ body:has(.cog-page) .shell-main {
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 th, td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--color-kumo-line); }
 th { font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-color-kumo-subtle); font-weight: 650; }
-.inventory-page { padding: 1.25rem clamp(12px, 2vw, 24px) 2.5rem; display: flex; flex-direction: column; gap: 1rem; }
-.inventory-apps { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
-.inventory-apps label {
+.app-page { padding: 1.25rem clamp(12px, 2vw, 24px) 2.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.app-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+.app-row label {
   display: inline-flex; align-items: center; gap: 0.45rem;
   margin: 0; padding: 0.45rem 0.8rem; border-radius: 8px;
   background: var(--color-kumo-base); border: 1px solid var(--color-kumo-line);
   color: var(--text-color-kumo-default); cursor: pointer;
 }
-.inventory-apps input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.inventory-apps .count { color: var(--text-color-kumo-subtle); font-variant-numeric: tabular-nums; }
-.inventory-module { display: none; }
-.inventory-module header { margin: 0 0 0.75rem; }
-.inventory-module h2 { margin: 0; font-size: 1.25rem; font-weight: 600; color: var(--text-color-kumo-strong); }
-.inventory-module header p { margin: 0.2rem 0 0; color: var(--text-color-kumo-subtle); }
+.app-row input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.app-row .count { color: var(--text-color-kumo-subtle); font-variant-numeric: tabular-nums; }
+.app-module { display: none; }
+.app-module header { margin: 0 0 0.75rem; }
+.app-module h2 { margin: 0; font-size: 1.25rem; font-weight: 600; color: var(--text-color-kumo-strong); }
+.app-module header p { margin: 0.2rem 0 0; color: var(--text-color-kumo-subtle); }
+.app-module form { max-width: 42rem; }
+.app-module form + form { margin-top: 1rem; }
 .kumo-choices { min-inline-size: 0; }
 label.kumo-card:has(input:checked) {
   background: var(--color-kumo-tint);
@@ -270,6 +272,72 @@ _APPEARANCE = """<script>
   });
 })();
 </script>"""
+
+
+def app_page_body(
+    *,
+    kicker: str,
+    summary: str,
+    apps: list[tuple],
+    notice: str = "",
+    banner: str = "",
+    selected: str = "",
+) -> str:
+    """One title, one app row, one visible module.
+
+    Each app is ``(id, label, description, body)`` or
+    ``(id, label, count, description, body)``. ``selected`` checks that app.
+    The first app is checked when ``selected`` is empty or unknown.
+    """
+    from html import escape
+
+    from signals_hardware.kumo import text
+
+    keys = [app[0] for app in apps]
+    chosen = selected if selected in keys else (keys[0] if keys else "")
+    labels = []
+    modules = []
+    rules = []
+    for app in apps:
+        if len(app) == 5:
+            key, label, count, description, content = app
+        else:
+            key, label, description, content = app
+            count = None
+        checked = " checked" if key == chosen else ""
+        count_html = f" <span class='count'>{int(count)}</span>" if count is not None else ""
+        labels.append(
+            f'<label data-app="{escape(key)}">'
+            f'<input class="sr-only" type="radio" name="app" value="{escape(key)}"{checked}>'
+            f"{escape(label)}{count_html}</label>"
+        )
+        modules.append(
+            f'<section class="app-module" id="{escape(key)}" data-app="{escape(key)}">'
+            "<header>"
+            f"<h2>{escape(label)}</h2>"
+            f"<p>{escape(description)}</p>"
+            "</header>"
+            f"{content}</section>"
+        )
+        css_key = str(key).replace("\\", "\\\\").replace('"', '\\"')
+        rules.append(
+            f'.app-page:has(.app-row input[value="{css_key}"]:checked) section[data-app="{css_key}"] {{ display: block; }}'
+            f'.app-page:has(.app-row input[value="{css_key}"]:checked) label[data-app="{css_key}"] '
+            "{ background: var(--color-kumo-tint); border-color: var(--color-kumo-interact); color: var(--text-color-kumo-strong); }"
+        )
+    note = text(notice, variant="error") if notice else ""
+    style = f"<style>{''.join(rules)}</style>" if rules else ""
+    return f"""
+<div class="app-page">
+  {style}
+  {text(kicker, variant="title")}
+  {text(summary, variant="secondary")}
+  {banner}
+  {note}
+  <nav class="app-row" aria-label="{escape(kicker)}">{''.join(labels)}</nav>
+  {''.join(modules)}
+</div>
+"""
 
 
 def document(*, title: str, active: str, body: str, extra_head: str = "") -> str:
