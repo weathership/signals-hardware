@@ -82,6 +82,15 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
     monkeypatch.setattr(appmod, "_client", lambda: Client())
     monkeypatch.setattr(appmod, "_auth_store", lambda: store)
     monkeypatch.setattr("signals_hardware.catalog.zcfg_auth.publish", lambda record: "Saved on this peer. The public site was not updated.")
+    monkeypatch.setattr(
+        "signals_hardware.catalog.github_cli.status",
+        lambda: {
+            "installed": True,
+            "login": "rch",
+            "accounts": [{"login": "rch", "active": True}],
+            "detail": "",
+        },
+    )
     httpd = serve("127.0.0.1", 0)
     port = httpd.server_address[1]
     try:
@@ -90,8 +99,11 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
         assert 'id="authentication"' in page
         assert "FusionAuth" in page
         assert "GitHub" in page
+        assert "Signed in as rch." in page
         assert "super-secret" not in page
         assert "zcfg-client" in page
+        assert "bg-kumo-control" in page
+        assert 'data-theme="kumo"' in page
         body = urlencode(
             {
                 "provider": "fusionauth",

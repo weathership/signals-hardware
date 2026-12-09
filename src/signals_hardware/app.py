@@ -96,23 +96,32 @@ def _liqid_card(system: dict) -> str:
 
 def _demand_fields(components: list[str], tradeoff: str) -> str:
     from signals_hardware.catalog.demand import COMPONENTS, TRADEOFFS
+    from signals_hardware.kumo import checkbox, choices
 
-    boxes = []
-    for row in COMPONENTS:
-        locked = " disabled" if row.get("required") else ""
-        mark = " checked" if row["id"] in components or row.get("required") else ""
-        boxes.append(
-            f"<label><input type='checkbox' name='components' value='{escape(row['id'])}'{mark}{locked}> {escape(row['label'])} — {escape(row['detail'])}</label>"
+    boxes = [
+        checkbox(
+            "components",
+            row["id"],
+            row["label"],
+            checked=row["id"] in components or bool(row.get("required")),
+            disabled=bool(row.get("required")),
+            detail=row["detail"],
         )
-    if "base" not in components:
-        boxes.insert(0, "<input type='hidden' name='components' value='base'>")
-    points = []
-    for row in TRADEOFFS:
-        mark = " checked" if row["id"] == tradeoff else ""
-        points.append(
-            f"<label><input type='radio' name='tradeoff' value='{escape(row['id'])}'{mark}> {escape(row['label'])}: {escape(row['price'])}. {escape(row['performance'])}</label>"
-        )
-    return f"<fieldset><legend>CDP components</legend>{''.join(boxes)}</fieldset><fieldset><legend>Price and performance</legend>{''.join(points)}</fieldset>"
+        for row in COMPONENTS
+    ]
+    hidden = "" if "base" in components else "<input type='hidden' name='components' value='base'>"
+    points = [
+        (row["id"], row["label"], row["id"] == tradeoff, f"{row['price']}. {row['performance']}")
+        for row in TRADEOFFS
+    ]
+    return (
+        hidden
+        + '<fieldset class="kumo-choices m-0 flex flex-col gap-2 border-0 p-0">'
+        + '<legend class="mb-1 text-base font-medium text-kumo-default">CDP components</legend>'
+        + "".join(boxes)
+        + "</fieldset>"
+        + choices("tradeoff", "Price and performance", points)
+    )
 
 
 def _public_card(components: list[str], tradeoff: str, cluster: dict, accelerator: dict | None) -> str:
@@ -140,26 +149,31 @@ def _public_card(components: list[str], tradeoff: str, cluster: dict, accelerato
 
 def _choices(cluster: str, liqid: str) -> str:
     from signals_hardware.catalog.fixtures import systems
+    from signals_hardware.kumo import choices
 
     rows = systems()
-    servers = []
-    for system in rows:
-        if system.get("kind") == "liqid":
-            continue
-        who = system["integrator"] or system["builder"]
-        mark = " checked" if system["id"] == cluster else ""
-        servers.append(
-            f"<label><input type='radio' name='cluster' value='{escape(system['id'])}'{mark}> {escape(who)} · {system['nodes']} servers</label>"
+    servers = [
+        (
+            system["id"],
+            f"{system['integrator'] or system['builder']} · {system['nodes']} servers",
+            system["id"] == cluster,
+            "",
         )
-    gpus = ["<label><input type='radio' name='liqid' value=''{}> No Liqid system</label>".format(" checked" if not liqid else "")]
-    for system in rows:
-        if system.get("kind") != "liqid":
-            continue
-        mark = " checked" if system["id"] == liqid else ""
-        gpus.append(
-            f"<label><input type='radio' name='liqid' value='{escape(system['id'])}'{mark}> {system['gpus']} GPUs · {system['chassis']} chassis</label>"
+        for system in rows
+        if system.get("kind") != "liqid"
+    ]
+    gpus = [("", "No Liqid system", not liqid, "")]
+    gpus.extend(
+        (
+            system["id"],
+            f"{system['gpus']} GPUs · {system['chassis']} chassis",
+            system["id"] == liqid,
+            "",
         )
-    return f"<fieldset><legend>Colfax or ICC</legend>{''.join(servers)}</fieldset><fieldset><legend>Liqid</legend>{''.join(gpus)}</fieldset>"
+        for system in rows
+        if system.get("kind") == "liqid"
+    )
+    return choices("cluster", "Colfax or ICC", servers) + choices("liqid", "Liqid", gpus)
 
 
 def _system(system_id: str) -> dict:
@@ -226,6 +240,27 @@ def page(
         for row in held["rows"]
     )
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
+    from signals_hardware.kumo import button, choices, field, text_input
+
+    match_fields = "".join(
+        [
+            field("Perspective", text_input("perspective", result.perspective)),
+            field("Material", text_input("material", result.material)),
+            field("Concurrency", text_input("concurrency", str(result.concurrency))),
+            field("Pace", text_input("pace", result.pace)),
+            field("Resource", text_input("resource", result.resource)),
+        ]
+    )
+    store_choices = choices(
+        "store",
+        "Storage",
+        [
+            ("standard", "Standard storage, Ceph or Ozone", store != "vast", ""),
+            ("vast", "VAST upgrade", store == "vast", ""),
+        ],
+    )
+    show_match = button("Show this match")
+    save_configuration = button("Save this configuration")
     inner = f"""
 <div class="cog-page" id="cog-page">
   <aside class="cog-rail" aria-label="Configurations">
@@ -263,16 +298,11 @@ def page(
         <p class="muted">{escape(describe(store))}</p>
         <p class="muted">{escape(recorded_note())}</p>
         <div class="cog-toolbar">
-          <label>Perspective <input name="perspective" value="{escape(result.perspective)}"></label>
-          <label>Material <input name="material" value="{escape(result.material)}"></label>
-          <label>Concurrency <input name="concurrency" value="{result.concurrency}"></label>
-          <label>Pace <input name="pace" value="{escape(result.pace)}"></label>
-          <label>Resource <input name="resource" value="{escape(result.resource)}"></label>
+          {match_fields}
         </div>
         {_choices(cluster, liqid)}
-        <label><input type="radio" name="store" value="standard"{' checked' if store != 'vast' else ''}> Standard storage, Ceph or Ozone</label>
-        <label><input type="radio" name="store" value="vast"{' checked' if store == 'vast' else ''}> VAST upgrade</label>
-        <button type="submit">Show this match</button>
+        {store_choices}
+        {show_match}
       </div>
     </form>
     <div class="cog-panel">
@@ -283,7 +313,7 @@ def page(
         <input type="hidden" name="selected" value="{escape(cluster)}">
         <input type="hidden" name="selected" value="{escape(liqid)}">
         <input type="hidden" name="power_cap_kw" value="40">
-        <button type="submit">Save this configuration</button>
+        {save_configuration}
       </form>
     </div>
   </section>
@@ -303,6 +333,18 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/health":
             self._send(200, "text/plain; charset=utf-8", b"ok\n")
+            return
+        if path == "/kumo.css":
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            from signals_hardware.kumo import stylesheet
+
+            css = stylesheet()
+            if css is None:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            self._send(200, "text/css; charset=utf-8", css)
             return
         if path in {"/", "/index.html"}:
             if urlparse(self.path).query:
@@ -407,6 +449,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/settings/authentication":
                 self._send(200, "text/html; charset=utf-8", self._save_authentication(fields))
+                return
+            if path == "/settings/github-cli":
+                self._send(200, "text/html; charset=utf-8", self._use_github_cli(fields))
                 return
             if path == "/facilities":
                 self._send(200, "text/html; charset=utf-8", self._publish_facility(fields))
@@ -514,6 +559,16 @@ class Handler(BaseHTTPRequestHandler):
             notice = publish(record)
         except Exception:
             notice = "Saved on this peer. The public site was not updated."
+        return self._settings_page(notice=notice)
+
+    def _use_github_cli(self, fields: dict) -> bytes:
+        from signals_hardware.catalog.github_cli import GithubCliError, use_account
+
+        login = (fields.get("login") or [""])[0]
+        try:
+            notice = use_account(login)
+        except GithubCliError as exc:
+            return self._settings_page(error=str(exc))
         return self._settings_page(notice=notice)
 
     def _inventory_page(self, notice: str = "") -> bytes:

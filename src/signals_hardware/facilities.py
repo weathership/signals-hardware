@@ -194,6 +194,17 @@ def page(rows: list[dict], notice: str = "") -> bytes:
         rail = "<div class='cog-rail-empty'>No facilities yet.</div>"
     listed = "".join(body_rows) or "<tr><td colspan='4'>No facilities yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
+    from signals_hardware.kumo import button, field, text_input
+
+    facility_fields = "".join(
+        [
+            field("Name", text_input("name", required=True)),
+            field("Latitude", text_input("latitude", inputmode="decimal", required=True)),
+            field("Longitude", text_input("longitude", inputmode="decimal", required=True)),
+            field("Altitude HAE", text_input("altitude", inputmode="decimal")),
+        ]
+    )
+    publish_facility = button("Publish facility")
     inner = f"""
 <div class="cog-page" id="cog-page">
   <aside class="cog-rail" aria-label="Facilities">
@@ -204,11 +215,8 @@ def page(rows: list[dict], notice: str = "") -> bytes:
   <section class="cog-main">
     {note}
     <form class="cog-toolbar" method="post" action="/facilities">
-      <label>Name <input name="name" required></label>
-      <label>Latitude <input name="latitude" inputmode="decimal" required></label>
-      <label>Longitude <input name="longitude" inputmode="decimal" required></label>
-      <label>Altitude HAE <input name="altitude" inputmode="decimal"></label>
-      <button type="submit">Publish facility</button>
+      {facility_fields}
+      {publish_facility}
     </form>
     <div class="cog-stats" aria-label="Facility totals">
       <div class="landing-stat"><div class="landing-stat-label">Facilities</div><div class="landing-stat-value">{len(rows)}</div></div>
