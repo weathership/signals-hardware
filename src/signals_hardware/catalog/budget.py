@@ -125,9 +125,8 @@ def _rlc_allowed(slug: str, step) -> bool:
 
 
 def _cloudera_covered(state: dict, step) -> bool:
-    from signals_hardware.catalog.cloudera import base_required
-
-    return bool(state.get("base")) or base_required(millions=step.millions, inference=bool(step.inference))
+    del step
+    return bool(state.get("base"))
 
 
 def _cloudera_keep(state: dict, step) -> list[str]:

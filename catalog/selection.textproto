@@ -178,7 +178,7 @@ option {
     specific_type: "base"
   }
   url: "https://www.cloudera.com/products/pricing.html"
-  note: "Opens at the one million supported stop and stays selected once inference is selected. On-premises rate is not published."
+  note: "Opens at the one million supported stop. The user selects it. AWC does not require it. On-premises rate is not published."
   on_control_surface: true
 }
 option {

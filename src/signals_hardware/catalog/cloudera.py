@@ -4,11 +4,12 @@ The top-line stop is the software budget. These toggles name what that
 budget deploys. On-premises rates are contact-sales, so none of these
 lines adds a published price.
 
-Weathership is available at every stop. AWC and CDP Base open at the
-one million supported stop. Inference keeps CDP Base selected and lets
-CAI toggle. EFM, CFM, CSA, and the CSM operator are operators that
-require CDP Base. They open above two million, at three million, at
-five million, and at eight million.
+Weathership is available at every stop and sits above the Cloudera
+toggles. AWC and CDP Base open at the one million supported stop.
+AWC does not require CDP Base, and Base stays the user's choice.
+CAI and the operators require the user to select CDP Base. EFM, CFM,
+CSA, and the CSM operator open above two million, at three million,
+at five million, and at eight million.
 
 A lower stop still shows the product and leaves it disabled.
 """
@@ -38,7 +39,7 @@ PRODUCTS: tuple[dict, ...] = (
         "sku": "CDP-BASE",
         "vendor": "cloudera",
         "url": "https://www.cloudera.com/products/pricing.html",
-        "note": "Opens at the one million supported stop and stays selected once inference is selected. On-premises rate is not published.",
+        "note": "Opens at the one million supported stop. The user selects it. AWC does not require it. On-premises rate is not published.",
     },
     {
         "slug": "cai",
@@ -84,10 +85,6 @@ PRODUCTS: tuple[dict, ...] = (
 
 ORDER = tuple(row["slug"] for row in PRODUCTS)
 OPERATORS = ("efm", "cfm", "csa", "csm")
-
-
-def base_required(*, millions: int, inference: bool) -> bool:
-    return bool(inference) and millions >= 1
 
 
 def allowed(slug: str, *, millions: int, inference: bool, base: bool) -> bool:

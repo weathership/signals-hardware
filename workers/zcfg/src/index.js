@@ -166,10 +166,6 @@ const CLOUDERA = [
   ["csm", "CSM operator"],
 ];
 
-function baseRequired(step) {
-  return Boolean(step.inference) && step.millions >= 1;
-}
-
 function clouderaEnabled(slug, step, base) {
   if (slug === "weathership") return true;
   if (slug === "awc" || slug === "base") return step.millions >= 1;
@@ -183,7 +179,6 @@ function clouderaEnabled(slug, step, base) {
 }
 
 function clouderaTitle(slug, step) {
-  if (slug === "base" && baseRequired(step)) return "CDP Base stays selected once inference is selected.";
   if (slug === "awc" || slug === "base") return "Available from the one million supported stop.";
   if (slug === "cai") return "Available when one million inference is selected.";
   if (slug === "efm") return "Available above two million.";
@@ -322,7 +317,7 @@ function pathFor(state) {
   if (step.index === 1) parts = ["1m"];
   else if (step.index === 2) parts = ["1m", "inf"];
   else if (step.index > 2) parts = [`${step.millions}m`];
-  const covered = Boolean(state.base) || baseRequired(step);
+  const covered = Boolean(state.base);
   for (const [slug] of CLOUDERA) {
     if (state[slug] && clouderaEnabled(slug, step, covered)) parts.push(slug);
   }
@@ -378,7 +373,7 @@ function stateFromPath(pathname) {
   } else return state;
   while (parts[0] && CLOUDERA.some((row) => row[0] === parts[0])) {
     const slug = parts[0];
-    const covered = Boolean(state.base) || baseRequired(budgetOf(state.budget));
+    const covered = Boolean(state.base);
     if (!clouderaEnabled(slug, budgetOf(state.budget), covered)) break;
     state[slug] = true;
     parts.shift();
@@ -507,7 +502,7 @@ async function estimateResponse(request, env) {
     rlc: answer.rlc || "",
     weathership: Boolean(answer.weathership),
     awc: Boolean(answer.awc),
-    base: Boolean(answer.base) || baseRequired(step),
+    base: Boolean(answer.base),
     cai: Boolean(answer.cai),
     efm: Boolean(answer.efm),
     cfm: Boolean(answer.cfm),
@@ -818,14 +813,14 @@ function page(answer) {
     galaxyAllowed: Boolean(answer.galaxyAllowed),
     massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
     rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
-    weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base) || baseRequired(step)),
-    awc: Boolean(answer.awc) && clouderaEnabled("awc", step, Boolean(answer.base) || baseRequired(step)),
+    weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base)),
+    awc: Boolean(answer.awc) && clouderaEnabled("awc", step, Boolean(answer.base)),
     base: Boolean(answer.base) && clouderaEnabled("base", step, true),
-    cai: Boolean(answer.cai) && clouderaEnabled("cai", step, Boolean(answer.base) || baseRequired(step)),
-    efm: Boolean(answer.efm) && clouderaEnabled("efm", step, Boolean(answer.base) || baseRequired(step)),
-    cfm: Boolean(answer.cfm) && clouderaEnabled("cfm", step, Boolean(answer.base) || baseRequired(step)),
-    csa: Boolean(answer.csa) && clouderaEnabled("csa", step, Boolean(answer.base) || baseRequired(step)),
-    csm: Boolean(answer.csm) && clouderaEnabled("csm", step, Boolean(answer.base) || baseRequired(step)),
+    cai: Boolean(answer.cai) && clouderaEnabled("cai", step, Boolean(answer.base)),
+    efm: Boolean(answer.efm) && clouderaEnabled("efm", step, Boolean(answer.base)),
+    cfm: Boolean(answer.cfm) && clouderaEnabled("cfm", step, Boolean(answer.base)),
+    csa: Boolean(answer.csa) && clouderaEnabled("csa", step, Boolean(answer.base)),
+    csm: Boolean(answer.csm) && clouderaEnabled("csm", step, Boolean(answer.base)),
     summary: false,
     dataScience: Boolean(answer.dataScience),
     graphAnalysis: Boolean(answer.graphAnalysis),
@@ -924,7 +919,7 @@ function page(answer) {
   if (here.weathership && step.millions > 0) {
     softwareRows.push(["Weathership", "in the ask", "Support for this deployment. Not a Cloudera subscription."]);
   }
-  const clouderaPicked = CLOUDERA.filter(([slug]) => slug !== "weathership" && (slug === "base" ? here.base || baseRequired(step) : here[slug]));
+  const clouderaPicked = CLOUDERA.filter(([slug]) => slug !== "weathership" && here[slug]);
   if (clouderaPicked.length) {
     softwareRows.push(["Cloudera", clouderaPicked.map((row) => row[1]).join(", "), "Selected for this stop. On-premises rates are not published."]);
   }
@@ -1030,32 +1025,26 @@ function page(answer) {
           {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title} fill>{choice.label}</ChoiceLink>)}
         </div>
         <Text>{step.story}</Text>
+        <Text as="h2" bold>Weathership</Text>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto">
+          <ChoiceLink href={pathFor({ ...here, weathership: !here.weathership })} on={here.weathership}>Weathership</ChoiceLink>
+        </div>
         <Text as="h2" bold>Cloudera</Text>
         <div className="flex flex-nowrap gap-2 overflow-x-auto">
-          {["weathership", "awc"].map((slug) => {
+          {["awc", "base", "cai"].map((slug) => {
             const label = CLOUDERA.find((row) => row[0] === slug)[1];
-            const on = slug === "base" ? here.base || baseRequired(step) : here[slug];
-            const enabled = clouderaEnabled(slug, step, here.base || baseRequired(step));
-            return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={on} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
-          })}
-        </div>
-        <div className="flex flex-nowrap gap-2 overflow-x-auto">
-          {["base", "cai"].map((slug) => {
-            const label = CLOUDERA.find((row) => row[0] === slug)[1];
-            const required = slug === "base" && baseRequired(step);
-            const on = required || here[slug];
-            const enabled = clouderaEnabled(slug, step, here.base || baseRequired(step)) && !required;
-            return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={on} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
+            const enabled = clouderaEnabled(slug, step, here.base);
+            return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
           })}
         </div>
         <div className="flex flex-nowrap gap-2 overflow-x-auto">
           {["efm", "cfm", "csa", "csm"].map((slug) => {
             const label = CLOUDERA.find((row) => row[0] === slug)[1];
-            const enabled = clouderaEnabled(slug, step, here.base || baseRequired(step));
+            const enabled = clouderaEnabled(slug, step, here.base);
             return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
           })}
         </div>
-        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. Inference keeps CDP Base selected, and CAI can toggle there. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million, CFM at three million, CSA (Cloudera Streaming Analytics) at five million, and the CSM operator at eight million. Those operators require CDP Base. On-premises rates are not published.</Text>
+        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million, CFM at three million, CSA (Cloudera Streaming Analytics) at five million, and the CSM operator at eight million. CAI and those operators require CDP Base. On-premises rates are not published.</Text>
         <Text as="h2" bold>CIQ Rocky Linux</Text>
         <div className="flex flex-wrap gap-2">
           {RLC.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, rlc: here.rlc === slug ? "" : slug })} on={here.rlc === slug} disabled={!rlcEnabled(slug, step)} title={rlcEnabled(slug, step) ? undefined : rlcTitle(slug)}>{label}</ChoiceLink>)}

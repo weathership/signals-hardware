@@ -355,10 +355,10 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     if request.get("vast") and material in {"pb", "2pb"}:
         add("VAST-CERES", 1)
     unknown = []
-    from signals_hardware.catalog.cloudera import ORDER, PRODUCTS, allowed, base_required
+    from signals_hardware.catalog.cloudera import ORDER, PRODUCTS, allowed
 
     inference_on = bool(request.get("inference"))
-    covered = bool(request.get("base")) or base_required(millions=millions, inference=inference_on)
+    covered = bool(request.get("base"))
     sku_for = {row["slug"]: row["sku"] for row in PRODUCTS}
     for slug in ORDER:
         sku = sku_for[slug]

@@ -97,7 +97,10 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "edge-management.html" in text
     assert "Available above two million." in text
     assert "step.millions > 2" in text
-    assert "baseRequired(step)" in text
+    assert "baseRequired(step)" not in text
+    assert text.index(">Weathership<") < text.index(">Cloudera<")
+    assert "AWC does not require CDP Base" in text
+    assert "Inference keeps CDP Base selected" not in text
     assert "RLC+" in text
     assert "RLC Pro" in text
     assert "RLC Pro AI" in text
