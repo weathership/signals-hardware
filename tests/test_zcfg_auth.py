@@ -85,6 +85,48 @@ def test_fusionauth_requires_an_https_issuer() -> None:
     assert worker_record(saved)["client_secret"] == "secret"
 
 
+def test_a_saved_secret_is_still_there_on_the_next_read(monkeypatch) -> None:
+    monkeypatch.delenv("HARDWARE_DATABASE_URL", raising=False)
+    import signals_hardware.app as appmod
+
+    monkeypatch.setattr(appmod, "_auth_store_singleton", None)
+    monkeypatch.setattr(
+        "signals_hardware.catalog.zcfg_auth.publish",
+        lambda record: "Saved on this peer. The public site was not updated.",
+    )
+
+    class Client:
+        def list_card_types(self):
+            return []
+
+    monkeypatch.setattr(appmod, "_client", lambda: Client())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        body = urlencode(
+            {
+                "provider": "github",
+                "enabled": "1",
+                "github_client_id": "zcfg-client",
+                "github_client_secret": "super-secret",
+            }
+        ).encode()
+        request = Request(f"http://127.0.0.1:{port}/settings/authentication", data=body, method="POST")
+        with urlopen(request, timeout=2) as response:
+            saved = response.read().decode()
+        assert "A secret is saved." in saved
+        assert "zcfg-client" in saved
+        assert "super-secret" not in saved
+        with urlopen(f"http://127.0.0.1:{port}/settings", timeout=2) as response:
+            again = response.read().decode()
+        assert "A secret is saved." in again
+        assert "zcfg-client" in again
+        assert "super-secret" not in again
+    finally:
+        httpd.shutdown()
+        appmod._auth_store_singleton = None
+
+
 def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkeypatch) -> None:
     from pathlib import Path
 

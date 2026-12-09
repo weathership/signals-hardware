@@ -606,10 +606,17 @@ class Handler(BaseHTTPRequestHandler):
         log.info("%s - %s", self.address_string(), fmt % args)
 
 
-def _auth_store():
-    from signals_hardware.store import open_store
+_auth_store_singleton = None
 
-    return open_store()
+
+def _auth_store():
+    """One store for this process. A new MemoryStore per request drops the secret."""
+    global _auth_store_singleton
+    if _auth_store_singleton is None:
+        from signals_hardware.store import open_store
+
+        _auth_store_singleton = open_store()
+    return _auth_store_singleton
 
 
 def serve(host: str, port: int) -> ThreadingHTTPServer:

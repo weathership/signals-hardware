@@ -62,6 +62,7 @@
   # :9893 is a static site on this lab host, so the page takes :9891.
   processes.hardware = {
     exec = "python -m signals_hardware.app";
+    env.HARDWARE_DATABASE_URL = "postgresql://127.0.0.1:5600/signals_hardware";
     restart.on = "on_failure";
     ready = {
       http.get = {
