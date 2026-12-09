@@ -153,6 +153,11 @@ def vast_fits(material: str) -> bool:
     return material in {"pb", "2pb"}
 
 
+def ddn_fits(material: str) -> bool:
+    """DDN is selectable at Exabytes. Petabytes and Terabytes leave it disabled."""
+    return material == "2pb"
+
+
 def design_path(state: dict) -> str:
     """Canonical path. A capability does not change the budget slug."""
     step = step_for(int(state.get("budget", 0)))
@@ -173,8 +178,12 @@ def design_path(state: dict) -> str:
     material = state.get("material") or "tb"
     if material in {"pb", "2pb"}:
         parts += ["store", material]
-    if state.get("vast_allowed") and vast_fits(material):
+    vast_on = bool(state.get("vast_allowed")) and vast_fits(material)
+    ddn_on = bool(state.get("ddn")) and ddn_fits(material)
+    if vast_on and not ddn_on:
         parts.append("vast")
+    elif ddn_on and not vast_on:
+        parts.append("ddn")
     if state.get("liqid"):
         parts.append("liqid")
         gpus = int(state.get("gpus") or 0)
@@ -218,6 +227,7 @@ def _defaults() -> dict:
         "post_training": False,
         "racks": 1,
         "vast_allowed": False,
+        "ddn": False,
         "workstation_allowed": False,
         "cerebras_allowed": False,
         "galaxy_allowed": False,
@@ -310,6 +320,9 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["vast"]:
         state["vast_allowed"] = True
         parts = parts[1:]
+    elif parts[:1] == ["ddn"]:
+        state["ddn"] = True
+        parts = parts[1:]
     if parts[:1] == ["liqid"]:
         state["liqid"] = True
         parts = parts[1:]
@@ -353,7 +366,12 @@ def parse_path(path: str) -> dict | None:
     elif parts[:1] == ["ccu"]:
         state["ccu"] = True
         parts = parts[1:]
-    if state.get("vast_allowed") and not vast_fits(state.get("material") or "tb"):
+    material = state.get("material") or "tb"
+    if state.get("vast_allowed") and not vast_fits(material):
+        return None
+    if state.get("ddn") and not ddn_fits(material):
+        return None
+    if state.get("vast_allowed") and state.get("ddn"):
         return None
     if parts:
         return None

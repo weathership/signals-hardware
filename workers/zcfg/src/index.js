@@ -225,6 +225,7 @@ function selectionProjection(step, here, answer) {
   if (answer.driveTb) parts.push(`${answer.driveTb} TB drives`);
   if (answer.cores) parts.push(`${answer.cores} cores`);
   if (here.vastAllowed) parts.push("VAST");
+  if (here.ddn) parts.push("DDN");
   if (here.liqid) {
     const sized = ["Liqid"];
     if (here.gpus) sized.push(`${here.gpus} GPUs`);
@@ -396,7 +397,10 @@ function pathFor(state) {
   if (racks !== 1) parts.push("racks", String(Math.min(3, Math.max(2, racks))));
   const material = state.material || "tb";
   if (material === "pb" || material === "2pb") parts.push("store", material);
-  if (state.vastAllowed && (material === "pb" || material === "2pb")) parts.push("vast");
+  const vastOn = Boolean(state.vastAllowed) && (material === "pb" || material === "2pb");
+  const ddnOn = Boolean(state.ddn) && material === "2pb";
+  if (vastOn && !ddnOn) parts.push("vast");
+  else if (ddnOn && !vastOn) parts.push("ddn");
   if (state.liqid) {
     parts.push("liqid");
     const gpus = Number(state.gpus) || 0;
@@ -426,7 +430,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
     driveTb: null,
     cores: null,
@@ -466,6 +470,9 @@ function stateFromPath(pathname) {
   }
   if (parts[0] === "vast") {
     state.vastAllowed = true;
+    parts.shift();
+  } else if (parts[0] === "ddn") {
+    state.ddn = true;
     parts.shift();
   }
   if (parts[0] === "liqid") {
@@ -571,7 +578,8 @@ async function estimateResponse(request, env) {
     flow: step.millions > 0 && Boolean(answer.flow),
     inference: Boolean(step.inference),
     gpu_units: gpuCount(step),
-    vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb"),
+    vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb") && !(answer.ddn && answer.material === "2pb"),
+    ddn: Boolean(answer.ddn) && answer.material === "2pb",
     tenstorrent: Boolean(answer.galaxyAllowed) && Boolean(step.inference) && step.millions >= 1,
     rlc: answer.rlc || "",
     weathership: Boolean(answer.weathership),
@@ -654,6 +662,9 @@ function summaryDocument(step, here) {
   }
   if ((here.material === "pb" || here.material === "2pb") && here.vastAllowed) {
     rows.push(["Cluster", "VAST enclosure", "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md", "Allowance. The price is not in the schedule."]);
+  }
+  if (here.material === "2pb" && here.ddn) {
+    rows.push(["Cluster", "DDN", "", "Exabyte store. The price is not in the schedule."]);
   }
   if (enterprise) {
     rows.push(["Inference", "Inference system", "https://www.liqid.com/products/ultrastack-amd-mi350p", "Published card for this stop. Tenstorrent and Cerebras are separate allowances. TPUs are the same class and are not listed here."]);
@@ -883,7 +894,8 @@ function page(answer) {
   const here = {
     budget: step.index,
     racks: askedRacks,
-    vastAllowed: Boolean(answer.vastAllowed),
+    vastAllowed: Boolean(answer.vastAllowed) && (material === "pb" || material === "2pb") && !(answer.ddn && material === "2pb"),
+    ddn: Boolean(answer.ddn) && material === "2pb" && !answer.vastAllowed,
     liqid: Boolean(answer.liqid),
     gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
@@ -923,7 +935,8 @@ function page(answer) {
     on: material === id,
     label,
   }));
-  const vastChoice = { href: pathFor({ ...here, vastAllowed: !here.vastAllowed }), on: here.vastAllowed, label: here.vastAllowed ? "VAST allowed" : "Allow VAST" };
+  const vastHref = pathFor({ ...here, vastAllowed: !here.vastAllowed, ddn: false });
+  const ddnHref = pathFor({ ...here, ddn: !here.ddn, vastAllowed: false });
   const cerebrasChoice = { href: pathFor({ ...here, cerebrasAllowed: !here.cerebrasAllowed }), on: here.cerebrasAllowed, label: here.cerebrasAllowed ? "Cerebras allowed" : "Allow Cerebras" };
   const galaxyChoice = { href: pathFor({ ...here, galaxyAllowed: !here.galaxyAllowed }), on: here.galaxyAllowed, label: here.galaxyAllowed ? "Tenstorrent allowed" : "Allow Tenstorrent" };
   const enterprise = step.inference && step.millions >= 1;
@@ -1073,7 +1086,13 @@ function page(answer) {
       ? "VAST fits at Petabytes."
       : here.vastAllowed
         ? "VAST is a step, not a slope. Its price is not in the schedule."
-        : "Allow VAST when the store is Petabytes. It will need to be priced in.",
+        : "VAST fits from Petabytes up. It will need to be priced in.",
+  });
+  tradeoffs.push({
+    heuristic: "ddn_step",
+    detail: here.ddn
+      ? "DDN is selected. Its price is not in the schedule."
+      : "DDN fits at Exabytes.",
   });
   const workstationDetail = enterprise && here.workstationAllowed
     ? "Enterprise inference is unlocked. The Liqid card is that system. Workstation inference is an additional step, not part of the published total. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
@@ -1148,6 +1167,12 @@ function page(answer) {
         <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
         <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it. Prices are not published.</Text>
         <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI and Edge Management require CDP Base. The operators do not. On-premises rates are not published.</Text>
+        <Text as="h2" bold>Storage</Text>
+        <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Store size">
+          {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+          <ChoiceLink href={vastHref} on={here.vastAllowed} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>VAST</ChoiceLink>
+          <ChoiceLink href={ddnHref} on={here.ddn} disabled={material !== "2pb"} title={material !== "2pb" ? "DDN fits at Exabytes." : undefined}>DDN</ChoiceLink>
+        </div>
         <div data-selection={projection}>
           <ClipboardText text={projection} labels={{ copyAction: "Copy to clipboard" }} />
         </div>
@@ -1170,14 +1195,7 @@ function page(answer) {
           </div>
         </> : null}
       </LayerCard>
-      <LayerCard className="p-4 lg:col-span-2">
-        <Text as="h2" bold>Storage</Text>
-        <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Store size">
-          {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-          <ChoiceLink href={vastChoice.href} on={vastChoice.on} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>{vastChoice.label}</ChoiceLink>
-        </div>
-      </LayerCard>
-      <LayerCard className="p-4 md:col-span-2 lg:col-span-4">
+      <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
         <svg className="mx-auto block h-auto w-full max-w-lg" viewBox="0 0 320 96" role="img" aria-label={`Container for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
           <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
           {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}

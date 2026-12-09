@@ -24,7 +24,10 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert 'parts[0] === "liqid"' in text
     assert "Turn on Liqid to size GPUs and CXL." in text
     assert "Response.redirect" not in text
-    assert "Allow VAST" in text
+    assert "Allow VAST" not in text
+    assert ">VAST<" in text
+    assert ">DDN<" in text
+    assert "DDN fits at Exabytes." in text
     assert 'disabled={material === "tb"}' in text
     assert "VAST fits at Petabytes." in text
     assert "priced in" in text
@@ -63,6 +66,14 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     )
     assert design_path({"budget": 5, "vast_allowed": True, "material": "pb"}) == "/5m/store/pb/vast"
     assert parse_path("/5m/store/pb/vast")["vast_allowed"] is True
+    assert design_path({"budget": 0, "material": "2pb", "ddn": True}) == "/self-support/store/2pb/ddn"
+    assert parse_path("/self-support/store/2pb/ddn")["ddn"] is True
+    assert parse_path("/self-support/store/2pb/ddn")["vast_allowed"] is False
+    assert parse_path("/self-support/store/pb/ddn") is None
+    assert parse_path("/self-support/store/2pb/vast/ddn") is None
+    assert parse_path("/self-support/store/2pb/ddn/vast") is None
+    assert design_path({"budget": 5, "material": "2pb", "vast_allowed": True, "ddn": True}) == "/5m/store/2pb"
+    assert design_path({"budget": 5, "material": "pb", "ddn": True, "vast_allowed": True}) == "/5m/store/pb/vast"
     assert parse_path("/self-support/vast") is None
     assert parse_path("/5m/vast") is None
     assert design_path({"budget": 2, "cerebras_allowed": True, "galaxy_allowed": True}) == "/1m/inf/cerebras/tenstorrent"
