@@ -318,8 +318,7 @@ def test_a_named_motherboard_and_drive_class_are_inferred() -> None:
     assert line["drive_class"] == "NVMe5"
     assert line["cpus"] == []
     assert "ASUS RS501A-E12-RS4U" in line["basis"]
-    assert line["physical"].startswith("inferred · ")
-    assert "supply_w" in line["physical"]
+    assert line["physical"] == "4U · 4 bays · supply not published"
 
 
 def test_a_published_rack_stays_ahead_of_the_motherboard() -> None:
@@ -344,7 +343,9 @@ def test_a_chassis_with_only_supply_and_rack_is_incomplete() -> None:
     assert line["fields"]["rack_u"]["status"] == "published"
     assert line["complete"] is False
     assert line["offerable"] is False
-    assert line["physical"].startswith("incomplete · missing ")
+    assert "2U" in line["physical"]
+    assert "3000 W" in line["physical"]
+    assert "bays not published" in line["physical"]
 
 
 def test_a_live_offer_without_memory_stays_incomplete() -> None:

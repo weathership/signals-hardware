@@ -76,9 +76,9 @@ def spec_facts(specs: dict[str, str]) -> dict:
             break
     power = specs.get("power") or ""
     if "redundant" in power.casefold():
-        watts = _WATTS.search(power)
-        if watts:
-            found["supply_w"] = int(watts.group(1).replace(",", ""))
+        watts = [int(item.replace(",", "")) for item in _WATTS.findall(power)]
+        if len(set(watts)) == 1:
+            found["supply_w"] = watts[0]
     drives = specs.get("drives") or ""
     bays = _BAYS.search(drives)
     if bays:

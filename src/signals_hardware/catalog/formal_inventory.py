@@ -217,6 +217,28 @@ def physical_label(fields: dict, quality: dict) -> str:
     return " · ".join(parts)
 
 
+def chassis_line(fields: dict) -> str:
+    """Height, bays, and supply with the numbers we hold. A missing supply stays named."""
+
+    def bit(key: str, render, missing: str) -> str:
+        row = fields.get(key) or {}
+        status = row.get("status")
+        value = row.get("value")
+        if status in {"published", "inferred"} and value not in (None, "", []):
+            return render(value)
+        if status == "estimated" and value not in (None, "", []):
+            return "estimated " + render(value)
+        return missing
+
+    return " · ".join(
+        [
+            bit("rack_u", lambda value: f"{int(value)}U", "height not published"),
+            bit("bays", lambda value: f"{int(value)} bays", "bays not published"),
+            bit("supply_w", lambda value: f"{int(value)} W", "supply not published"),
+        ]
+    )
+
+
 def attach(line: dict, published: dict | None = None, estimates: dict | None = None) -> dict:
     """Add the formal name and the physical score onto a shelf listing."""
     envelope = line.get("envelope") if isinstance(line.get("envelope"), dict) else {}
@@ -607,6 +629,8 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
             from signals_hardware.catalog.icc import apply_server
 
             apply_server(row)
+        elif row["vendor"] == "colfax":
+            _apply_profile_chassis(row)
     for key in list(row["estimates"]):
         if _present(row["published"].get(key)):
             row["estimates"].pop(key, None)
@@ -637,6 +661,8 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         from signals_hardware.catalog.icc import physical_line
 
         custom = physical_line(fields)
+    elif spec.id == "server":
+        custom = chassis_line(fields)
     if custom:
         physical = custom
     else:
@@ -778,6 +804,27 @@ def _add_snapshot_cpus(rows: dict, snapshot) -> None:
         _add_cpu(row, part)
         if part.get("cores"):
             _note_cores(row, [part["cores"]])
+
+
+def _apply_profile_chassis(row: dict) -> None:
+    """A captured Colfax spec publishes one height and one redundant supply."""
+    from signals_hardware.catalog.icc import spec_facts
+    from signals_hardware.catalog.profiles import hardware_profiles
+
+    wanted = str(row.get("sku") or "").casefold()
+    specs: dict[str, str] = {}
+    for profile in hardware_profiles():
+        for component in profile.components:
+            for item in component.fulfillments:
+                if item.vendor == "colfax" and item.sku.casefold() == wanted:
+                    specs = {spec.label: spec.value for spec in item.specs}
+    facts = spec_facts(specs)
+    for key, value in facts.items():
+        if not value or row["published"].get(key):
+            continue
+        row["published"][key] = value
+        row["inferred"].pop(key, None)
+        row["estimates"].pop(key, None)
 
 
 def _restore_cpus(rows: dict, previous: dict | None) -> None:
