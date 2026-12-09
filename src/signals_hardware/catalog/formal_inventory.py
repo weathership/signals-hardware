@@ -22,15 +22,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from signals_hardware.catalog.lattice_bill import (
-    LIQID_4_GPU_U,
-    LIQID_4_GPU_W,
-    LIQID_URL,
-    MASSED_URL,
-    decode_entity,
-    entity_id,
-    slug,
-)
+from signals_hardware.catalog.lattice_bill import MASSED_URL, decode_entity, entity_id, slug
 from signals_hardware.catalog.power_envelope import accept_estimates, parse_envelope
 
 PRODUCT_ID = "signals_dataproducts.hardware_inventory"
@@ -290,7 +282,13 @@ def build_product(snapshot=None, stock=None, massed=None, discovery=None, previo
     from signals_hardware.catalog.inventory import role_assignments
 
     roles = role_assignments()
-    lines = [_finish(row, snapshot.captured_at, held, roles) for row in rows.values()]
+    from signals_hardware.catalog.liqid import is_config
+
+    lines = [
+        _finish(row, snapshot.captured_at, held, roles)
+        for row in rows.values()
+        if row["vendor"] != "liqid" or is_config(row["sku"])
+    ]
     lines.sort(key=lambda item: (item["vendor"], item["sku"].lower(), item["name"]))
     quality = _rollup(lines)
     return {
@@ -482,15 +480,13 @@ def _add_class_lines(rows: dict) -> None:
 
 
 def _add_liqid_card(rows: dict) -> None:
-    """The published 4-GPU UltraStack card. The unsized catalog row stays separate."""
-    row = _ensure(rows, "liqid", "ultrastack-mi350p-4", "captured")
-    row["name"] = "Liqid UltraStack MI350P, 4 GPUs"
-    row["source"] = LIQID_URL
-    row["known"] = f"{LIQID_4_GPU_U}U · {LIQID_4_GPU_W} W"
-    row["workflows"].add("hardware_catalog_space")
-    row["published"]["gpu_count"] = 4
-    row["published"]["supply_w"] = LIQID_4_GPU_W
-    row["published"]["rack_u"] = LIQID_4_GPU_U
+    """The four UltraStack sizes. Each one is a composable pool, not a server."""
+    from signals_hardware.catalog.liqid import CONFIGS, apply_config, sku_for
+
+    for spec in CONFIGS:
+        row = _ensure(rows, "liqid", sku_for(spec["gpus"]), "captured")
+        row["workflows"].add("hardware_catalog_space")
+        apply_config(row)
 
 
 def _add_massed(rows: dict, record: dict | None) -> None:
@@ -606,6 +602,10 @@ def _keep_discovery(vendor: str, sku: str, name: str = "") -> bool:
         return cerebras_system(sku)
     if vendor == "icc":
         return is_server(sku, name)
+    if vendor == "liqid":
+        from signals_hardware.catalog.liqid import is_config
+
+        return is_config(sku)
     return True
 
 
@@ -631,6 +631,10 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         row["inferred"] = {key: value for key, value in row["inferred"].items() if key in spec.fields}
         if spec.id == "rental":
             row["cpus"] = []
+        if row["vendor"] == "liqid":
+            from signals_hardware.catalog.liqid import apply_config
+
+            apply_config(row)
     else:
         row["estimates"] = {key: value for key, value in row["estimates"].items() if key in CHASSIS_FIELDS}
         row["estimates"] = accept_estimates({"estimates": row["estimates"]})
@@ -669,6 +673,10 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         from signals_hardware.catalog.cerebras import physical_line
 
         custom = physical_line(row["published"])
+    elif row["vendor"] == "liqid":
+        from signals_hardware.catalog.liqid import physical_line
+
+        custom = physical_line(row["sku"])
     elif row["vendor"] == "icc":
         from signals_hardware.catalog.icc import physical_line
 

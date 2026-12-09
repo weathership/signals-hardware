@@ -230,12 +230,47 @@ def test_cerebras_blog_pages_are_not_server_chassis() -> None:
 
 
 def test_liqid_and_vast_use_their_own_fields() -> None:
-    product = build_product()
-    liqid = next(row for row in product["lines"] if row["sku"] == "ultrastack-mi350p-4")
-    assert liqid["kind"] == "composable-accelerator"
-    assert liqid["fields"]["gpu_count"] == {"status": "published", "value": 4}
-    assert liqid["fields"]["bays"]["status"] == "not_applicable"
-    assert liqid["fields"]["cores"]["status"] == "not_applicable"
+    product = build_product(
+        previous={
+            "lines": [
+                {
+                    "origin": "discovery",
+                    "vendor": "liqid",
+                    "sku": "abaco",
+                    "name": "Abaco Shared Memory Architecture",
+                }
+            ]
+        }
+    )
+    liqid = [row for row in product["lines"] if row["vendor"] == "liqid"]
+    assert [row["sku"] for row in liqid] == [
+        "ultrastack-mi350p-10",
+        "ultrastack-mi350p-20",
+        "ultrastack-mi350p-30",
+        "ultrastack-mi350p-4",
+    ]
+    four = liqid[-1]
+    assert four["kind"] == "composable-accelerator"
+    assert four["fields"]["gpu_count"] == {"status": "published", "value": 4}
+    assert four["fields"]["rack_u"] == {"status": "published", "value": 6}
+    assert four["fields"]["supply_w"] == {"status": "estimated", "value": 4950}
+    assert four["fields"]["bays"]["status"] == "not_applicable"
+    assert four["fields"]["cores"]["status"] == "not_applicable"
+    assert four["lead_time_days"] is None
+    assert four["physical"] == (
+        "4× MI350P · 1 Gen5 chassis · 1 expander · server included · "
+        "576 GB HBM3E · 6U · estimated 4.95 kW · 4 weeks"
+    )
+    ten = liqid[0]
+    assert ten["fields"]["rack_u"] == {"status": "published", "value": 6}
+    assert ten["fields"]["supply_w"] == {"status": "estimated", "value": 8550}
+    assert "1.44 TB HBM3E" in ten["physical"]
+    assert "estimated 8.55 kW" in ten["physical"]
+    thirty = next(row for row in liqid if row["sku"].endswith("-30"))
+    assert thirty["fields"]["rack_u"] == {"status": "published", "value": 14}
+    assert "4.32 TB HBM3E" in thirty["physical"]
+    assert "estimated 24.15 kW" in thirty["physical"]
+    assert "4 weeks" in thirty["physical"]
     vast = next(row for row in product["lines"] if row["sku"] == "ceres-v2")
     assert vast["kind"] == "disaggregated-store"
     assert vast["hardware_class"] == "hw:DisaggregatedStore"

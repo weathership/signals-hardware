@@ -128,6 +128,11 @@ def project(rows: list[dict]) -> list[dict]:
 
             if not is_server(sku, str(row.get("name") or "")):
                 continue
+        if vendor == "liqid":
+            from signals_hardware.catalog.liqid import is_config
+
+            if not is_config(sku):
+                continue
         key = (vendor, sku)
         previous = latest.get(key)
         stamp = (int(row.get("epoch_hour") or 0), int(row.get("ts_ns") or 0))

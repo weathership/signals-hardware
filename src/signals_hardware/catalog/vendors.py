@@ -73,10 +73,10 @@ VENDORS = (
         "name": "Liqid",
         "source": LIQID_URL,
         "known": (
-            "UltraStack AMD MI350P. The published 4-GPU card is 6U and "
-            f"{LIQID_4_GPU_W:,} W, and the size-card MSRP is {money(liqid_msrp_cents(4))}. "
-            "The page also publishes the rollup: base, per GPU, per chassis, and per memory bundle. "
-            "The HBA and the EX-Series chassis are specific to Liqid."
+            "UltraStack AMD MI350P is a composable pool, not a server. "
+            "The size card is 4, 10, 20, or 30 GPUs. Rack space, HBM3E, and a 4-week lead time are stated. "
+            f"The 4-GPU card estimates system power at {LIQID_4_GPU_W:,} W and lists {money(liqid_msrp_cents(4))}. "
+            "The GPUs associate with the included server."
         ),
     },
     {
