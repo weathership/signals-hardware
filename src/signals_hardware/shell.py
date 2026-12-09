@@ -155,19 +155,21 @@ pre.card { overflow: auto; font-size: 0.78rem; }
   border: 1px solid var(--color-kumo-line);
   border-radius: 12px;
   overflow: hidden;
-  background: #d7dee6;
+  background: #38435C;
 }
 #admin-map { width: 100%; height: 100%; }
-#map-status {
+#map-status, .map-credit {
   position: absolute;
   z-index: 2;
-  left: 0.6rem;
   bottom: 0.55rem;
   margin: 0;
   padding: 0.25rem 0.5rem;
-  background: var(--color-kumo-base);
+  background: rgba(22, 28, 54, 0.82);
+  color: hsl(195, 25%, 76%);
   border-radius: 6px;
 }
+#map-status { left: 0.6rem; }
+.map-credit { right: 0.6rem; }
 .keep-mosaic { column-width: 260px; column-gap: 0.75rem; }
 .keep-card {
   break-inside: avoid; margin: 0 0 0.75rem;

@@ -151,6 +151,7 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
   <section class="admin-map-wrap" aria-label="Deployment map">
     <div id="admin-map"></div>
     <p id="map-status" class="keep-kicker">Opening the map.</p>
+    <p class="map-credit">© OpenStreetMap · Natural Earth</p>
   </section>
   <div class="keep-mosaic" aria-label="Event cards">{mosaic_html}</div>
 </div>
@@ -158,40 +159,89 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
 <script>
 (function () {{
   var extent = ol.proj.transformExtent([{west}, {south}, {east}, {north}], "EPSG:4326", "EPSG:3857");
-  var countries = new ol.source.TileWMS({{
-    url: "/gis/wms",
-    params: {{LAYERS: "ne:countries", TILED: true, VERSION: "1.1.1"}},
-    serverType: "geoserver",
-    transition: 0
+  function fiord(feature) {{
+    var layer = feature.get("layer");
+    var kind = feature.get("class") || "";
+    if (layer === "country") {{
+      return new ol.style.Style({{
+        fill: new ol.style.Fill({{color: "#45516E"}}),
+        stroke: new ol.style.Stroke({{color: "rgba(169, 198, 234, 0.7)", width: 1}})
+      }});
+    }}
+    if (layer === "water") {{
+      return new ol.style.Style({{
+        fill: new ol.style.Fill({{color: "#38435C"}}),
+        stroke: new ol.style.Stroke({{color: "hsl(232, 23%, 28%)", width: 1}})
+      }});
+    }}
+    if (layer === "building") {{
+      return new ol.style.Style({{
+        fill: new ol.style.Fill({{color: "rgba(26, 33, 64, 0.65)"}})
+      }});
+    }}
+    if (layer === "boundary") {{
+      return new ol.style.Style({{
+        stroke: new ol.style.Stroke({{color: "rgba(169, 198, 234, 0.56)", width: 1.2}})
+      }});
+    }}
+    if (layer === "transportation") {{
+      var major = kind === "motorway" || kind === "trunk" || kind === "primary";
+      return new ol.style.Style({{
+        stroke: new ol.style.Stroke({{
+          color: major ? "#3C4357" : "hsl(224, 22%, 45%)",
+          width: major ? 2.2 : 1
+        }})
+      }});
+    }}
+    if (layer === "place" && feature.get("name")) {{
+      return new ol.style.Style({{
+        text: new ol.style.Text({{
+          text: feature.get("name"),
+          font: "12px sans-serif",
+          fill: new ol.style.Fill({{color: "hsl(195, 25%, 76%)"}}),
+          stroke: new ol.style.Stroke({{color: "rgba(22, 28, 54, 0.7)", width: 3}})
+        }})
+      }});
+    }}
+    return null;
+  }}
+  var world = new ol.source.VectorTile({{
+    format: new ol.format.MVT(),
+    url: "/gis/tiles/world/{{z}}/{{x}}/{{y}}"
+  }});
+  var focus = new ol.source.VectorTile({{
+    format: new ol.format.MVT(),
+    url: "/gis/tiles/focus/{{z}}/{{x}}/{{y}}"
   }});
   var facilities = new ol.source.VectorTile({{
     format: new ol.format.MVT(),
     url: "/gis/tiles/facilities/{{z}}/{{x}}/{{y}}"
   }});
   var status = document.getElementById("map-status");
-  var wmsOk = false;
-  var tileOk = false;
-  var wmsBad = false;
+  var worldOk = false;
+  var focusOk = false;
+  var worldBad = false;
   function paint() {{
-    if (wmsBad) {{
-      status.textContent = "GeoServer did not return a map tile.";
+    if (worldBad) {{
+      status.textContent = "The world tiles did not load.";
       return;
     }}
-    if (wmsOk && tileOk) {{
-      status.textContent = "GeoServer countries and facility tiles are drawing.";
+    if (worldOk && focusOk) {{
+      status.textContent = "Fiord tiles are drawing.";
       return;
     }}
-    if (wmsOk) {{
-      status.textContent = "GeoServer is drawing. Facility tiles are still loading.";
+    if (worldOk) {{
+      status.textContent = "World tiles are drawing. Focus tiles are still loading.";
     }}
   }}
-  countries.on("tileloadend", function () {{ wmsOk = true; paint(); }});
-  countries.on("tileloaderror", function () {{ wmsBad = true; paint(); }});
-  facilities.on("tileloadend", function () {{ tileOk = true; paint(); }});
+  world.on("tileloadend", function () {{ worldOk = true; paint(); }});
+  world.on("tileloaderror", function () {{ worldBad = true; paint(); }});
+  focus.on("tileloadend", function () {{ focusOk = true; paint(); }});
   var map = new ol.Map({{
     target: "admin-map",
     layers: [
-      new ol.layer.Tile({{source: countries}}),
+      new ol.layer.VectorTile({{source: world, style: fiord}}),
+      new ol.layer.VectorTile({{source: focus, style: fiord}}),
       new ol.layer.VectorTile({{
         source: facilities,
         style: new ol.style.Style({{

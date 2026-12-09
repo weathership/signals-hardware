@@ -36,9 +36,11 @@ def test_the_map_sits_above_the_mosaic(monkeypatch) -> None:
     assert home.find('id="admin-map"') < home.find('class="keep-mosaic"')
     assert "/ol.js" in home
     assert "/ol.css" in home
-    assert "/gis/wms" in home
+    assert "/gis/tiles/world/{z}/{x}/{y}" in home
+    assert "/gis/tiles/focus/{z}/{x}/{y}" in home
     assert "/gis/tiles/facilities/{z}/{x}/{y}" in home
-    assert "ne:countries" in home
+    assert "Fiord tiles are drawing." in home
+    assert "#45516E" in home
     assert "127.0.0.1" not in home
     assert "Elko" in home
 
@@ -71,6 +73,7 @@ def test_wms_and_facility_tiles_are_proxied(monkeypatch) -> None:
         for blocked in (
             f"{base}/gis/wms",
             f"{base}/gis/wms?service=WMS&request=GetFeatureInfo",
+            f"{base}/gis/tiles/other/1/0/0",
             f"{base}/gis/tiles/facilities/40/1/1",
             f"{base}/gis/tiles/facilities/4/3/6?debug=1",
             f"{base}/?x=1",

@@ -1,0 +1,21 @@
+{
+  "layers": {
+    "transportation": { "minzoom": 5, "maxzoom": 14 },
+    "water": { "minzoom": 6, "maxzoom": 14 },
+    "building": { "minzoom": 13, "maxzoom": 14 },
+    "place": { "minzoom": 4, "maxzoom": 14 },
+    "boundary": { "minzoom": 4, "maxzoom": 14 }
+  },
+  "settings": {
+    "minzoom": 4,
+    "maxzoom": 14,
+    "basezoom": 14,
+    "include_ids": false,
+    "combine_below": 14,
+    "compress": "gzip",
+    "version": "1.0",
+    "name": "zcfg focus",
+    "description": "Interior mountain states from OpenStreetMap. Full resolution stays inside the focus.",
+    "attribution": "© OpenStreetMap contributors"
+  }
+}

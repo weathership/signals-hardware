@@ -12,8 +12,9 @@ from urllib.parse import parse_qs
 from urllib.request import Request, urlopen
 
 GEOSERVER_WMS = "http://127.0.0.1:8600/geoserver/ows"
-MARTIN_TILES = "http://127.0.0.1:3700/facilities"
-_TILE = re.compile(r"^/gis/tiles/facilities/(\d+)/(\d+)/(\d+)$")
+MARTIN = "http://127.0.0.1:3700"
+_TILE = re.compile(r"^/gis/tiles/([a-z0-9_]+)/(\d+)/(\d+)/(\d+)$")
+_SOURCES = {"facilities", "world", "focus"}
 _WMS_REQUESTS = {"getmap", "getcapabilities"}
 
 
@@ -30,14 +31,17 @@ def wms_query(query: str) -> str | None:
 
 
 def tile_path(path: str) -> str | None:
-    """Martin facility tile path, or None when the indexes are not a tile."""
+    """Martin tile URL, or None when the source or indexes are not a tile."""
     match = _TILE.match(path)
     if match is None:
         return None
-    z, x, y = (int(part) for part in match.groups())
+    source, z_text, x_text, y_text = match.groups()
+    if source not in _SOURCES:
+        return None
+    z, x, y = int(z_text), int(x_text), int(y_text)
     if z > 22 or x >= 2**z or y >= 2**z:
         return None
-    return f"{MARTIN_TILES}/{z}/{x}/{y}"
+    return f"{MARTIN}/{source}/{z}/{x}/{y}"
 
 
 def read_upstream(url: str, timeout: float = 20.0) -> tuple[int, str, bytes]:
