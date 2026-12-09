@@ -144,116 +144,65 @@ def _envelope_text(envelope: dict | None) -> str:
     return ", ".join(parts)
 
 
-def _racked(row: dict) -> bool:
-    vendor = str(row.get("vendor") or "").lower()
-    name = str(row.get("vendor_name") or "")
-    return vendor in {"colfax", "icc"} or name in {"Colfax", "ICC"}
+def _vendor(row: dict) -> str:
+    return str(row.get("vendor") or row.get("vendor_name") or "").lower()
 
 
-def _row(row: dict) -> str:
+def _lines(rows: list[dict], *, vendor: bool = False) -> str:
     from html import escape
 
-    on_hand = "" if row["on_hand"] is None else str(row["on_hand"])
-    lead = "" if row["lead_time_days"] is None else str(row["lead_time_days"])
+    from signals_hardware.kumo import text
+
+    if not rows:
+        return text("None listed.", variant="secondary")
+    body = []
+    for row in rows:
+        cpus = _cpu_text(row.get("cpus"))
+        detail = f'<div class="text-sm text-kumo-subtle">{escape(cpus)}</div>' if cpus else ""
+        who = ""
+        if vendor:
+            who = f"<td>{escape(str(row.get('vendor_name') or row.get('vendor') or ''))}</td>"
+        body.append(
+            "<tr>"
+            f"{who}"
+            f"<td class='mono'>{escape(str(row.get('sku') or ''))}</td>"
+            f"<td>{escape(str(row.get('name') or ''))}{detail}</td>"
+            f"<td>{escape(str(row.get('physical') or ''))}</td>"
+            "</tr>"
+        )
+    label = "<th>Vendor</th>" if vendor else ""
     return (
-        "<tr>"
-        f"<td>{escape(row.get('kind') or '')}</td>"
-        f"<td>{escape(row.get('vendor_name') or row['vendor'])}</td>"
-        f"<td class='mono'>{escape(row['sku'])}</td>"
-        f"<td>{escape(row['name'])}</td>"
-        f"<td>{escape(row['known'])}</td>"
-        f"<td>{'yes' if row['available'] else 'no'}</td>"
-        f"<td class='mono'>{escape(row['verified_at'])}</td>"
-        f"<td class='mono'>{on_hand}</td>"
-        f"<td class='mono'>{lead}</td>"
-        f"<td>{'yes' if row['assigned'] else 'no'}</td>"
-        f"<td>{'yes' if row.get('hidden') else 'no'}</td>"
-        f"<td class='mono'>{escape(_envelope_text(row.get('envelope')))}</td>"
-        f"<td>{escape(row.get('physical') or '')}</td>"
-        f"<td>{escape(_cpu_text(row.get('cpus')))}</td>"
-        "</tr>"
+        f"<table><thead><tr>{label}<th>SKU</th><th>Name</th><th>Physical</th></tr></thead>"
+        f"<tbody>{''.join(body)}</tbody></table>"
     )
 
 
 def page(payload: dict, notice: str = "") -> bytes:
-    """High-level inventory. The servers we rack lead the page."""
-    from html import escape
-
+    """Inventory. Colfax and ICC lead. The other classes follow."""
+    from signals_hardware.kumo import layer_card, text
     from signals_hardware.shell import document
 
     lines = list(payload.get("lines") or [])
-    racked = sorted(
-        (row for row in lines if _racked(row)),
-        key=lambda row: (0 if str(row.get("vendor") or "").lower() == "colfax" else 1, str(row.get("sku") or "").lower()),
-    )
+    by_sku = lambda row: str(row.get("sku") or "").lower()
+    colfax = sorted((row for row in lines if _vendor(row) == "colfax"), key=by_sku)
+    icc = sorted((row for row in lines if _vendor(row) == "icc"), key=by_sku)
     others = sorted(
-        (row for row in lines if not _racked(row)),
-        key=lambda row: (str(row.get("vendor_name") or row.get("vendor") or ""), str(row.get("sku") or "").lower()),
+        (row for row in lines if _vendor(row) not in {"colfax", "icc"}),
+        key=lambda row: (str(row.get("vendor_name") or _vendor(row)), by_sku(row)),
     )
-    vendors: dict[str, int] = {}
-    for row in racked + others:
-        vendors[row.get("vendor_name") or row["vendor"]] = vendors.get(row.get("vendor_name") or row["vendor"], 0) + 1
-    rail_order = sorted(vendors, key=lambda name: (0 if name == "Colfax" else 1 if name == "ICC" else 2, name))
-    rail_items = "".join(
-        "<li class='cog-rail-item'>"
-        f"<div class='cog-rail-title'>{escape(vendor)}</div>"
-        f"<div class='cog-rail-meta'><span>{vendors[vendor]}</span></div>"
-        "</li>"
-        for vendor in rail_order
-    ) or "<div class='cog-rail-empty'>No vendor listings yet.</div>"
-    unassigned = sum(1 for row in lines if not row["assigned"])
-    concealed = sum(1 for row in lines if row.get("hidden"))
-    incomplete = sum(1 for row in lines if "missing " in str(row.get("physical") or ""))
-    inferred = sum(1 for row in lines if "inferred ·" in str(row.get("physical") or ""))
-    racked_rows = "".join(_row(row) for row in racked) or "<tr><td colspan='14'>No racked servers yet.</td></tr>"
-    other_rows = "".join(_row(row) for row in others) or "<tr><td colspan='14'>No other hardware yet.</td></tr>"
-    note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
-    verified = escape(payload.get("verified_at") or "")
-    head = "<tr><th>Class</th><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr>"
-    inner = f"""
-<div class="cog-page" id="cog-page">
-  <aside class="cog-rail" aria-label="Vendors">
-    <div class="cog-rail-head"><span class="cog-kicker">{len(vendors)} VENDORS</span></div>
-    <ul class="cog-rail-list">{rail_items}</ul>
-    <div class="cog-rail-foot mono">available from the vendor list</div>
-  </aside>
-  <section class="cog-main">
-    {note}
-    <div class="cog-panel" id="racked">
-      <div class="cog-panel-head">
-        <h2>What we rack</h2>
-        <span class="muted">{len(racked)} Colfax and ICC servers</span>
-      </div>
-      <table>
-        <thead>{head}</thead>
-        <tbody>{racked_rows}</tbody>
-      </table>
-    </div>
-    <div class="cog-stats" aria-label="Inventory totals">
-      <div class="landing-stat"><div class="landing-stat-label">Listings</div><div class="landing-stat-value">{len(lines)}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Vendors</div><div class="landing-stat-value">{len(vendors)}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">On hand</div><div class="landing-stat-value">—</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Lead time</div><div class="landing-stat-value">—</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Not assigned</div><div class="landing-stat-value">{unassigned}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Hidden</div><div class="landing-stat-value">{concealed}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Inferred</div><div class="landing-stat-value">{inferred}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Still missing</div><div class="landing-stat-value">{incomplete}</div></div>
-    </div>
-    <div class="cog-panel" id="other-hardware">
-      <div class="cog-panel-head">
-        <h2>Other hardware</h2>
-        <span class="muted mono">{escape(PRODUCT_ID)} {verified}</span>
-      </div>
-      <p class="muted">Liqid, VAST, Cerebras, Galaxy, and MassedCompute. Each class keeps its own fields. An inferred value is not an installed part. An estimate is not a published specification.</p>
-      <table>
-        <thead>{head}</thead>
-        <tbody>{other_rows}</tbody>
-      </table>
-    </div>
-  </section>
+    note = text(notice, variant="error") if notice else ""
+    body = f"""
+<div class="settings-page">
+  {text("Inventory", variant="title")}
+  {text(PRODUCT_ID, variant="mono")}
+  {text("An inferred value is not an installed part. An estimate is not a published specification.", variant="secondary")}
+  {note}
+  {layer_card("Colfax", _lines(colfax), section_id="colfax")}
+  {layer_card("ICC", _lines(icc), section_id="icc")}
+  {layer_card("Other hardware", _lines(others, vendor=True), section_id="other-hardware")}
 </div>
 """
-    return document(title="Inventory", active="inventory", body=inner).encode()
+    return document(title="Inventory", active="inventory", body=body).encode()
 
 
 def _cpu_text(cpus) -> str:

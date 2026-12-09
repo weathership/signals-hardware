@@ -94,10 +94,7 @@ def test_the_inventory_page_leaves_on_hand_and_lead_time_blank() -> None:
     body = page(accept(_shelf())).decode()
     assert "Inventory" in body
     assert "S1206-01" in body
-    assert WHEN in body
-    assert ">yes<" in body
-    assert "On hand" in body
-    assert "Lead time" in body
+    assert "On hand" not in body
+    assert "Lead time" not in body
     assert "Physical" in body
     assert "signals_dataproducts.hardware_inventory" in body
-    assert f"<td class='mono'>{WHEN}</td><td class='mono'></td><td class='mono'></td>" in body
