@@ -28,12 +28,20 @@
   };
   packages = with pkgs; [
     curl
+    geoserver
     gh
     git
     grpcurl
     jdk
     just
+    martin
+    osm2pgsql
+    osmium-tool
+    pmtiles
     protobuf
+    tilemaker
+    tippecanoe
+    valhalla
   ];
 
   # Shared Signals RustFS. The zcfg prefix is this project's namespace.
@@ -74,6 +82,62 @@
       period = 1;
       probe_timeout = 2;
       failure_threshold = 15;
+      timeout = 30;
+    };
+  };
+
+  # GIS. PostGIS stays the devenv Postgres on :5600. Valhalla answers
+  # drive time. GeoServer publishes stored polygons. Martin serves vector
+  # tiles of geometry columns. The basemap is a complete tile set; full
+  # resolution is the interior-mountain focus in signals_hardware.gis.
+  processes.valhalla = {
+    exec = "bash scripts/gis_valhalla.sh";
+    restart.on = "on_failure";
+    ready = {
+      http.get = {
+        host = "127.0.0.1";
+        port = 8002;
+        path = "/status";
+      };
+      initial_delay = 1;
+      period = 1;
+      probe_timeout = 2;
+      failure_threshold = 20;
+      timeout = 30;
+    };
+  };
+
+  processes.geoserver = {
+    exec = "bash scripts/gis_geoserver.sh";
+    restart.on = "on_failure";
+    ready = {
+      http.get = {
+        host = "127.0.0.1";
+        port = 8600;
+        path = "/geoserver/web/";
+      };
+      initial_delay = 5;
+      period = 3;
+      probe_timeout = 3;
+      failure_threshold = 40;
+      timeout = 180;
+    };
+  };
+
+  processes.martin = {
+    exec = "bash scripts/gis_martin.sh";
+    env.HARDWARE_DATABASE_URL = "postgresql://127.0.0.1:5600/signals_hardware";
+    restart.on = "on_failure";
+    ready = {
+      http.get = {
+        host = "127.0.0.1";
+        port = 3700;
+        path = "/catalog";
+      };
+      initial_delay = 1;
+      period = 1;
+      probe_timeout = 2;
+      failure_threshold = 20;
       timeout = 30;
     };
   };
