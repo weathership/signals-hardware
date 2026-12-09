@@ -358,15 +358,26 @@ def test_the_workflows_refresh_the_formal_inventory() -> None:
 
 
 def test_the_inventory_page_leads_with_the_servers_we_rack() -> None:
+    import re
+
     body = page(build_product()).decode()
-    before, other = body.split('id="other-hardware"', 1)
     assert "What we rack" not in body
-    assert before.find('id="colfax"') < before.find('id="icc"')
-    assert "gpu_1x_h100" not in before
-    assert "ceres-v2" not in before
-    assert "CS-3" not in before
-    assert "gpu_1x_h100" in other
-    assert "ceres-v2" in other
+    assert 'value="colfax" checked' in body
+    assert body.find('value="colfax"') < body.find('value="icc"')
+
+    def module(key: str) -> str:
+        match = re.search(
+            rf'<section class="inventory-module" data-app="{key}">(.*?)</section>',
+            body,
+            re.S,
+        )
+        assert match, key
+        return match.group(1)
+
+    assert "gpu_1x_h100" not in module("colfax")
+    assert "gpu_1x_h100" not in module("icc")
+    assert "gpu_1x_h100" in module("massed")
+    assert "ceres-v2" in module("vast")
 
 
 def test_the_inventory_page_names_the_product() -> None:

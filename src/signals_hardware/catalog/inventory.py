@@ -148,7 +148,10 @@ def _vendor(row: dict) -> str:
     return str(row.get("vendor") or row.get("vendor_name") or "").lower()
 
 
-def _lines(rows: list[dict], *, vendor: bool = False) -> str:
+_APP_ORDER = ("colfax", "icc", "liqid", "vast", "cerebras", "tenstorrent", "massed")
+
+
+def _lines(rows: list[dict]) -> str:
     from html import escape
 
     from signals_hardware.kumo import text
@@ -156,50 +159,81 @@ def _lines(rows: list[dict], *, vendor: bool = False) -> str:
     if not rows:
         return text("None listed.", variant="secondary")
     body = []
-    for row in rows:
+    for row in sorted(rows, key=lambda item: str(item.get("sku") or "").lower()):
         cpus = _cpu_text(row.get("cpus"))
         detail = f'<div class="text-sm text-kumo-subtle">{escape(cpus)}</div>' if cpus else ""
-        who = ""
-        if vendor:
-            who = f"<td>{escape(str(row.get('vendor_name') or row.get('vendor') or ''))}</td>"
         body.append(
             "<tr>"
-            f"{who}"
             f"<td class='mono'>{escape(str(row.get('sku') or ''))}</td>"
             f"<td>{escape(str(row.get('name') or ''))}{detail}</td>"
             f"<td>{escape(str(row.get('physical') or ''))}</td>"
             "</tr>"
         )
-    label = "<th>Vendor</th>" if vendor else ""
     return (
-        f"<table><thead><tr>{label}<th>SKU</th><th>Name</th><th>Physical</th></tr></thead>"
+        "<table><thead><tr><th>SKU</th><th>Name</th><th>Physical</th></tr></thead>"
         f"<tbody>{''.join(body)}</tbody></table>"
     )
 
 
+def _apps(lines: list[dict]) -> list[tuple[str, str, list[dict]]]:
+    grouped: dict[str, list[dict]] = {}
+    for row in lines:
+        grouped.setdefault(_vendor(row), []).append(row)
+    ordered = [key for key in _APP_ORDER if key in grouped]
+    ordered.extend(key for key in grouped if key not in ordered)
+    apps = []
+    for key in ordered:
+        rows = grouped[key]
+        title = str(rows[0].get("vendor_name") or key)
+        apps.append((key, title, rows))
+    return apps
+
+
 def page(payload: dict, notice: str = "") -> bytes:
-    """Inventory. Colfax and ICC lead. The other classes follow."""
-    from signals_hardware.kumo import layer_card, text
+    """One app row, one module. Colfax is the app that opens."""
+    from html import escape
+
+    from signals_hardware.catalog.hardware_class import hardware_class
+    from signals_hardware.kumo import text
     from signals_hardware.shell import document
 
     lines = list(payload.get("lines") or [])
-    by_sku = lambda row: str(row.get("sku") or "").lower()
-    colfax = sorted((row for row in lines if _vendor(row) == "colfax"), key=by_sku)
-    icc = sorted((row for row in lines if _vendor(row) == "icc"), key=by_sku)
-    others = sorted(
-        (row for row in lines if _vendor(row) not in {"colfax", "icc"}),
-        key=lambda row: (str(row.get("vendor_name") or _vendor(row)), by_sku(row)),
-    )
+    apps = _apps(lines)
     note = text(notice, variant="error") if notice else ""
+    labels = []
+    modules = []
+    rules = []
+    for index, (key, title, rows) in enumerate(apps):
+        spec = hardware_class(key)
+        checked = " checked" if index == 0 else ""
+        labels.append(
+            f'<label data-app="{escape(key)}">'
+            f'<input type="radio" name="inventory-app" value="{escape(key)}"{checked}>'
+            f"{escape(title)} <span class='count'>{len(rows)}</span></label>"
+        )
+        modules.append(
+            f'<section class="inventory-module" data-app="{escape(key)}">'
+            "<header>"
+            f"<h2>{escape(title)}</h2>"
+            f"<p>{escape(spec.label)}</p>"
+            "</header>"
+            f"{_lines(rows)}</section>"
+        )
+        rules.append(
+            f'.inventory-page:has(input[value="{key}"]:checked) section[data-app="{key}"] {{ display: block; }}'
+            f'.inventory-page:has(input[value="{key}"]:checked) label[data-app="{key}"] '
+            "{ background: var(--color-kumo-tint); border-color: var(--color-kumo-interact); color: var(--text-color-kumo-strong); }"
+        )
+    style = f"<style>{''.join(rules)}</style>" if rules else ""
     body = f"""
-<div class="settings-page">
+<div class="inventory-page">
+  {style}
   {text("Inventory", variant="title")}
   {text(PRODUCT_ID, variant="mono")}
   {text("An inferred value is not an installed part. An estimate is not a published specification.", variant="secondary")}
   {note}
-  {layer_card("Colfax", _lines(colfax), section_id="colfax")}
-  {layer_card("ICC", _lines(icc), section_id="icc")}
-  {layer_card("Other hardware", _lines(others, vendor=True), section_id="other-hardware")}
+  <nav class="inventory-apps" aria-label="Hardware">{''.join(labels)}</nav>
+  {''.join(modules)}
 </div>
 """
     return document(title="Inventory", active="inventory", body=body).encode()

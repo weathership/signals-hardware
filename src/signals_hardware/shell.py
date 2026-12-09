@@ -71,6 +71,20 @@ body:has(.cog-page) .shell-main {
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 th, td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--color-kumo-line); }
 th { font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-color-kumo-subtle); font-weight: 650; }
+.inventory-page { padding: 1.25rem clamp(12px, 2vw, 24px) 2.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.inventory-apps { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+.inventory-apps label {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  margin: 0; padding: 0.45rem 0.8rem; border-radius: 8px;
+  background: var(--color-kumo-base); border: 1px solid var(--color-kumo-line);
+  color: var(--text-color-kumo-default); cursor: pointer;
+}
+.inventory-apps input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.inventory-apps .count { color: var(--text-color-kumo-subtle); font-variant-numeric: tabular-nums; }
+.inventory-module { display: none; }
+.inventory-module header { margin: 0 0 0.75rem; }
+.inventory-module h2 { margin: 0; font-size: 1.25rem; font-weight: 600; color: var(--text-color-kumo-strong); }
+.inventory-module header p { margin: 0.2rem 0 0; color: var(--text-color-kumo-subtle); }
 .kumo-choices { min-inline-size: 0; }
 label.kumo-card:has(input:checked) {
   background: var(--color-kumo-tint);
