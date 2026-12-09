@@ -7,6 +7,12 @@ PORT="${HARDWARE_VALHALLA_PORT:-8002}"
 CONFIG="$STATE/valhalla.json"
 mkdir -p "$STATE"
 if [[ -f "$CONFIG" ]]; then
+  # The nix valhalla build links libsodium without an RPATH. Use the copy
+  # that is already in this binary's closure.
+  sodium="$(nix-store -qR "$(command -v valhalla_service)" | awk '/-libsodium-/{print; exit}')"
+  if [[ -n "$sodium" && -d "$sodium/lib" ]]; then
+    export LD_LIBRARY_PATH="$sodium/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  fi
   exec valhalla_service "$CONFIG" 1
 fi
 exec python3 - "$PORT" <<'PY'

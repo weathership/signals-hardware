@@ -26,6 +26,10 @@
       }
     ];
   };
+  # Two nixpkgs-unstable build breaks in Martin 1.16.1, both local:
+  # cargoUseSystemLibs forces AWS_LC_SYS_USE_SYSTEM=1, and OPENSSL_DIR is
+  # OpenSSL, so the probe fails. The crate ships AWS-LC. GCC 16 also
+  # dropped the evex512 target attribute that libdeflate 1.24 still emits.
   packages = with pkgs; [
     curl
     geoserver
@@ -34,7 +38,20 @@
     grpcurl
     jdk
     just
-    martin
+    (martin.overrideAttrs (old: {
+      # sqlx-macros links libsqlite3 while the proc-macro itself is built.
+      nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ cmake sqlite ];
+      buildInputs = (old.buildInputs or [ ]) ++ [ sqlite ];
+      postPatch = ''
+        hdr="$cargoDepsCopy/source-registry-0/libdeflate-sys-1.24.0/libdeflate/lib/x86/cpu_features.h"
+        test -f "$hdr"
+        sed -i 's/GCC_PREREQ(14, 0) || CLANG_PREREQ(18, 0, 18000000)/(GCC_PREREQ(14, 0) \&\& !(GCC_PREREQ(16, 0))) || CLANG_PREREQ(18, 0, 18000000)/' "$hdr"
+      '';
+      preBuild = ''
+        unset AWS_LC_SYS_USE_SYSTEM
+        ${old.preBuild or ""}
+      '';
+    }))
     osm2pgsql
     osmium-tool
     pmtiles
@@ -111,10 +128,11 @@
     exec = "bash scripts/gis_geoserver.sh";
     restart.on = "on_failure";
     ready = {
+      # /geoserver/web/ answers 302. GetCapabilities is 200 once Jetty is serving.
       http.get = {
         host = "127.0.0.1";
         port = 8600;
-        path = "/geoserver/web/";
+        path = "/geoserver/ows?service=WMS&version=1.3.0&request=GetCapabilities";
       };
       initial_delay = 5;
       period = 3;
