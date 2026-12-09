@@ -66,6 +66,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "await gate(request, env)" in text
     assert text.index("await gate(request, env)") < text.index("page(answer)")
     assert "https://github.com/login/oauth/authorize" in auth
+    assert "https://github.com/settings/apps/new" in auth
+    assert "app-manifests" in auth
     assert "SESSION_SECRET" in auth
     assert "Cf-Access-Jwt-Assertion" not in text
     assert "Cf-Access-Jwt-Assertion" not in auth

@@ -6,3 +6,7 @@ compatibility_date = "2026-11-18"
 pattern = "zcfg.zndx.org"
 zone_name = "zndx.org"
 custom_domain = true
+
+[[kv_namespaces]]
+binding = "GITHUB"
+id = "89fae495b0a74a848b301dff8358d846"
