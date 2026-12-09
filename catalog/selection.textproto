@@ -202,7 +202,7 @@ option {
     specific_type: "efm"
   }
   url: "https://www.cloudera.com/products/data-in-motion/edge-management.html"
-  note: "Edge Management operator. Opens above two million and requires CDP Base. On-premises rate is not published."
+  note: "Edge Management application. Opens above two million and requires CDP Base. On-premises rate is not published."
   on_control_surface: true
 }
 option {
@@ -213,8 +213,8 @@ option {
     platform_type: "unspecified"
     specific_type: "cfm"
   }
-  url: "https://docs.cloudera.com/cfm/2.0.1/index.html"
-  note: "Cloudera Flow Management operator. Opens at three million and requires CDP Base. On-premises rate is not published."
+  url: "https://docs.cloudera.com/cfm-operator/3.4/index.html"
+  note: "Flow Management Operator for Kubernetes. Opens at three million and requires CDP Base. On-premises rate is not published."
   on_control_surface: true
 }
 option {
@@ -225,8 +225,8 @@ option {
     platform_type: "unspecified"
     specific_type: "csa"
   }
-  url: "https://docs.cloudera.com/csa/latest/index.html"
-  note: "Cloudera Streaming Analytics operator. Opens at five million and requires CDP Base. On-premises rate is not published."
+  url: "https://docs.cloudera.com/csa-operator/1.6/index.html"
+  note: "Streaming Analytics Operator for Kubernetes. Opens at five million and requires CDP Base. On-premises rate is not published."
   on_control_surface: true
 }
 option {
@@ -237,8 +237,8 @@ option {
     platform_type: "unspecified"
     specific_type: "csm"
   }
-  url: "https://docs.cloudera.com/csm-operator/1.0/index.html"
-  note: "Cloudera Streams Messaging operator. Opens at eight million and requires CDP Base. On-premises rate is not published."
+  url: "https://docs.cloudera.com/csm-operator/1.7/index.html"
+  note: "Streams Messaging Operator for Kubernetes. Opens at eight million and requires CDP Base. On-premises rate is not published."
   on_control_surface: true
 }
 option {

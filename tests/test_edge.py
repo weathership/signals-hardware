@@ -93,7 +93,9 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert text.index("CIQ Rocky Linux") < text.index("How many racks")
     assert "CDP Base" in text
     assert "CSM operator" in text
-    assert "Cloudera Streaming Analytics" in text
+    assert "Cloudera Streaming Analytics" not in text
+    assert "kubernetes-operators" in text
+    assert text.index(">Cloudera<") < text.index(">Operators")
     assert "edge-management.html" in text
     assert "Available above two million." in text
     assert "step.millions > 2" in text

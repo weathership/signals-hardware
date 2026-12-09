@@ -7,9 +7,11 @@ lines adds a published price.
 Weathership is available at every stop and sits above the Cloudera
 toggles. AWC and CDP Base open at the one million supported stop.
 AWC does not require CDP Base, and Base stays the user's choice.
-CAI and the operators require the user to select CDP Base. EFM, CFM,
-CSA, and the CSM operator open above two million, at three million,
-at five million, and at eight million.
+CAI and the operators require the user to select CDP Base. Edge
+Management opens above two million. The Operators subsection is the
+Kubernetes operators: Flow Management, Streaming Analytics, and
+Streams Messaging. They open at three million, five million, and
+eight million.
 
 A lower stop still shows the product and leaves it disabled.
 """
@@ -55,36 +57,37 @@ PRODUCTS: tuple[dict, ...] = (
         "sku": "EFM",
         "vendor": "cloudera",
         "url": "https://www.cloudera.com/products/data-in-motion/edge-management.html",
-        "note": "Edge Management operator. Opens above two million and requires CDP Base. On-premises rate is not published.",
+        "note": "Edge Management application. Opens above two million and requires CDP Base. On-premises rate is not published.",
     },
     {
         "slug": "cfm",
         "label": "CFM",
         "sku": "CFM",
         "vendor": "cloudera",
-        "url": "https://docs.cloudera.com/cfm/2.0.1/index.html",
-        "note": "Cloudera Flow Management operator. Opens at three million and requires CDP Base. On-premises rate is not published.",
+        "url": "https://docs.cloudera.com/cfm-operator/3.4/index.html",
+        "note": "Flow Management Operator for Kubernetes. Opens at three million and requires CDP Base. On-premises rate is not published.",
     },
     {
         "slug": "csa",
         "label": "CSA",
         "sku": "CSA",
         "vendor": "cloudera",
-        "url": "https://docs.cloudera.com/csa/latest/index.html",
-        "note": "Cloudera Streaming Analytics operator. Opens at five million and requires CDP Base. On-premises rate is not published.",
+        "url": "https://docs.cloudera.com/csa-operator/1.6/index.html",
+        "note": "Streaming Analytics Operator for Kubernetes. Opens at five million and requires CDP Base. On-premises rate is not published.",
     },
     {
         "slug": "csm",
         "label": "CSM operator",
         "sku": "CSM",
         "vendor": "cloudera",
-        "url": "https://docs.cloudera.com/csm-operator/1.0/index.html",
-        "note": "Cloudera Streams Messaging operator. Opens at eight million and requires CDP Base. On-premises rate is not published.",
+        "url": "https://docs.cloudera.com/csm-operator/1.7/index.html",
+        "note": "Streams Messaging Operator for Kubernetes. Opens at eight million and requires CDP Base. On-premises rate is not published.",
     },
 )
 
 ORDER = tuple(row["slug"] for row in PRODUCTS)
-OPERATORS = ("efm", "cfm", "csa", "csm")
+# The Operators subsection. Edge Management is an application, not one of these.
+OPERATORS = ("cfm", "csa", "csm")
 
 
 def allowed(slug: str, *, millions: int, inference: bool, base: bool) -> bool:
