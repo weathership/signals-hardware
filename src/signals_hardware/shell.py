@@ -99,6 +99,33 @@ label:has(input:focus-visible) > .kumo-box { outline: 2px solid var(--color-kumo
   color: var(--text-color-kumo-inverse);
   background: var(--color-kumo-contrast);
 }
+.kumo-switch { width: 2.25rem; height: 1.125rem; border-radius: 5px; }
+.kumo-switch-thumb {
+  top: 0; bottom: 0; left: 0; width: 1.125rem; border-radius: 5px;
+  box-shadow: 0 0 1px 0.5px var(--color-kumo-shadow-edge), 0 1px 2px var(--color-kumo-shadow-drop);
+}
+label:has(input[name="enabled"]:checked) > .kumo-switch {
+  background: var(--color-kumo-brand);
+  box-shadow: 0 0 0 1px var(--color-kumo-brand);
+}
+label:has(input[name="enabled"]:checked) > .kumo-switch > .kumo-switch-thumb { left: 1.125rem; }
+label.kumo-tab:has(input:checked) {
+  color: var(--text-color-kumo-default);
+  background: var(--color-kumo-base);
+  box-shadow: 0 0 0 1px var(--color-kumo-line);
+}
+.auth-panel { display: none; }
+form:has(input[name="provider"][value="github"]:checked) .auth-panel[data-provider="github"],
+form:has(input[name="provider"][value="fusionauth"]:checked) .auth-panel[data-provider="fusionauth"] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.auth-setup { display: grid; gap: 0.65rem; margin: 0; }
+.auth-setup div { display: grid; gap: 0.15rem; }
+.auth-setup dt { margin: 0; font-size: 0.85rem; color: var(--text-color-kumo-subtle); }
+.auth-setup dd { margin: 0; font-family: ui-monospace, "SF Mono", monospace; color: var(--text-color-kumo-default); }
+.auth-notes { margin: 0; padding-left: 1.1rem; color: var(--text-color-kumo-subtle); }
 .card { background: var(--color-kumo-base); border: 1px solid var(--color-kumo-line); border-radius: 8px; padding: 0.75rem 0.9rem; margin: 0.5rem 0; }
 .card h2 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 pre.card { overflow: auto; font-size: 0.78rem; }

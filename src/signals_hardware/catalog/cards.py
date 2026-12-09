@@ -196,37 +196,68 @@ def settings_page(types: list[dict], notice: str = "", error: str = "", auth: di
 
 
 def _authentication(auth: dict) -> str:
-    from signals_hardware.kumo import button, field, layer_card, secret_input, segmented, text_input
+    from html import escape
+
+    from signals_hardware.kumo import button, field, layer_card, secret_input, switch, tabs, text_input
 
     provider = auth.get("provider") or "github"
     github_secret = "A secret is saved." if auth.get("github_secret_set") else "No secret saved."
     fusion_secret = "A secret is saved." if auth.get("fusionauth_secret_set") else "No secret saved."
+    setup = "".join(
+        "<div>"
+        f"<dt>{escape(label)}</dt><dd>{escape(value)}</dd>"
+        "</div>"
+        for label, value in (
+            ("Application name", auth.get("github_app_name") or "zcfg"),
+            ("Homepage URL", auth.get("homepage") or "https://zcfg.zndx.org"),
+            ("Application description", auth.get("github_app_description") or "Sign-in for zcfg."),
+            ("Redirect URI", auth.get("callback") or "https://zcfg.zndx.org/auth/callback"),
+        )
+    )
+    github = (
+        '<div class="auth-panel" data-provider="github">'
+        '<dl class="auth-setup">'
+        + setup
+        + "</dl>"
+        '<ul class="auth-notes">'
+        "<li>Leave Allow wildcard matching off.</li>"
+        "<li>Leave Enable Device Flow off.</li>"
+        "<li>Leave Expire user access tokens off. zcfg does not keep the GitHub token.</li>"
+        "</ul>"
+        + field("Client ID", text_input("github_client_id", auth.get("github_client_id") or ""))
+        + field(
+            "Client secret",
+            secret_input("github_client_secret", "Leave blank to keep the saved secret"),
+            hint=github_secret,
+        )
+        + "</div>"
+    )
+    fusion = (
+        '<div class="auth-panel" data-provider="fusionauth">'
+        + field(
+            "Issuer",
+            text_input("issuer", auth.get("issuer") or "", placeholder="https://auth.example.com"),
+        )
+        + field("Client ID", text_input("fusionauth_client_id", auth.get("fusionauth_client_id") or ""))
+        + field(
+            "Client secret",
+            secret_input("fusionauth_client_secret", "Leave blank to keep the saved secret"),
+            hint=fusion_secret,
+        )
+        + "</div>"
+    )
     body = (
         '<form method="post" action="/settings/authentication" class="flex flex-col gap-4">'
-        + segmented(
+        + switch("enabled", "Require sign-in", checked=bool(auth.get("enabled")))
+        + tabs(
             "provider",
-            "Provider",
             [
                 ("github", "GitHub", provider == "github"),
                 ("fusionauth", "FusionAuth", provider == "fusionauth"),
             ],
         )
-        + field("GitHub client ID", text_input("github_client_id", auth.get("github_client_id") or ""))
-        + field(
-            "GitHub client secret",
-            secret_input("github_client_secret", "Leave blank to keep the saved secret"),
-            hint=github_secret,
-        )
-        + field(
-            "FusionAuth issuer",
-            text_input("issuer", auth.get("issuer") or "", placeholder="https://auth.example.com"),
-        )
-        + field("FusionAuth client ID", text_input("fusionauth_client_id", auth.get("fusionauth_client_id") or ""))
-        + field(
-            "FusionAuth client secret",
-            secret_input("fusionauth_client_secret", "Leave blank to keep the saved secret"),
-            hint=fusion_secret,
-        )
+        + github
+        + fusion
         + button("Save authentication")
         + "</form>"
     )

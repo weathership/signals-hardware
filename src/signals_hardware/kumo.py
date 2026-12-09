@@ -166,6 +166,36 @@ def choices(name: str, legend: str, rows: list[tuple[str, str, bool, str]]) -> s
     )
 
 
+def switch(name: str, label: str, *, checked: bool = False) -> str:
+    """A Kumo switch. The checkbox value is 1. An unchecked switch is omitted from the post."""
+    mark = " checked" if checked else ""
+    return (
+        '<label class="relative m-0 inline-flex cursor-pointer items-center gap-2">'
+        f'<input class="sr-only" type="checkbox" role="switch" name="{escape(name)}" value="1"{mark}>'
+        '<span class="kumo-switch relative inline-flex items-center border-none bg-kumo-recessed p-0 ring ring-kumo-line" aria-hidden="true">'
+        '<span class="kumo-switch-thumb absolute bg-kumo-base"></span></span>'
+        f'<span class="text-base font-medium text-kumo-default">{escape(label)}</span></label>'
+    )
+
+
+def tabs(name: str, rows: list[tuple[str, str, bool]]) -> str:
+    """Segmented Kumo tabs. Each row is value, label, checked. Selection is a radio."""
+    items = []
+    for value, label, checked in rows:
+        mark = " checked" if checked else ""
+        items.append(
+            '<label class="kumo-tab relative z-2 my-0.5 inline-flex cursor-pointer items-center rounded-md bg-transparent px-2.5 text-base font-medium whitespace-nowrap text-kumo-subtle">'
+            f'<input class="sr-only" type="radio" name="{escape(name)}" value="{escape(value)}"{mark} role="tab">'
+            f"{escape(label)}</label>"
+        )
+    return (
+        '<div class="kumo-tabs relative isolate inline-flex min-w-0 rounded-lg font-medium ring ring-kumo-hairline/70" role="tablist">'
+        '<div class="kumo-tabs-list relative flex h-9 min-w-0 items-stretch rounded-lg bg-kumo-recessed px-0.5">'
+        + "".join(items)
+        + "</div></div>"
+    )
+
+
 def segmented(name: str, legend: str, rows: list[tuple[str, str, bool]]) -> str:
     """Two or more choices in one Kumo segmented radio."""
     items = []

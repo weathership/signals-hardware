@@ -14,6 +14,9 @@ from urllib.parse import urlparse
 KV_NAMESPACE = "89fae495b0a74a848b301dff8358d846"
 KV_KEY = "github-app"
 CALLBACK = "https://zcfg.zndx.org/auth/callback"
+HOMEPAGE = "https://zcfg.zndx.org"
+GITHUB_APP_NAME = "zcfg"
+GITHUB_APP_DESCRIPTION = "Sign-in for zcfg."
 PROVIDERS = ("github", "fusionauth")
 
 
@@ -30,6 +33,7 @@ def empty() -> dict:
         "fusionauth_client_id": "",
         "fusionauth_client_secret": "",
         "session_secret": "",
+        "enabled": False,
     }
 
 
@@ -44,6 +48,10 @@ def view(record: dict | None) -> dict:
         "fusionauth_client_id": str(row.get("fusionauth_client_id") or ""),
         "fusionauth_secret_set": bool(row.get("fusionauth_client_secret")),
         "callback": CALLBACK,
+        "homepage": HOMEPAGE,
+        "github_app_name": GITHUB_APP_NAME,
+        "github_app_description": GITHUB_APP_DESCRIPTION,
+        "enabled": _enabled(row),
     }
 
 
@@ -58,22 +66,21 @@ def apply(fields: dict, current: dict | None) -> dict:
     issuer = _issuer(_first(fields, "issuer") or saved["issuer"])
     fusion_id = _first(fields, "fusionauth_client_id") or saved["fusionauth_client_id"]
     fusion_secret = _first(fields, "fusionauth_client_secret") or saved["fusionauth_client_secret"]
-    if provider == "github":
-        if not github_id or not github_secret:
-            raise AuthError("GitHub needs a client id and a client secret")
-    else:
-        if not issuer or not fusion_id or not fusion_secret:
-            raise AuthError("FusionAuth needs an issuer, a client id, and a client secret")
-    session = saved["session_secret"] or secrets.token_hex(32)
-    return {
+    enabled = _flag(fields, "enabled")
+    draft = {
         "provider": provider,
         "github_client_id": github_id,
         "github_client_secret": github_secret,
         "issuer": issuer,
         "fusionauth_client_id": fusion_id,
         "fusionauth_client_secret": fusion_secret,
-        "session_secret": session,
     }
+    if enabled and not _complete(draft):
+        if provider == "github":
+            raise AuthError("GitHub needs a client id and a client secret")
+        raise AuthError("FusionAuth needs an issuer, a client id, and a client secret")
+    session = saved["session_secret"] or secrets.token_hex(32)
+    return {**draft, "session_secret": session, "enabled": enabled}
 
 
 def worker_record(record: dict) -> dict:
@@ -85,6 +92,7 @@ def worker_record(record: dict) -> dict:
             "client_secret": record["fusionauth_client_secret"],
             "session_secret": record["session_secret"],
             "issuer": record["issuer"].rstrip("/"),
+            "enabled": bool(record.get("enabled")),
         }
     return {
         "provider": "github",
@@ -92,6 +100,7 @@ def worker_record(record: dict) -> dict:
         "client_secret": record["github_client_secret"],
         "session_secret": record["session_secret"],
         "issuer": "",
+        "enabled": bool(record.get("enabled")),
     }
 
 
@@ -110,7 +119,30 @@ def publish(record: dict, request=None) -> str:
     )
     call = request or _put
     call(url, token, body)
-    return "Saved. zcfg will use this sign-in."
+    if record.get("enabled"):
+        return "Saved. zcfg will use this sign-in."
+    return "Saved. zcfg will not require a sign-in."
+
+
+def _complete(row: dict) -> bool:
+    if row.get("provider") == "fusionauth":
+        return bool(row.get("issuer") and row.get("fusionauth_client_id") and row.get("fusionauth_client_secret"))
+    return bool(row.get("github_client_id") and row.get("github_client_secret"))
+
+
+def _enabled(row: dict) -> bool:
+    """A saved record from before the switch stays on when its provider is complete."""
+    if "enabled" in row:
+        return bool(row.get("enabled"))
+    return _complete(row)
+
+
+def _flag(fields: dict, name: str) -> bool:
+    raw = fields.get(name)
+    if raw is None:
+        return False
+    values = [raw] if isinstance(raw, str) else list(raw)
+    return any(str(item).strip().lower() in {"1", "true", "on", "yes"} for item in values)
 
 
 def _issuer(value: str) -> str:

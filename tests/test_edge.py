@@ -70,6 +70,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "/setup" not in auth
     assert "/oauth2/authorize" in auth
     assert "SESSION_SECRET" in auth
+    assert "enabled === false" in auth
     assert "Cf-Access-Jwt-Assertion" not in text
     assert "Cf-Access-Jwt-Assertion" not in auth
     assert "Warp Access is required" not in text

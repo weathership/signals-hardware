@@ -24,6 +24,38 @@ def test_a_blank_secret_keeps_the_saved_one_and_the_page_hides_it() -> None:
     assert "fusionauth_client_secret" not in public
 
 
+def test_require_sign_in_stays_off_until_the_provider_is_complete() -> None:
+    saved = apply({"provider": ["github"], "github_client_id": ["zcfg-client"]}, None)
+    assert saved["enabled"] is False
+    assert worker_record(saved)["enabled"] is False
+    try:
+        apply({"provider": ["github"], "enabled": ["1"], "github_client_id": ["zcfg-client"]}, saved)
+    except ValueError as exc:
+        assert "secret" in str(exc)
+    else:
+        raise AssertionError("sign-in was enabled without a secret")
+    closed = apply(
+        {
+            "provider": ["github"],
+            "enabled": ["1"],
+            "github_client_id": ["zcfg-client"],
+            "github_client_secret": ["super-secret"],
+        },
+        saved,
+    )
+    assert closed["enabled"] is True
+    assert worker_record(closed)["enabled"] is True
+    opened = apply(
+        {"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": [""]},
+        closed,
+    )
+    assert opened["enabled"] is False
+    assert opened["github_client_secret"] == "super-secret"
+    legacy = view({"provider": "github", "github_client_id": "zcfg-client", "github_client_secret": "kept"})
+    assert legacy["enabled"] is True
+    assert "kept" not in str(legacy)
+
+
 def test_fusionauth_requires_an_https_issuer() -> None:
     try:
         apply(
@@ -94,6 +126,19 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
         assert "Register the callback" not in page
         assert "Signed in as" not in page
         assert "active GitHub CLI account" not in page
+        assert "Require sign-in" in page
+        github, fusion = page.split('class="auth-panel" data-provider="fusionauth"', 1)
+        assert "Application name" in github
+        assert "Homepage URL" in github
+        assert "Redirect URI" in github
+        assert "https://zcfg.zndx.org/auth/callback" in github
+        assert "Leave Allow wildcard matching off." in github
+        assert "Leave Enable Device Flow off." in github
+        assert "Leave Expire user access tokens off." in github
+        assert 'name="issuer"' not in github
+        assert 'name="issuer"' in fusion
+        assert "Application name" not in fusion
+        assert "Device Flow" not in fusion
         assert "super-secret" not in page
         assert "zcfg-client" in page
         assert "bg-kumo-control" in page

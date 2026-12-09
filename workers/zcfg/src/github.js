@@ -14,6 +14,7 @@ const WEEK = 7 * 24 * 60 * 60;
 export async function gate(request, env) {
   const url = new URL(request.url);
   const app = await loadApp(env);
+  if (app && app.enabled === false) return null;
   if (url.pathname === "/login") return begin(request, app);
   if (url.pathname === "/auth/callback" || url.pathname === "/auth/github") return finish(request, app);
   if (url.pathname === "/logout") return end();
@@ -37,6 +38,7 @@ async function loadApp(env) {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
+    if (parsed.enabled === false) return { enabled: false };
     if (!parsed.client_id || !parsed.client_secret || !parsed.session_secret) return null;
     if (parsed.provider !== "fusionauth" && parsed.provider !== "github") return null;
     if (parsed.provider === "fusionauth" && !parsed.issuer) return null;
