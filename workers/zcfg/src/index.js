@@ -224,8 +224,10 @@ function selectionProjection(step, here, answer) {
   if (store) parts.push(store[1]);
   if (answer.driveTb) parts.push(`${answer.driveTb} TB drives`);
   if (answer.cores) parts.push(`${answer.cores} cores`);
-  if (here.vastAllowed) parts.push("VAST");
-  if (here.ddn) parts.push("DDN");
+  const appliance = [];
+  if (here.vastAllowed) appliance.push("VAST");
+  if (here.ddn) appliance.push("DDN");
+  if (appliance.length) parts.push(`Appliance: ${appliance.join(", ")}`);
   if (here.liqid) {
     const sized = ["Liqid"];
     if (here.gpus) sized.push(`${here.gpus} GPUs`);
@@ -1167,6 +1169,9 @@ function page(answer) {
         <Text as="h2" bold>Storage</Text>
         <div className="flex flex-wrap gap-2" aria-label="Store size">
           {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>Appliance</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Appliance">
           <ChoiceLink href={vastHref} on={here.vastAllowed} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>VAST</ChoiceLink>
           <ChoiceLink href={ddnHref} on={here.ddn} disabled={material !== "2pb"} title={material !== "2pb" ? "DDN fits at Exabytes." : undefined}>DDN</ChoiceLink>
         </div>
