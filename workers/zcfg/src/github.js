@@ -16,6 +16,7 @@ export async function gate(request, env) {
   const url = new URL(request.url);
   const app = await loadApp(env);
   if (app && app.enabled === false) return null;
+  if (url.pathname === "/kumo.css") return null;
   if (url.pathname === "/login") return begin(request, app);
   if (url.pathname === "/auth/callback" || url.pathname === "/auth/github") return finish(request, app);
   if (url.pathname === "/logout") return end();
@@ -54,16 +55,76 @@ async function loadApp(env) {
 }
 
 function loginRequired(ready) {
-  const body = ready
-    ? "<p>A sign-in is required.</p><p><a href=\"/login\">Sign in</a></p>"
-    : "<p>Sign-in is not configured.</p>";
-  const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · zcfg</title></head>
-<body><main><h1>zcfg</h1>${body}</main></body></html>`;
-  return new Response(html, {
+  return new Response(landing(ready), {
     status: ready ? 401 : 503,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
   });
+}
+
+function landing(ready) {
+  const action = ready
+    ? `<a class="landing-sign-in" href="/login">Sign in</a><p class="landing-note">A sign-in is required.</p>`
+    : `<p class="landing-note">Sign-in is not configured.</p>`;
+  return `<!DOCTYPE html>
+<html lang="en" data-theme="kumo" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zcfg</title>
+<link rel="stylesheet" href="/kumo.css">
+<style>
+  .landing { margin: 0 auto; width: 100%; max-width: 72rem; padding: 1.25rem 1rem 4rem; }
+  .landing-top { display: flex; align-items: center; justify-content: space-between; }
+  .landing-mark { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: 0.01em; }
+  .landing-hero { display: grid; gap: 1.5rem; margin-top: 4.5rem; }
+  .landing h1 { margin: 0; max-width: 18ch; font-size: 2.5rem; line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; }
+  .landing-lead { margin: 1rem 0 0; max-width: 38rem; color: var(--text-color-kumo-subtle); font-size: 1.05rem; line-height: 1.5; }
+  .landing-note { margin: 0.75rem 0 0; color: var(--text-color-kumo-subtle); font-size: 0.9rem; }
+  .landing-sign-in {
+    display: inline-flex; align-items: center; margin-top: 1.5rem; height: 2.25rem; padding: 0 0.9rem;
+    border-radius: 0.5rem; text-decoration: none; font-weight: 500;
+    background: var(--kumo-button-emphasis-bg); color: white;
+    box-shadow: 0 0 0 1px var(--kumo-button-emphasis-ring);
+  }
+  .landing-grid { display: grid; gap: 1rem; margin-top: 3rem; }
+  .landing-card {
+    border-radius: 0.5rem; background: var(--color-kumo-elevated);
+    box-shadow: 0 0 0 1px var(--color-kumo-hairline); overflow: hidden;
+  }
+  .landing-card div {
+    margin: 0.35rem; border-radius: 0.5rem; background: var(--color-kumo-base);
+    box-shadow: 0 0 0 1px var(--color-kumo-fill); padding: 1rem 1rem 1.1rem;
+  }
+  .landing-card h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .landing-card p { margin: 0.45rem 0 0; color: var(--text-color-kumo-subtle); line-height: 1.45; }
+  @media (min-width: 768px) {
+    .landing { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .landing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .landing h1 { font-size: 3.25rem; }
+    .landing-hero { grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.6fr); align-items: end; }
+  }
+</style>
+</head>
+<body class="isolate bg-kumo-canvas text-kumo-default">
+<main class="landing">
+  <header class="landing-top"><p class="landing-mark">zcfg</p></header>
+  <section class="landing-hero">
+    <div>
+      <h1>Configure the deployment before anything is ordered.</h1>
+      <p class="landing-lead">Choose a software stop, then racks, storage, and capabilities. Published hardware prices stay on one ledger. Software rates that are not published stay off the bill.</p>
+      ${action}
+    </div>
+  </section>
+  <section class="landing-grid">
+    <article class="landing-card"><div><h2>Software stops</h2><p>Self-support through Enterprise, in steps of one, two, three, five, and eight million dollars. The stop is a budget, not a quote.</p></div></article>
+    <article class="landing-card"><div><h2>Racks and the store</h2><p>Hosts share a failure domain. The object store is sized in terabytes, petabytes, or exabytes.</p></div></article>
+    <article class="landing-card"><div><h2>Two ledgers</h2><p>Colfax and Liqid list prices are the published total. Cloudera and CIQ rates that are not published are not added to it.</p></div></article>
+  </section>
+</main>
+</body>
+</html>`;
 }
 
 async function begin(request, app) {

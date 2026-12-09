@@ -72,6 +72,11 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "/oauth2/authorize" in auth
     assert "SESSION_SECRET" in auth
     assert "enabled === false" in auth
+    assert 'pathname === "/kumo.css"' in auth
+    assert "Configure the deployment before anything is ordered." in auth
+    assert "A sign-in is required." in auth
+    assert 'href="/login"' in auth
+    assert 'data-theme="kumo"' in auth
     assert "Cf-Access-Jwt-Assertion" not in text
     assert "Cf-Access-Jwt-Assertion" not in auth
     assert "Warp Access is required" not in text
