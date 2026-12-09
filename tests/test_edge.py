@@ -136,7 +136,10 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "step.millions > 3" in text
     assert "rlc: answer.rlc" in text
     assert text.index(">Automation<") < text.index(">Storage<")
-    assert text.index(">Storage<") < text.index("data-selection={projection}")
+    assert text.index(">Storage<") < text.index("not on this bill")
+    assert text.index("not on this bill") < text.index("data-selection={projection}")
+    assert "word-break:break-word" in text
+    assert "min-width:0 !important" in text
     assert text.index("data-selection={projection}") < text.index("How many racks")
     assert text.index(">Storage<") < text.index(">Capabilities<")
     assert "Allow VAST" not in text

@@ -96,7 +96,7 @@ function shell(title, node) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="/kumo.css">
-<style>[data-selection] > div{height:auto;min-height:2.25rem;align-items:flex-start;overflow:visible}[data-selection] .truncate{white-space:normal;overflow:visible;text-overflow:clip}</style>
+<style>[data-selection]{display:block;width:100%;max-width:100%;min-width:0}[data-selection] > div{display:flex !important;height:auto !important;min-height:0 !important;width:100% !important;max-width:100% !important;align-items:flex-start !important;overflow:visible !important;white-space:normal !important;font-family:inherit;background:transparent;box-shadow:none}[data-selection] .truncate{min-width:0 !important;flex:1 1 auto !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word;line-height:1.5}[data-selection] button{flex:0 0 auto !important}</style>
 </head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
 }
 
@@ -1164,17 +1164,17 @@ function page(answer) {
         <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Automation">
           {CIQ_AUTOMATION.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]}>{label}</ChoiceLink>)}
         </div>
-        <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
-        <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it. Prices are not published.</Text>
-        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI and Edge Management require CDP Base. The operators do not. On-premises rates are not published.</Text>
         <Text as="h2" bold>Storage</Text>
-        <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Store size">
+        <div className="flex flex-wrap gap-2" aria-label="Store size">
           {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
           <ChoiceLink href={vastHref} on={here.vastAllowed} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>VAST</ChoiceLink>
           <ChoiceLink href={ddnHref} on={here.ddn} disabled={material !== "2pb"} title={material !== "2pb" ? "DDN fits at Exabytes." : undefined}>DDN</ChoiceLink>
         </div>
-        <div data-selection={projection}>
-          <ClipboardText text={projection} labels={{ copyAction: "Copy to clipboard" }} />
+        <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
+        <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it. Prices are not published.</Text>
+        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI and Edge Management require CDP Base. The operators do not. On-premises rates are not published.</Text>
+        <div data-selection={projection} className="mt-3 w-full min-w-0 max-w-full">
+          <ClipboardText text={projection} className="w-full max-w-full" labels={{ copyAction: "Copy to clipboard" }} />
         </div>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
