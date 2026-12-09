@@ -93,15 +93,14 @@ def test_the_toggle_checks_the_public_site_without_replacing_the_page(monkeypatc
             None,
         )
     )
+    published = []
+
+    def fake_publish(record):
+        published.append(bool(record.get("enabled")))
+        return "Saved."
+
     monkeypatch.setattr(appmod, "_auth_store", lambda: store)
-    monkeypatch.setattr("signals_hardware.catalog.zcfg_auth.publish", lambda record: "Saved.")
-    monkeypatch.setattr(
-        "signals_hardware.catalog.zcfg_auth.confirm_public",
-        lambda want, fetch=None, attempts=5, pause=0.4: {
-            "active": want,
-            "text": REQUIRED if want else OPEN,
-        },
-    )
+    monkeypatch.setattr("signals_hardware.catalog.zcfg_auth.publish", fake_publish)
     monkeypatch.setattr(
         "signals_hardware.catalog.zcfg_auth.read_public",
         lambda fetch=None: {"active": False, "text": OPEN},
@@ -133,8 +132,11 @@ def test_the_toggle_checks_the_public_site_without_replacing_the_page(monkeypatc
         with urlopen(request, timeout=2) as response:
             assert response.headers["Content-Type"].startswith("application/json")
             changed = json.loads(response.read().decode())
-        assert changed == {"active": True, "text": REQUIRED}
+        assert changed["pending"] is True
+        assert changed["text"] == "Sign-in update is pending."
+        assert changed["active"] is None
         assert store.zcfg_auth()["enabled"] is True
+        assert published == [True]
         assert "super-secret" not in json.dumps(changed)
     finally:
         httpd.shutdown()

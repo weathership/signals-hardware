@@ -573,7 +573,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json(read_public())
 
     def _set_sign_in(self, fields: dict) -> None:
-        from signals_hardware.catalog.zcfg_auth import UNCONFIRMED, AuthError, apply, confirm_public, publish
+        from signals_hardware.catalog.zcfg_auth import PENDING, AuthError, apply, publish, read_public
 
         want = _sign_in_wanted(fields)
         store = _auth_store()
@@ -588,32 +588,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         store.save_zcfg_auth(record)
         try:
-            publish(record)
+            published = publish(record)
         except Exception:
-            pass
-        observed = confirm_public(want)
+            published = "Saved on this peer. The public site was not updated."
+        if published != "Saved." and not str(published).startswith("Saved. zcfg"):
+            self._json({"active": bool(record.get("enabled")), "text": published})
+            return
+        observed = read_public()
         if observed["active"] is want:
             self._json(observed)
             return
-        if observed["active"] is None:
-            if current is not None:
-                store.save_zcfg_auth(current)
-                try:
-                    publish(current)
-                except Exception:
-                    pass
-            self._json({"active": bool(current and current.get("enabled")), "text": UNCONFIRMED})
-            return
-        corrected = apply(
-            {"require_sign_in": ["1" if observed["active"] else "0"], "provider": [record["provider"]]},
-            record,
-        )
-        store.save_zcfg_auth(corrected)
-        try:
-            publish(corrected)
-        except Exception:
-            pass
-        self._json(observed)
+        # The public edge can keep the previous page for about a minute. Leave the
+        # published choice in place and let the page poll until the site agrees.
+        self._json({"active": None, "pending": True, "text": PENDING})
 
     def _json(self, payload: dict) -> None:
         import json

@@ -35,7 +35,7 @@ async function loadApp(env) {
     };
   }
   if (!env || !env.GITHUB) return null;
-  const raw = await env.GITHUB.get(RECORD);
+  const raw = await env.GITHUB.get(RECORD, { cacheTtl: 60 });
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);

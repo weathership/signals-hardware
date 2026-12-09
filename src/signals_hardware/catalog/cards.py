@@ -260,6 +260,30 @@ def _sign_in_script() -> str:
     if (result.active === true || result.active === false) box.checked = result.active;
     box.disabled = false;
   }
+  function watch(token, want) {
+    var tries = 0;
+    function poll() {
+      if (token !== ticket) return;
+      tries += 1;
+      fetch("/settings/authentication/sign-in").then(function (response) {
+        return response.json();
+      }).then(function (again) {
+        if (token !== ticket) return;
+        if (again.active === want) { show(token, again); return; }
+        if (tries >= 36) {
+          show(token, {active: null, text: "The public site did not confirm the change."});
+          return;
+        }
+        status.textContent = "Sign-in update is pending.";
+        setTimeout(poll, 2000);
+      }).catch(function () {
+        if (token !== ticket) return;
+        if (tries >= 36) show(token, {active: null, text: "The public site did not confirm the change."});
+        else setTimeout(poll, 2000);
+      });
+    }
+    setTimeout(poll, 2000);
+  }
   function send(want) {
     var token = ++ticket;
     status.textContent = "Sign-in update is pending.";
@@ -269,15 +293,19 @@ def _sign_in_script() -> str:
       headers: {"content-type": "application/x-www-form-urlencoded"},
       body: "require_sign_in=" + (want ? "1" : "0")
     }).then(function (response) { return response.json(); }).then(function (result) {
-      show(token, result);
+      if (token !== ticket) return;
+      if (result.active === want) { show(token, result); return; }
+      status.textContent = "Sign-in update is pending.";
+      watch(token, want);
     }).catch(function () {
       show(token, {active: null, text: "The public site did not confirm the change."});
     });
   }
   box.addEventListener("change", function () { send(box.checked); });
+  var seen = ticket;
   fetch("/settings/authentication/sign-in").then(function (response) {
     return response.json();
-  }).then(function (result) { show(ticket, result); });
+  }).then(function (result) { show(seen, result); });
 })();
 </script>
 """
