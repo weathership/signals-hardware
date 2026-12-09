@@ -563,6 +563,8 @@ class Handler(BaseHTTPRequestHandler):
         store.save_zcfg_auth(record)
         try:
             publish(record)
+        except AuthError as exc:
+            return self._settings_page(error=str(exc))
         except Exception:
             return self._settings_page(error="Saved on this peer. The public site was not updated.")
         return self._settings_page()

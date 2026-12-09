@@ -142,6 +142,45 @@ def test_the_toggle_checks_the_public_site_without_replacing_the_page(monkeypatc
         httpd.shutdown()
 
 
+def test_saving_publishes_the_secret_before_it_finishes(monkeypatch) -> None:
+    import json
+
+    from signals_hardware.catalog.zcfg_auth import publish
+
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
+    record = apply(
+        {
+            "provider": ["github"],
+            "require_sign_in": ["1"],
+            "github_client_id": ["zcfg-client"],
+            "github_client_secret": ["a-real-client-secret-value"],
+        },
+        None,
+    )
+    seen = {"reads": 0, "secrets": []}
+
+    def put(url, token, body):
+        seen["body"] = json.loads(body)
+        assert token == "token"
+        assert "/account/" in url
+
+    def read(url, token):
+        seen["reads"] += 1
+        if seen["reads"] == 1:
+            return {"client_id": "zcfg-client", "client_secret": "zcfg-client", "enabled": True}
+        return seen["body"]
+
+    def secrets(account, token, saved):
+        seen["secrets"].append(saved["github_client_secret"])
+        assert account == "account"
+
+    assert publish(record, request=put, read=read, secrets=secrets, pause=0) == "Saved."
+    assert seen["body"]["client_secret"] == "a-real-client-secret-value"
+    assert seen["reads"] == 2
+    assert seen["secrets"] == ["a-real-client-secret-value"]
+
+
 def test_a_client_id_is_not_accepted_as_the_client_secret() -> None:
     try:
         apply(

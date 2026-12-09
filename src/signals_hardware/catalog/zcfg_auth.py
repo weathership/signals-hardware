@@ -112,14 +112,12 @@ def worker_record(record: dict) -> dict:
     }
 
 
-def publish(record: dict, request=None) -> str:
-    """Write the active provider to the zcfg KV key. Returns a short status."""
+def publish(record: dict, request=None, read=None, secrets=None, pause: float = 0.5) -> str:
+    """Write the active provider to the public site. Raise if that copy does not match."""
     token = (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
-    if not token:
-        return "Saved on this peer. The public site was not updated."
     account = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or os.environ.get("ZCFG_ACCOUNT_ID") or "").strip()
-    if not account:
-        return "Saved on this peer. The public site was not updated."
+    if not token or not account:
+        raise AuthError("Saved on this peer. The public site was not updated.")
     body = json.dumps(worker_record(record)).encode()
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
@@ -127,6 +125,13 @@ def publish(record: dict, request=None) -> str:
     )
     call = request or _put
     call(url, token, body)
+    if not _copied(url, token, record, read=read, pause=pause):
+        raise AuthError("Saved on this peer. The public site was not updated.")
+    writer = secrets
+    if writer is None and request is None:
+        writer = _put_script_secrets
+    if writer is not None:
+        writer(account, token, record)
     return notice(record)
 
 
@@ -223,6 +228,78 @@ def _first(fields: dict, name: str) -> str:
     if isinstance(raw, str):
         return raw.strip()
     return str(raw[0] if raw else "").strip()
+
+
+def _copied(url: str, token: str, record: dict, read=None, attempts: int = 6, pause: float = 0.5) -> bool:
+    """True once a read of the public copy has the same client secret."""
+    import hashlib
+    import time
+
+    expect = worker_record(record)
+    digest = hashlib.sha256(str(expect.get("client_secret") or "").encode()).hexdigest()
+    getter = read or _get
+    for attempt in range(attempts):
+        try:
+            got = getter(url, token)
+        except Exception:
+            got = None
+        if (
+            isinstance(got, dict)
+            and hashlib.sha256(str(got.get("client_secret") or "").encode()).hexdigest() == digest
+            and got.get("client_id") == expect.get("client_id")
+            and bool(got.get("enabled")) == bool(expect.get("enabled"))
+        ):
+            return True
+        if attempt + 1 < attempts and pause:
+            time.sleep(pause)
+    return False
+
+
+def _get(url: str, token: str) -> dict:
+    import urllib.request
+
+    request = urllib.request.Request(
+        url,
+        headers={"Authorization": f"Bearer {token}", "Cache-Control": "no-cache"},
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.loads(response.read().decode() or "{}")
+
+
+def _put_script_secrets(account: str, token: str, record: dict) -> None:
+    """Put the GitHub client on the worker so a stale KV read cannot keep the old secret."""
+    if record.get("provider") != "github":
+        return
+    published = worker_record(record)
+    for name, text in (
+        ("GITHUB_CLIENT_ID", published["client_id"]),
+        ("GITHUB_CLIENT_SECRET", published["client_secret"]),
+        ("SESSION_SECRET", published["session_secret"]),
+    ):
+        _put_script_secret(account, token, name, text)
+
+
+def _put_script_secret(account: str, token: str, name: str, text: str) -> None:
+    import urllib.request
+
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{account}/workers/scripts/zcfg/secrets"
+    )
+    body = json.dumps({"name": name, "text": text, "type": "secret_text"}).encode()
+    request = urllib.request.Request(
+        url,
+        data=body,
+        method="PUT",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        raw = response.read()
+    if not raw:
+        return
+    payload = json.loads(raw.decode() or "{}")
+    if payload.get("success") is False:
+        raise AuthError("Saved on this peer. The public site was not updated.")
 
 
 def _put(url: str, token: str, body: bytes) -> None:

@@ -25,28 +25,32 @@ export async function gate(request, env) {
 }
 
 async function loadApp(env) {
-  if (env && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && env.SESSION_SECRET) {
-    return {
-      provider: "github",
-      client_id: env.GITHUB_CLIENT_ID,
-      client_secret: env.GITHUB_CLIENT_SECRET,
-      session_secret: env.SESSION_SECRET,
-      issuer: "",
-    };
+  let parsed = null;
+  if (env && env.GITHUB) {
+    try {
+      const raw = await env.GITHUB.get(RECORD, { cacheTtl: 60 });
+      if (raw) parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
   }
-  if (!env || !env.GITHUB) return null;
-  const raw = await env.GITHUB.get(RECORD, { cacheTtl: 60 });
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed.enabled === false) return { enabled: false };
-    if (!parsed.client_id || !parsed.client_secret || !parsed.session_secret) return null;
-    if (parsed.provider !== "fusionauth" && parsed.provider !== "github") return null;
-    if (parsed.provider === "fusionauth" && !parsed.issuer) return null;
+  if (parsed && parsed.enabled === false) return { enabled: false };
+  if (parsed && parsed.provider === "fusionauth") {
+    if (!parsed.client_id || !parsed.client_secret || !parsed.session_secret || !parsed.issuer) return null;
     return parsed;
-  } catch {
-    return null;
   }
+  const clientId = (env && env.GITHUB_CLIENT_ID) || (parsed && parsed.client_id) || "";
+  const clientSecret = (env && env.GITHUB_CLIENT_SECRET) || (parsed && parsed.client_secret) || "";
+  const sessionSecret = (env && env.SESSION_SECRET) || (parsed && parsed.session_secret) || "";
+  if (!clientId || !clientSecret || !sessionSecret) return null;
+  return {
+    provider: "github",
+    client_id: clientId,
+    client_secret: clientSecret,
+    session_secret: sessionSecret,
+    issuer: "",
+    enabled: true,
+  };
 }
 
 function loginRequired(ready) {
