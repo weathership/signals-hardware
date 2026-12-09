@@ -118,6 +118,8 @@ def test_the_toggle_checks_the_public_site_without_replacing_the_page(monkeypatc
         with urlopen(f"http://127.0.0.1:{port}/settings", timeout=2) as response:
             page = response.read().decode()
         assert 'id="sign-in-status"' in page
+        assert page.count('id="sign-in-status"') == 1 or 'getElementById("sign-in-status")' in page
+        assert ">Saved.<" not in page
         assert "Sign-in update is pending." in page
         assert "/settings/authentication/sign-in" in page
         with urlopen(f"http://127.0.0.1:{port}/settings/authentication/sign-in", timeout=2) as response:

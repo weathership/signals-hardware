@@ -562,10 +562,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._settings_page(error=str(exc))
         store.save_zcfg_auth(record)
         try:
-            notice = publish(record)
+            publish(record)
         except Exception:
-            notice = "Saved on this peer. The public site was not updated."
-        return self._settings_page(notice=notice)
+            return self._settings_page(error="Saved on this peer. The public site was not updated.")
+        return self._settings_page()
 
     def _sign_in_status(self) -> None:
         from signals_hardware.catalog.zcfg_auth import read_public

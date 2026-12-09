@@ -229,7 +229,7 @@ def _authentication(auth: dict) -> str:
     body = (
         '<form method="post" action="/settings/authentication" class="flex flex-col gap-4">'
         + switch("require_sign_in", "Require sign-in", checked=bool(auth.get("enabled")))
-        + '<p id="sign-in-status" aria-live="polite">Checking the public site.</p>'
+        + '<p id="sign-in-status" aria-live="polite"></p>'
         + tabs(
             "provider",
             [
@@ -253,32 +253,31 @@ def _sign_in_script() -> str:
   var box = document.querySelector("input.kumo-switch-hit");
   var status = document.getElementById("sign-in-status");
   if (!box || !status) return;
-  var quiet = false;
-  function show(result) {
-    quiet = true;
+  var ticket = 0;
+  function show(token, result) {
+    if (token !== ticket) return;
     status.textContent = result.text;
     if (result.active === true || result.active === false) box.checked = result.active;
     box.disabled = false;
-    quiet = false;
   }
   function send(want) {
+    var token = ++ticket;
     status.textContent = "Sign-in update is pending.";
     box.disabled = true;
     fetch("/settings/authentication/sign-in", {
       method: "POST",
       headers: {"content-type": "application/x-www-form-urlencoded"},
       body: "require_sign_in=" + (want ? "1" : "0")
-    }).then(function (response) { return response.json(); }).then(show).catch(function () {
-      show({active: null, text: "The public site did not confirm the change."});
+    }).then(function (response) { return response.json(); }).then(function (result) {
+      show(token, result);
+    }).catch(function () {
+      show(token, {active: null, text: "The public site did not confirm the change."});
     });
   }
-  box.addEventListener("change", function () {
-    if (quiet) return;
-    send(box.checked);
-  });
+  box.addEventListener("change", function () { send(box.checked); });
   fetch("/settings/authentication/sign-in").then(function (response) {
     return response.json();
-  }).then(show);
+  }).then(function (result) { show(ticket, result); });
 })();
 </script>
 """

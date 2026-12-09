@@ -104,16 +104,19 @@ label:has(input:focus-visible) > .kumo-box { outline: 2px solid var(--color-kumo
   top: 0; bottom: 0; left: 0; width: 1.125rem; border-radius: 5px;
   box-shadow: 0 0 1px 0.5px var(--color-kumo-shadow-edge), 0 1px 2px var(--color-kumo-shadow-drop);
 }
+.sign-in-control { position: relative; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.kumo-switch-label { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .kumo-switch-hit {
   position: absolute; left: 0; top: 0; z-index: 1;
   width: 2.25rem; height: 1.125rem; margin: 0; padding: 0;
   opacity: 0; cursor: pointer;
 }
-label:has(input.kumo-switch-hit:checked) > .kumo-switch {
+input.kumo-switch-hit:checked + .kumo-switch-label > .kumo-switch {
   background: var(--color-kumo-brand);
   box-shadow: 0 0 0 1px var(--color-kumo-brand);
 }
-label:has(input.kumo-switch-hit:checked) > .kumo-switch > .kumo-switch-thumb { left: 1.125rem; }
+input.kumo-switch-hit:checked + .kumo-switch-label > .kumo-switch > .kumo-switch-thumb { left: 1.125rem; }
+#sign-in-status { margin: 0; color: var(--text-color-kumo-subtle); }
 label.kumo-tab:has(input:checked) {
   color: var(--text-color-kumo-default);
   background: var(--color-kumo-base);
