@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS inventory_stock (
 ALTER TABLE inventory_stock ADD COLUMN IF NOT EXISTS assigned boolean NOT NULL DEFAULT false;
 ALTER TABLE inventory_stock ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
 ALTER TABLE inventory_stock ADD COLUMN IF NOT EXISTS envelope text;
+CREATE TABLE IF NOT EXISTS zcfg_auth (
+  id text PRIMARY KEY,
+  body text NOT NULL
+);
 CREATE TABLE IF NOT EXISTS comments (
   id text PRIMARY KEY,
   profile_id text NOT NULL REFERENCES profiles(id),
@@ -106,6 +110,7 @@ class MemoryStore:
         self._facilities: dict[str, dict] = {}
         self._messages: dict[tuple[str, str], bytes] = {}
         self._inventory: dict[str, dict] = {}
+        self._zcfg_auth: dict | None = None
         self._card_types: list[dict] | None = None
 
     def save(self, profile: dict) -> None:
@@ -217,6 +222,13 @@ class MemoryStore:
         }
         current["envelope"] = dict(envelope)
         self._inventory[entity_id] = current
+
+    def zcfg_auth(self) -> dict | None:
+        return None if self._zcfg_auth is None else dict(self._zcfg_auth)
+
+    def save_zcfg_auth(self, record: dict) -> dict:
+        self._zcfg_auth = dict(record)
+        return self.zcfg_auth() or {}
 
 
 class PostgresStore:
@@ -507,6 +519,28 @@ class PostgresStore:
                 """,
                 (entity_id, json.dumps(envelope)),
             )
+
+    def zcfg_auth(self) -> dict | None:
+        with self._conn() as conn:
+            row = conn.execute("SELECT body FROM zcfg_auth WHERE id = %s", ("zcfg",)).fetchone()
+        if row is None or not row[0]:
+            return None
+        try:
+            parsed = json.loads(row[0])
+        except json.JSONDecodeError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+
+    def save_zcfg_auth(self, record: dict) -> dict:
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO zcfg_auth (id, body) VALUES (%s, %s)
+                ON CONFLICT (id) DO UPDATE SET body = EXCLUDED.body
+                """,
+                ("zcfg", json.dumps(record)),
+            )
+        return dict(record)
 
 
 def _envelope(raw: str | None) -> dict | None:

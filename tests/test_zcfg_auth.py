@@ -1,0 +1,110 @@
+"""Local authentication settings. Secrets stay off the page and off the public setup URL."""
+
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from signals_hardware.app import serve
+from signals_hardware.catalog.zcfg_auth import apply, view, worker_record
+from signals_hardware.store import MemoryStore
+
+
+def test_a_blank_secret_keeps_the_saved_one_and_the_page_hides_it() -> None:
+    saved = apply(
+        {"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": ["super-secret"]},
+        None,
+    )
+    again = apply({"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": [""]}, saved)
+    assert again["github_client_secret"] == "super-secret"
+    shown = view(again)
+    assert shown["github_secret_set"] is True
+    assert "super-secret" not in str(shown)
+    public = worker_record(again)
+    assert public["provider"] == "github"
+    assert public["client_id"] == "zcfg-client"
+    assert "fusionauth_client_secret" not in public
+
+
+def test_fusionauth_requires_an_https_issuer() -> None:
+    try:
+        apply(
+            {
+                "provider": ["fusionauth"],
+                "issuer": ["http://auth.example.com"],
+                "fusionauth_client_id": ["app"],
+                "fusionauth_client_secret": ["secret"],
+            },
+            None,
+        )
+    except ValueError as exc:
+        assert "https" in str(exc)
+    else:
+        raise AssertionError("an http issuer was accepted")
+    saved = apply(
+        {
+            "provider": ["fusionauth"],
+            "issuer": ["https://auth.example.com/"],
+            "fusionauth_client_id": ["app"],
+            "fusionauth_client_secret": ["secret"],
+        },
+        None,
+    )
+    assert saved["issuer"] == "https://auth.example.com"
+    assert worker_record(saved)["issuer"] == "https://auth.example.com"
+    assert worker_record(saved)["client_secret"] == "secret"
+
+
+def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkeypatch) -> None:
+    from pathlib import Path
+
+    shell = Path("src/signals_hardware/shell.py").read_text()
+    assert 'viewBox="64 64 896 896"' in shell
+    assert "M924.8 625.7" in shell
+    store = MemoryStore()
+    store.save_zcfg_auth(
+        apply(
+            {"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": ["super-secret"]},
+            None,
+        )
+    )
+
+    class Client:
+        def list_card_types(self):
+            return []
+
+        def save_card_types(self, payload):
+            return payload["types"]
+
+        def list_inventory(self):
+            return {"lines": []}
+
+    import signals_hardware.app as appmod
+
+    monkeypatch.setattr(appmod, "_client", lambda: Client())
+    monkeypatch.setattr(appmod, "_auth_store", lambda: store)
+    monkeypatch.setattr("signals_hardware.catalog.zcfg_auth.publish", lambda record: "Saved on this peer. The public site was not updated.")
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/settings", timeout=2) as response:
+            page = response.read().decode()
+        assert 'id="authentication"' in page
+        assert "FusionAuth" in page
+        assert "GitHub" in page
+        assert "super-secret" not in page
+        assert "zcfg-client" in page
+        body = urlencode(
+            {
+                "provider": "fusionauth",
+                "issuer": "https://auth.example.com",
+                "fusionauth_client_id": "fa-app",
+                "fusionauth_client_secret": "fa-secret",
+                "github_client_id": "zcfg-client",
+            }
+        ).encode()
+        request = Request(f"http://127.0.0.1:{port}/settings/authentication", data=body, method="POST")
+        with urlopen(request, timeout=2) as response:
+            saved = response.read().decode()
+        assert "fa-secret" not in saved
+        assert "https://auth.example.com" in saved
+    finally:
+        httpd.shutdown()

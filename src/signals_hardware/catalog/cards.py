@@ -152,7 +152,7 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
     return document(title="Hardware", active="", body=body).encode()
 
 
-def settings_page(types: list[dict], notice: str = "", error: str = "") -> bytes:
+def settings_page(types: list[dict], notice: str = "", error: str = "", auth: dict | None = None) -> bytes:
     from html import escape
 
     from signals_hardware.shell import document
@@ -179,8 +179,9 @@ def settings_page(types: list[dict], notice: str = "", error: str = "") -> bytes
     body = f"""
 <div class="settings-page">
   <h1>Settings</h1>
-  <p class="muted">Card types for the landing mosaic on this peer. A disabled type is left off the board.</p>
+  <p class="muted">Deployment configuration for this peer.</p>
   {flash}
+  {_authentication(auth or {})}
   <section class="settings-card">
     <h2>Card types</h2>
     <form method="post" action="/settings">
@@ -192,3 +193,40 @@ def settings_page(types: list[dict], notice: str = "", error: str = "") -> bytes
 </div>
 """
     return document(title="Settings", active="settings", body=body).encode()
+
+
+def _authentication(auth: dict) -> str:
+    from html import escape
+
+    provider = auth.get("provider") or "github"
+    github = " checked" if provider == "github" else ""
+    fusion = " checked" if provider == "fusionauth" else ""
+    github_secret = "A secret is saved." if auth.get("github_secret_set") else "No secret saved."
+    fusion_secret = "A secret is saved." if auth.get("fusionauth_secret_set") else "No secret saved."
+    return f"""
+  <section class="settings-card" id="authentication">
+    <h2>Authentication</h2>
+    <p class="muted">Who may open zcfg. The client secret stays on this peer. The public site has no setup page. Register the callback <span class="mono">{escape(auth.get("callback") or "https://zcfg.zndx.org/auth/callback")}</span> with the provider you choose.</p>
+    <form method="post" action="/settings/authentication">
+      <fieldset>
+        <legend>Provider</legend>
+        <label><input type="radio" name="provider" value="github"{github}> GitHub</label>
+        <label><input type="radio" name="provider" value="fusionauth"{fusion}> FusionAuth</label>
+      </fieldset>
+      <fieldset>
+        <legend>GitHub</legend>
+        <label>Client ID <input name="github_client_id" value="{escape(auth.get("github_client_id") or "")}" autocomplete="off"></label>
+        <label>Client secret <input name="github_client_secret" type="password" value="" placeholder="Leave blank to keep the saved secret" autocomplete="new-password"></label>
+        <p class="muted">{github_secret}</p>
+      </fieldset>
+      <fieldset>
+        <legend>FusionAuth</legend>
+        <label>Issuer <input name="issuer" value="{escape(auth.get("issuer") or "")}" placeholder="https://auth.example.com" autocomplete="off"></label>
+        <label>Client ID <input name="fusionauth_client_id" value="{escape(auth.get("fusionauth_client_id") or "")}" autocomplete="off"></label>
+        <label>Client secret <input name="fusionauth_client_secret" type="password" value="" placeholder="Leave blank to keep the saved secret" autocomplete="new-password"></label>
+        <p class="muted">{fusion_secret}</p>
+      </fieldset>
+      <button type="submit">Save authentication</button>
+    </form>
+  </section>
+"""

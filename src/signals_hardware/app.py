@@ -405,6 +405,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/settings":
                 self._send(200, "text/html; charset=utf-8", self._save_settings(fields))
                 return
+            if path == "/settings/authentication":
+                self._send(200, "text/html; charset=utf-8", self._save_authentication(fields))
+                return
             if path == "/facilities":
                 self._send(200, "text/html; charset=utf-8", self._publish_facility(fields))
                 return
@@ -464,7 +467,7 @@ class Handler(BaseHTTPRequestHandler):
                 types = loaded
         except Exception:
             error = error or "Card types were not loaded from the engine."
-        return settings_page(types, notice, error)
+        return settings_page(types, notice, error, self._auth_view())
 
     def _save_settings(self, fields: dict) -> bytes:
         ids = fields.get("id") or []
@@ -488,7 +491,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._settings_page(error="The engine did not save the card types.")
         from signals_hardware.catalog.cards import settings_page
 
-        return settings_page(saved, "Saved card types.")
+        return settings_page(saved, "Saved card types.", auth=self._auth_view())
+
+    def _auth_view(self) -> dict:
+        from signals_hardware.catalog.zcfg_auth import view
+
+        try:
+            return view(_auth_store().zcfg_auth())
+        except Exception:
+            return view(None)
+
+    def _save_authentication(self, fields: dict) -> bytes:
+        from signals_hardware.catalog.zcfg_auth import AuthError, apply, publish
+
+        store = _auth_store()
+        try:
+            record = apply(fields, store.zcfg_auth())
+        except AuthError as exc:
+            return self._settings_page(error=str(exc))
+        store.save_zcfg_auth(record)
+        try:
+            notice = publish(record)
+        except Exception:
+            notice = "Saved on this peer. The public site was not updated."
+        return self._settings_page(notice=notice)
 
     def _inventory_page(self, notice: str = "") -> bytes:
         from signals_hardware.catalog.inventory import page as inventory_page
@@ -536,6 +562,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args: object) -> None:
         log.info("%s - %s", self.address_string(), fmt % args)
+
+
+def _auth_store():
+    from signals_hardware.store import open_store
+
+    return open_store()
 
 
 def serve(host: str, port: int) -> ThreadingHTTPServer:
