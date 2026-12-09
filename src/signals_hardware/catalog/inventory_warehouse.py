@@ -141,6 +141,7 @@ def as_listing(row: dict) -> dict:
         "lead_time_days": None,
         "assigned": False,
         "hidden": bool(int(row.get("hidden") or 0)),
+        "kind": row.get("kind") or "",
         "source": row.get("source") or "",
         "known": row.get("physical") or "",
         "envelope": None,

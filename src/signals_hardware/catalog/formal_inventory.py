@@ -42,6 +42,7 @@ VENDOR_NAMES = {
     "massed": "MassedCompute",
     "tenstorrent": "Tenstorrent",
     "cerebras": "Cerebras",
+    "vast": "VAST",
 }
 CHASSIS_FIELDS = ("supply_w", "cores", "bays", "drives_tb", "rack_u")
 RENTAL_FIELDS = ("vram_gb",)
@@ -132,8 +133,9 @@ def score_facts(
     *,
     rental: bool,
     inferred: dict | None = None,
+    applicable: tuple[str, ...] | None = None,
 ) -> tuple[dict, dict]:
-    """Score applicable fields. Inferred and estimated values stay unpublished."""
+    """Score one class. Inferred and estimated values stay unpublished."""
     published = published or {}
     estimates = dict(estimates or {})
     inferred = dict(inferred or {})
@@ -144,8 +146,11 @@ def score_facts(
     for key in list(estimates):
         if _present(inferred.get(key)):
             estimates.pop(key)
-    applicable = RENTAL_FIELDS if rental else CHASSIS_FIELDS
-    idle = CHASSIS_FIELDS if rental else RENTAL_FIELDS
+    from signals_hardware.catalog.hardware_class import RENTAL, SERVER
+
+    if applicable is None:
+        applicable = RENTAL.fields if rental else SERVER.fields
+    idle = tuple(key for key in (*CHASSIS_FIELDS, *RENTAL_FIELDS, "gpu_count", "system_count", "capacity_pb", "dram_gb") if key not in applicable)
     fields = {}
     for key in applicable:
         if _present(published.get(key)):
@@ -163,7 +168,8 @@ def score_facts(
 
 def physical_label(fields: dict, quality: dict) -> str:
     """The cores summary. Named CPU parts are recorded beside it."""
-    fields = {key: row for key, row in fields.items() if key in (*CHASSIS_FIELDS, *RENTAL_FIELDS)}
+    scored = (*CHASSIS_FIELDS, *RENTAL_FIELDS, "gpu_count", "system_count", "capacity_pb", "dram_gb")
+    fields = {key: row for key, row in fields.items() if key in scored}
     if quality["published_complete"]:
         return "published"
     inferred = [key for key, row in fields.items() if row["status"] == "inferred"]
@@ -370,6 +376,26 @@ def _add_known(rows: dict) -> None:
         row["known"] = extra.get("known") or row["known"]
         row["entity_id"] = extra.get("entity_id") or row["entity_id"]
         row["hidden"] = True
+    _add_class_lines(rows)
+
+
+def _add_class_lines(rows: dict) -> None:
+    """Published facts for the classes that are not server chassis."""
+    from signals_hardware.catalog.extensions import GALAXY_DRAM_GB, GALAXY_MAX_KW, GALAXY_U
+    from signals_hardware.catalog.storage import VAST_CERES_MAX_KW, VAST_CERES_U, VAST_SOURCE
+
+    vast = _ensure(rows, "vast", "ceres-v2", "captured")
+    vast["name"] = "VAST Ceres V2 DBox"
+    vast["source"] = VAST_SOURCE
+    vast["known"] = "One enclosure, DF-3015V2 or DF-3060V2. The store fits at petabytes."
+    vast["published"]["rack_u"] = VAST_CERES_U
+    vast["published"]["supply_w"] = int(VAST_CERES_MAX_KW * 1000)
+    vast["inferred"]["capacity_pb"] = [1, 2]
+    galaxy = rows.get(("tenstorrent", "galaxy-blackhole"))
+    if galaxy is not None:
+        galaxy["published"]["rack_u"] = GALAXY_U
+        galaxy["published"]["supply_w"] = int(GALAXY_MAX_KW * 1000)
+        galaxy["published"]["dram_gb"] = GALAXY_DRAM_GB
 
 
 def _add_liqid_card(rows: dict) -> None:
@@ -379,6 +405,7 @@ def _add_liqid_card(rows: dict) -> None:
     row["source"] = LIQID_URL
     row["known"] = f"{LIQID_4_GPU_U}U · {LIQID_4_GPU_W} W"
     row["workflows"].add("hardware_catalog_space")
+    row["published"]["gpu_count"] = 4
     row["published"]["supply_w"] = LIQID_4_GPU_W
     row["published"]["rack_u"] = LIQID_4_GPU_U
 
@@ -426,6 +453,8 @@ def _add_discovery(rows: dict, discovery, previous) -> None:
         for line in (previous or {}).get("lines") or []:
             if line.get("origin") != "discovery":
                 continue
+            if not _keep_discovery(str(line.get("vendor") or ""), str(line.get("sku") or "")):
+                continue
             key = (line["vendor"], str(line["sku"]).lower())
             if key in rows:
                 continue
@@ -445,7 +474,7 @@ def _add_discovery(rows: dict, discovery, previous) -> None:
     for line in discovery:
         vendor = str(line.get("vendor") or "")
         sku = str(line.get("sku") or "")
-        if vendor not in VENDOR_NAMES or not sku:
+        if vendor not in VENDOR_NAMES or not sku or not _keep_discovery(vendor, sku):
             continue
         published, estimates = _split_envelope(line.get("envelope") or {})
         named = _cpus_from_envelope(line.get("envelope") or {})
@@ -486,6 +515,14 @@ def _apply_stock(rows: dict, stock: dict) -> None:
         _fill(row["estimates"], estimates)
 
 
+def _keep_discovery(vendor: str, sku: str) -> bool:
+    from signals_hardware.catalog.hardware_class import cerebras_system
+
+    if vendor == "cerebras":
+        return cerebras_system(sku)
+    return True
+
+
 def _implication(row: dict) -> dict:
     from signals_hardware.catalog.implication import imply
 
@@ -494,15 +531,20 @@ def _implication(row: dict) -> dict:
 
 
 def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
-    implied = _implication(row)
+    from signals_hardware.catalog.hardware_class import SERVER, hardware_class
+
+    spec = hardware_class(row["vendor"], row["sku"])
+    implied = _implication(row) if spec.id == "server" else {"fields": {}, "drive_class": "", "basis": []}
     row["basis"] = implied["basis"]
     row["drive_class"] = implied["drive_class"]
-    if row["rental"]:
+    if spec.id != "server":
         for key in CHASSIS_FIELDS:
-            row["published"].pop(key, None)
-        row["estimates"] = {key: value for key, value in row["estimates"].items() if key in RENTAL_FIELDS}
-        row["inferred"] = {}
-        row["cpus"] = []
+            if key not in spec.fields:
+                row["published"].pop(key, None)
+        row["estimates"] = {key: value for key, value in row["estimates"].items() if key in spec.fields}
+        row["inferred"] = {key: value for key, value in row["inferred"].items() if key in spec.fields}
+        if spec.id == "rental":
+            row["cpus"] = []
     else:
         row["estimates"] = {key: value for key, value in row["estimates"].items() if key in CHASSIS_FIELDS}
         row["estimates"] = accept_estimates({"estimates": row["estimates"]})
@@ -515,23 +557,34 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
     saved = _stock_row(row, stock)
     assigned = (row["vendor"], row["sku"]) in roles
     fields, quality = score_facts(
-        row["published"], row["estimates"], rental=row["rental"], inferred=row["inferred"]
+        row["published"],
+        row["estimates"],
+        rental=spec.id == "rental",
+        inferred=row["inferred"],
+        applicable=spec.fields,
     )
     cpus = sorted(row.get("cpus") or [], key=lambda item: item.get("name") or "")
-    if row["rental"]:
+    if spec.id != "server":
         fields["cpus"] = {"status": "not_applicable"}
+        cpus = []
     elif cpus:
         fields["cpus"] = {"status": "published", "value": cpus}
     else:
         fields["cpus"] = {"status": "missing"}
     hidden = bool(row["hidden"])
+    physical = physical_label(fields, quality)
+    if spec.id != "server":
+        if physical.startswith("incomplete · "):
+            physical = physical.removeprefix("incomplete · ")
+        physical = f"{spec.label} · {physical}"
     return {
         "entity_id": row["entity_id"],
         "vendor": row["vendor"],
         "vendor_name": vendor_name(row["vendor"]),
         "sku": row["sku"],
         "name": row["name"],
-        "kind": "rental" if row["rental"] else "chassis",
+        "kind": spec.id,
+        "hardware_class": spec.owl,
         "origin": row["origin"],
         "source": row["source"],
         "known": row["known"],
@@ -549,7 +602,7 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         "basis": list(row.get("basis") or []),
         "drive_class": row.get("drive_class") or "",
         "fields": fields,
-        "physical": physical_label(fields, quality),
+        "physical": physical,
         "complete": quality["complete"],
         "published_complete": quality["published_complete"],
         "offerable": bool(quality["complete"] and not hidden),

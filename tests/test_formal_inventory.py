@@ -22,6 +22,7 @@ def test_massedcompute_is_a_complete_rental_and_not_a_chassis() -> None:
         "MassedCompute",
         "Tenstorrent",
         "Cerebras",
+        "VAST",
     }
     h100 = next(line for line in product["lines"] if line["sku"] == "gpu_1x_h100")
     assert h100["vendor"] == "massed"
@@ -194,6 +195,48 @@ def test_a_crawled_processor_name_is_not_an_estimate() -> None:
     assert line["fields"]["cores"]["status"] == "published"
     assert 24 in line["published"]["cores"]
     assert 32 not in line.get("estimates", {}).get("cores", [])
+
+
+def test_cerebras_blog_pages_are_not_server_chassis() -> None:
+    product = build_product(
+        previous={
+            "lines": [
+                {
+                    "origin": "discovery",
+                    "vendor": "cerebras",
+                    "sku": "cerebras-february-2026-highlights",
+                    "name": "February highlights",
+                }
+            ]
+        }
+    )
+    assert not any(row["vendor"] == "cerebras" and row["sku"] != "CS-3" for row in product["lines"])
+    cs3 = next(row for row in product["lines"] if row["sku"] == "CS-3")
+    assert cs3["kind"] == "disaggregated-inference"
+    assert cs3["hardware_class"] == "hw:DisaggregatedInferenceSystem"
+    assert cs3["fields"]["system_count"]["status"] == "missing"
+    assert cs3["fields"]["cores"]["status"] == "not_applicable"
+    assert cs3["physical"].startswith("disaggregated inference · ")
+
+
+def test_liqid_and_vast_use_their_own_fields() -> None:
+    product = build_product()
+    liqid = next(row for row in product["lines"] if row["sku"] == "ultrastack-mi350p-4")
+    assert liqid["kind"] == "composable-accelerator"
+    assert liqid["fields"]["gpu_count"] == {"status": "published", "value": 4}
+    assert liqid["fields"]["bays"]["status"] == "not_applicable"
+    assert liqid["fields"]["cores"]["status"] == "not_applicable"
+    vast = next(row for row in product["lines"] if row["sku"] == "ceres-v2")
+    assert vast["kind"] == "disaggregated-store"
+    assert vast["hardware_class"] == "hw:DisaggregatedStore"
+    assert vast["fields"]["supply_w"] == {"status": "published", "value": 850}
+    assert vast["fields"]["rack_u"] == {"status": "published", "value": 1}
+    assert vast["fields"]["capacity_pb"] == {"status": "inferred", "value": [1, 2]}
+    assert vast["fields"]["bays"]["status"] == "not_applicable"
+    galaxy = next(row for row in product["lines"] if row["sku"] == "galaxy-blackhole")
+    assert galaxy["kind"] == "accelerator"
+    assert galaxy["fields"]["dram_gb"]["status"] == "published"
+    assert galaxy["fields"]["cores"]["status"] == "not_applicable"
 
 
 def test_a_named_motherboard_and_drive_class_are_inferred() -> None:

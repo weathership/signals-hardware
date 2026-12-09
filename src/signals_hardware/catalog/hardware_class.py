@@ -1,0 +1,76 @@
+"""Hardware categories. Each class has its own specs.
+
+The Manchester twin is components/sdg-corpora/ontology/extensions/hardware-socket.omn.
+A server chassis is not a Cerebras system, a Liqid accelerator, or a VAST store.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class HardwareClass:
+    id: str
+    label: str
+    owl: str
+    fields: tuple[str, ...]
+
+
+SERVER = HardwareClass(
+    "server",
+    "server",
+    "hw:ServerChassis",
+    ("supply_w", "cores", "bays", "drives_tb", "rack_u"),
+)
+COMPOSABLE = HardwareClass(
+    "composable-accelerator",
+    "composable accelerator",
+    "hw:ComposableAccelerator",
+    ("gpu_count", "supply_w", "rack_u"),
+)
+INFERENCE = HardwareClass(
+    "disaggregated-inference",
+    "disaggregated inference",
+    "hw:DisaggregatedInferenceSystem",
+    ("system_count",),
+)
+STORE = HardwareClass(
+    "disaggregated-store",
+    "disaggregated store",
+    "hw:DisaggregatedStore",
+    ("supply_w", "rack_u", "capacity_pb"),
+)
+ACCELERATOR = HardwareClass(
+    "accelerator",
+    "accelerator",
+    "hw:AcceleratorSystem",
+    ("supply_w", "rack_u", "dram_gb"),
+)
+RENTAL = HardwareClass(
+    "rental",
+    "accelerator rental",
+    "hw:AcceleratorRental",
+    ("vram_gb",),
+)
+
+_BY_VENDOR = {
+    "colfax": SERVER,
+    "icc": SERVER,
+    "liqid": COMPOSABLE,
+    "cerebras": INFERENCE,
+    "vast": STORE,
+    "tenstorrent": ACCELERATOR,
+    "massed": RENTAL,
+}
+
+
+def hardware_class(vendor: str, sku: str = "") -> HardwareClass:
+    """The class for one listing. An unknown vendor stays a server chassis."""
+    del sku
+    return _BY_VENDOR.get(vendor, SERVER)
+
+
+def cerebras_system(sku: str) -> bool:
+    """The CS-3 is the hardware. A blog page is not."""
+    return sku.casefold() in {"cs-3"}

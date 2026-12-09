@@ -171,6 +171,7 @@ def page(payload: dict, notice: str = "") -> bytes:
         cpu_text = _cpu_text(row.get("cpus"))
         body.append(
             "<tr>"
+            f"<td>{escape(row.get('kind') or '')}</td>"
             f"<td>{escape(row.get('vendor_name') or row['vendor'])}</td>"
             f"<td class='mono'>{escape(row['sku'])}</td>"
             f"<td>{escape(row['name'])}</td>"
@@ -197,7 +198,7 @@ def page(payload: dict, notice: str = "") -> bytes:
     concealed = sum(1 for row in lines if row.get("hidden"))
     incomplete = sum(1 for row in lines if "missing " in str(row.get("physical") or ""))
     inferred = sum(1 for row in lines if "inferred ·" in str(row.get("physical") or ""))
-    listed = "".join(body) or "<tr><td colspan='13'>No vendor listings yet.</td></tr>"
+    listed = "".join(body) or "<tr><td colspan='14'>No vendor listings yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
     inner = f"""
@@ -226,7 +227,7 @@ def page(payload: dict, notice: str = "") -> bytes:
       </div>
       <p class="muted">The current projection of hardware_inventory. A row is a discovered listing, plus the allowable values its motherboard, processor class, or drive class implies. An inferred value is not an installed part. An estimate is not a published specification. On hand and lead time stay empty until a count or a quoted lead time exists.</p>
       <table>
-        <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr></thead>
+        <thead><tr><th>Class</th><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr></thead>
         <tbody>{listed}</tbody>
       </table>
     </div>
