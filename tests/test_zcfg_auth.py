@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from signals_hardware.app import serve
-from signals_hardware.catalog.zcfg_auth import apply, notice, view, worker_record
+from signals_hardware.catalog.zcfg_auth import OPEN, REQUIRED, apply, confirm_public, notice, view, worker_record
 from signals_hardware.store import MemoryStore
 
 
@@ -45,17 +45,97 @@ def test_require_sign_in_stays_off_until_the_provider_is_complete() -> None:
     )
     assert closed["enabled"] is True
     assert worker_record(closed)["enabled"] is True
-    assert notice(closed) == "Saved. zcfg will use this sign-in."
+    assert notice(closed) == "Saved."
     opened = apply(
         {"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": [""]},
         closed,
     )
     assert opened["enabled"] is False
     assert opened["github_client_secret"] == "super-secret"
-    assert notice(opened) == "Saved. zcfg will not require a sign-in."
+    assert notice(opened) == "Saved."
     legacy = view({"provider": "github", "github_client_id": "zcfg-client", "github_client_secret": "kept"})
     assert legacy["enabled"] is True
     assert "kept" not in str(legacy)
+
+
+def test_the_public_site_is_read_until_sign_in_is_required() -> None:
+    calls = {"n": 0}
+
+    def fetch(url):
+        calls["n"] += 1
+        assert url == "https://zcfg.zndx.org/"
+        if calls["n"] < 3:
+            return 200, '<main id="app"></main>'
+        return 401, "<p>A sign-in is required.</p>"
+
+    result = confirm_public(True, fetch=fetch, pause=0)
+    assert result["active"] is True
+    assert result["text"] == REQUIRED
+    assert calls["n"] == 3
+    opened = confirm_public(False, fetch=lambda url: (200, '<main id="app"></main>'), pause=0)
+    assert opened["text"] == OPEN
+
+
+def test_the_toggle_checks_the_public_site_without_replacing_the_page(monkeypatch) -> None:
+    import json
+
+    from signals_hardware.store import MemoryStore
+    import signals_hardware.app as appmod
+
+    store = MemoryStore()
+    store.save_zcfg_auth(
+        apply(
+            {
+                "provider": ["github"],
+                "github_client_id": ["zcfg-client"],
+                "github_client_secret": ["super-secret"],
+            },
+            None,
+        )
+    )
+    monkeypatch.setattr(appmod, "_auth_store", lambda: store)
+    monkeypatch.setattr("signals_hardware.catalog.zcfg_auth.publish", lambda record: "Saved.")
+    monkeypatch.setattr(
+        "signals_hardware.catalog.zcfg_auth.confirm_public",
+        lambda want, fetch=None, attempts=5, pause=0.4: {
+            "active": want,
+            "text": REQUIRED if want else OPEN,
+        },
+    )
+    monkeypatch.setattr(
+        "signals_hardware.catalog.zcfg_auth.read_public",
+        lambda fetch=None: {"active": False, "text": OPEN},
+    )
+
+    class Client:
+        def list_card_types(self):
+            return []
+
+    monkeypatch.setattr(appmod, "_client", lambda: Client())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/settings", timeout=2) as response:
+            page = response.read().decode()
+        assert 'id="sign-in-status"' in page
+        assert "Sign-in update is pending." in page
+        assert "/settings/authentication/sign-in" in page
+        with urlopen(f"http://127.0.0.1:{port}/settings/authentication/sign-in", timeout=2) as response:
+            current = json.loads(response.read().decode())
+        assert current == {"active": False, "text": OPEN}
+        request = Request(
+            f"http://127.0.0.1:{port}/settings/authentication/sign-in",
+            data=b"require_sign_in=1",
+            method="POST",
+        )
+        with urlopen(request, timeout=2) as response:
+            assert response.headers["Content-Type"].startswith("application/json")
+            changed = json.loads(response.read().decode())
+        assert changed == {"active": True, "text": REQUIRED}
+        assert store.zcfg_auth()["enabled"] is True
+        assert "super-secret" not in json.dumps(changed)
+    finally:
+        httpd.shutdown()
 
 
 def test_fusionauth_requires_an_https_issuer() -> None:

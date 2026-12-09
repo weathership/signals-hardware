@@ -352,6 +352,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, "text/html; charset=utf-8", self._landing_page())
             return
+        if path == "/settings/authentication/sign-in":
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            self._sign_in_status()
+            return
         if path == "/settings":
             if urlparse(self.path).query:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
@@ -446,6 +452,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/settings":
                 self._send(200, "text/html; charset=utf-8", self._save_settings(fields))
+                return
+            if path == "/settings/authentication/sign-in":
+                self._set_sign_in(fields)
                 return
             if path == "/settings/authentication":
                 self._send(200, "text/html; charset=utf-8", self._save_authentication(fields))
@@ -558,6 +567,59 @@ class Handler(BaseHTTPRequestHandler):
             notice = "Saved on this peer. The public site was not updated."
         return self._settings_page(notice=notice)
 
+    def _sign_in_status(self) -> None:
+        from signals_hardware.catalog.zcfg_auth import read_public
+
+        self._json(read_public())
+
+    def _set_sign_in(self, fields: dict) -> None:
+        from signals_hardware.catalog.zcfg_auth import UNCONFIRMED, AuthError, apply, confirm_public, publish
+
+        want = _sign_in_wanted(fields)
+        store = _auth_store()
+        current = store.zcfg_auth()
+        posted = {"require_sign_in": ["1" if want else "0"]}
+        if current and current.get("provider"):
+            posted["provider"] = [current["provider"]]
+        try:
+            record = apply(posted, current)
+        except AuthError as exc:
+            self._json({"active": False, "text": str(exc)})
+            return
+        store.save_zcfg_auth(record)
+        try:
+            publish(record)
+        except Exception:
+            pass
+        observed = confirm_public(want)
+        if observed["active"] is want:
+            self._json(observed)
+            return
+        if observed["active"] is None:
+            if current is not None:
+                store.save_zcfg_auth(current)
+                try:
+                    publish(current)
+                except Exception:
+                    pass
+            self._json({"active": bool(current and current.get("enabled")), "text": UNCONFIRMED})
+            return
+        corrected = apply(
+            {"require_sign_in": ["1" if observed["active"] else "0"], "provider": [record["provider"]]},
+            record,
+        )
+        store.save_zcfg_auth(corrected)
+        try:
+            publish(corrected)
+        except Exception:
+            pass
+        self._json(observed)
+
+    def _json(self, payload: dict) -> None:
+        import json
+
+        self._send(200, "application/json; charset=utf-8", json.dumps(payload).encode())
+
     def _inventory_page(self, notice: str = "") -> bytes:
         from signals_hardware.catalog.inventory import page as inventory_page
 
@@ -607,6 +669,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 _auth_store_singleton = None
+
+
+def _sign_in_wanted(fields: dict) -> bool:
+    raw = fields.get("require_sign_in")
+    if raw is None:
+        return False
+    values = [raw] if isinstance(raw, str) else list(raw)
+    return any(str(item).strip().lower() in {"1", "true", "on", "yes"} for item in values)
 
 
 def _auth_store():

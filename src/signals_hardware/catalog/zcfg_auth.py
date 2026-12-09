@@ -14,7 +14,12 @@ from urllib.parse import urlparse
 KV_NAMESPACE = "89fae495b0a74a848b301dff8358d846"
 KV_KEY = "github-app"
 CALLBACK = "https://zcfg.zndx.org/auth/callback"
+PUBLIC_SITE = "https://zcfg.zndx.org/"
 HOMEPAGE = "https://zcfg.zndx.org"
+PENDING = "Sign-in update is pending."
+REQUIRED = "Sign-in is required."
+OPEN = "Sign-in is not required."
+UNCONFIRMED = "The public site did not confirm the change."
 GITHUB_APP_NAME = "zcfg"
 GITHUB_APP_DESCRIPTION = "Sign-in for zcfg."
 PROVIDERS = ("github", "fusionauth")
@@ -123,9 +128,60 @@ def publish(record: dict, request=None) -> str:
 
 
 def notice(record: dict) -> str:
-    if record.get("enabled"):
-        return "Saved. zcfg will use this sign-in."
-    return "Saved. zcfg will not require a sign-in."
+    """The credential form saved. The public status line is a separate check."""
+    return "Saved."
+
+
+def interpret_public(status: int, body: str) -> bool | None:
+    """Whether the public page is actually requiring a sign-in."""
+    if status == 401 and "A sign-in is required" in body:
+        return True
+    if status == 200 and "A sign-in is required" not in body and 'id="app"' in body:
+        return False
+    return None
+
+
+def read_public(fetch=None) -> dict:
+    """The sign-in state of the public site. ``active`` is None when it cannot be read."""
+    getter = fetch or _fetch_public
+    try:
+        status, body = getter(PUBLIC_SITE)
+    except Exception:
+        return {"active": None, "text": UNCONFIRMED}
+    active = interpret_public(status, body if isinstance(body, str) else "")
+    if active is True:
+        return {"active": True, "text": REQUIRED}
+    if active is False:
+        return {"active": False, "text": OPEN}
+    return {"active": None, "text": UNCONFIRMED}
+
+
+def confirm_public(want: bool, fetch=None, attempts: int = 5, pause: float = 0.4) -> dict:
+    """Read the public site until it matches ``want``, or the attempts run out."""
+    import time
+
+    last = {"active": None, "text": UNCONFIRMED}
+    for attempt in range(attempts):
+        last = read_public(fetch)
+        if last["active"] is want:
+            return last
+        if attempt + 1 < attempts and pause:
+            time.sleep(pause)
+    return last
+
+
+def _fetch_public(url: str) -> tuple[int, str]:
+    import urllib.error
+    import urllib.request
+
+    request = urllib.request.Request(url, headers={"accept": "text/html", "user-agent": "zcfg-admin"})
+    try:
+        response = urllib.request.urlopen(request, timeout=5)
+    except urllib.error.HTTPError as exc:
+        response = exc
+    with response:
+        body = response.read(20000).decode("utf-8", "replace")
+        return response.status, body
 
 
 def _complete(row: dict) -> bool:

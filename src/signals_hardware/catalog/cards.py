@@ -229,6 +229,7 @@ def _authentication(auth: dict) -> str:
     body = (
         '<form method="post" action="/settings/authentication" class="flex flex-col gap-4">'
         + switch("require_sign_in", "Require sign-in", checked=bool(auth.get("enabled")))
+        + '<p id="sign-in-status" aria-live="polite">Checking the public site.</p>'
         + tabs(
             "provider",
             [
@@ -240,8 +241,47 @@ def _authentication(auth: dict) -> str:
         + fusion
         + button("Save authentication")
         + "</form>"
+        + _sign_in_script()
     )
     return layer_card("Authentication", body, section_id="authentication")
+
+
+def _sign_in_script() -> str:
+    return """
+<script>
+(function () {
+  var box = document.querySelector("input.kumo-switch-hit");
+  var status = document.getElementById("sign-in-status");
+  if (!box || !status) return;
+  var quiet = false;
+  function show(result) {
+    quiet = true;
+    status.textContent = result.text;
+    if (result.active === true || result.active === false) box.checked = result.active;
+    box.disabled = false;
+    quiet = false;
+  }
+  function send(want) {
+    status.textContent = "Sign-in update is pending.";
+    box.disabled = true;
+    fetch("/settings/authentication/sign-in", {
+      method: "POST",
+      headers: {"content-type": "application/x-www-form-urlencoded"},
+      body: "require_sign_in=" + (want ? "1" : "0")
+    }).then(function (response) { return response.json(); }).then(show).catch(function () {
+      show({active: null, text: "The public site did not confirm the change."});
+    });
+  }
+  box.addEventListener("change", function () {
+    if (quiet) return;
+    send(box.checked);
+  });
+  fetch("/settings/authentication/sign-in").then(function (response) {
+    return response.json();
+  }).then(show);
+})();
+</script>
+"""
 
 
 def _github_steps(auth: dict) -> str:
