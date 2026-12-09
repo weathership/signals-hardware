@@ -357,6 +357,21 @@ def test_the_workflows_refresh_the_formal_inventory() -> None:
     assert '"vendor": "massed"' not in seeds
 
 
+def test_the_inventory_page_leads_with_the_servers_we_rack() -> None:
+    body = page(build_product()).decode()
+    racked, other = body.split('id="other-hardware"', 1)
+    assert 'id="racked"' in racked
+    assert "What we rack" in racked
+    assert ">Colfax<" in racked
+    assert ">ICC<" in racked
+    assert "gpu_1x_h100" not in racked
+    assert "ceres-v2" not in racked
+    assert "CS-3" not in racked
+    assert "gpu_1x_h100" in other
+    assert "ceres-v2" in other
+    assert racked.find(">Colfax<") < racked.find(">ICC<")
+
+
 def test_the_inventory_page_names_the_product() -> None:
     body = page(build_product()).decode()
     assert PRODUCT_ID in body

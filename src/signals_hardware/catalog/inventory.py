@@ -144,63 +144,72 @@ def _envelope_text(envelope: dict | None) -> str:
     return ", ".join(parts)
 
 
+def _racked(row: dict) -> bool:
+    vendor = str(row.get("vendor") or "").lower()
+    name = str(row.get("vendor_name") or "")
+    return vendor in {"colfax", "icc"} or name in {"Colfax", "ICC"}
+
+
+def _row(row: dict) -> str:
+    from html import escape
+
+    on_hand = "" if row["on_hand"] is None else str(row["on_hand"])
+    lead = "" if row["lead_time_days"] is None else str(row["lead_time_days"])
+    return (
+        "<tr>"
+        f"<td>{escape(row.get('kind') or '')}</td>"
+        f"<td>{escape(row.get('vendor_name') or row['vendor'])}</td>"
+        f"<td class='mono'>{escape(row['sku'])}</td>"
+        f"<td>{escape(row['name'])}</td>"
+        f"<td>{escape(row['known'])}</td>"
+        f"<td>{'yes' if row['available'] else 'no'}</td>"
+        f"<td class='mono'>{escape(row['verified_at'])}</td>"
+        f"<td class='mono'>{on_hand}</td>"
+        f"<td class='mono'>{lead}</td>"
+        f"<td>{'yes' if row['assigned'] else 'no'}</td>"
+        f"<td>{'yes' if row.get('hidden') else 'no'}</td>"
+        f"<td class='mono'>{escape(_envelope_text(row.get('envelope')))}</td>"
+        f"<td>{escape(row.get('physical') or '')}</td>"
+        f"<td>{escape(_cpu_text(row.get('cpus')))}</td>"
+        "</tr>"
+    )
+
+
 def page(payload: dict, notice: str = "") -> bytes:
-    """High-level inventory. On hand and lead time render blank while unset."""
+    """High-level inventory. The servers we rack lead the page."""
     from html import escape
 
     from signals_hardware.shell import document
 
-    lines = sorted(
-        payload.get("lines") or [],
-        key=lambda row: (
-            0 if "inferred ·" in str(row.get("physical") or "") else 1 if str(row.get("physical") or "") in {"published"} or str(row.get("physical") or "").startswith("estimated") else 2,
-            row.get("vendor_name") or row.get("vendor") or "",
-            str(row.get("sku") or "").lower(),
-        ),
+    lines = list(payload.get("lines") or [])
+    racked = sorted(
+        (row for row in lines if _racked(row)),
+        key=lambda row: (0 if str(row.get("vendor") or "").lower() == "colfax" else 1, str(row.get("sku") or "").lower()),
+    )
+    others = sorted(
+        (row for row in lines if not _racked(row)),
+        key=lambda row: (str(row.get("vendor_name") or row.get("vendor") or ""), str(row.get("sku") or "").lower()),
     )
     vendors: dict[str, int] = {}
-    body = []
-    for row in lines:
+    for row in racked + others:
         vendors[row.get("vendor_name") or row["vendor"]] = vendors.get(row.get("vendor_name") or row["vendor"], 0) + 1
-        on_hand = "" if row["on_hand"] is None else str(row["on_hand"])
-        lead = "" if row["lead_time_days"] is None else str(row["lead_time_days"])
-        assigned = "yes" if row["assigned"] else "no"
-        hidden = "yes" if row.get("hidden") else "no"
-        envelope = _envelope_text(row.get("envelope"))
-        physical = row.get("physical") or ""
-        cpu_text = _cpu_text(row.get("cpus"))
-        body.append(
-            "<tr>"
-            f"<td>{escape(row.get('kind') or '')}</td>"
-            f"<td>{escape(row.get('vendor_name') or row['vendor'])}</td>"
-            f"<td class='mono'>{escape(row['sku'])}</td>"
-            f"<td>{escape(row['name'])}</td>"
-            f"<td>{escape(row['known'])}</td>"
-            f"<td>{'yes' if row['available'] else 'no'}</td>"
-            f"<td class='mono'>{escape(row['verified_at'])}</td>"
-            f"<td class='mono'>{escape(on_hand)}</td>"
-            f"<td class='mono'>{escape(lead)}</td>"
-            f"<td>{assigned}</td>"
-            f"<td>{hidden}</td>"
-            f"<td class='mono'>{escape(envelope)}</td>"
-            f"<td>{escape(physical)}</td>"
-            f"<td>{escape(cpu_text)}</td>"
-            "</tr>"
-        )
+    rail_order = sorted(vendors, key=lambda name: (0 if name == "Colfax" else 1 if name == "ICC" else 2, name))
     rail_items = "".join(
         "<li class='cog-rail-item'>"
         f"<div class='cog-rail-title'>{escape(vendor)}</div>"
-        f"<div class='cog-rail-meta'><span>{count}</span></div>"
+        f"<div class='cog-rail-meta'><span>{vendors[vendor]}</span></div>"
         "</li>"
-        for vendor, count in sorted(vendors.items())
+        for vendor in rail_order
     ) or "<div class='cog-rail-empty'>No vendor listings yet.</div>"
     unassigned = sum(1 for row in lines if not row["assigned"])
     concealed = sum(1 for row in lines if row.get("hidden"))
     incomplete = sum(1 for row in lines if "missing " in str(row.get("physical") or ""))
     inferred = sum(1 for row in lines if "inferred ·" in str(row.get("physical") or ""))
-    listed = "".join(body) or "<tr><td colspan='14'>No vendor listings yet.</td></tr>"
+    racked_rows = "".join(_row(row) for row in racked) or "<tr><td colspan='14'>No racked servers yet.</td></tr>"
+    other_rows = "".join(_row(row) for row in others) or "<tr><td colspan='14'>No other hardware yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
+    head = "<tr><th>Class</th><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr>"
     inner = f"""
 <div class="cog-page" id="cog-page">
   <aside class="cog-rail" aria-label="Vendors">
@@ -210,6 +219,16 @@ def page(payload: dict, notice: str = "") -> bytes:
   </aside>
   <section class="cog-main">
     {note}
+    <div class="cog-panel" id="racked">
+      <div class="cog-panel-head">
+        <h2>What we rack</h2>
+        <span class="muted">{len(racked)} Colfax and ICC servers</span>
+      </div>
+      <table>
+        <thead>{head}</thead>
+        <tbody>{racked_rows}</tbody>
+      </table>
+    </div>
     <div class="cog-stats" aria-label="Inventory totals">
       <div class="landing-stat"><div class="landing-stat-label">Listings</div><div class="landing-stat-value">{len(lines)}</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Vendors</div><div class="landing-stat-value">{len(vendors)}</div></div>
@@ -220,15 +239,15 @@ def page(payload: dict, notice: str = "") -> bytes:
       <div class="landing-stat"><div class="landing-stat-label">Inferred</div><div class="landing-stat-value">{inferred}</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Still missing</div><div class="landing-stat-value">{incomplete}</div></div>
     </div>
-    <div class="cog-panel">
+    <div class="cog-panel" id="other-hardware">
       <div class="cog-panel-head">
-        <h2>Inventory</h2>
+        <h2>Other hardware</h2>
         <span class="muted mono">{escape(PRODUCT_ID)} {verified}</span>
       </div>
-      <p class="muted">The current projection of hardware_inventory. A row is a discovered listing, plus the allowable values its motherboard, processor class, or drive class implies. An inferred value is not an installed part. An estimate is not a published specification. On hand and lead time stay empty until a count or a quoted lead time exists.</p>
+      <p class="muted">Liqid, VAST, Cerebras, Galaxy, and MassedCompute. Each class keeps its own fields. An inferred value is not an installed part. An estimate is not a published specification.</p>
       <table>
-        <thead><tr><th>Class</th><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr></thead>
-        <tbody>{listed}</tbody>
+        <thead>{head}</thead>
+        <tbody>{other_rows}</tbody>
       </table>
     </div>
   </section>
