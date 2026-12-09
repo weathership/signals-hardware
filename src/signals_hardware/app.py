@@ -380,14 +380,14 @@ class Handler(BaseHTTPRequestHandler):
             if urlparse(self.path).query:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
                 return
-            from signals_hardware.gis_proxy import read_upstream, tile_path
+            from signals_hardware.gis_proxy import read_upstream, tile_path, tile_response
 
             upstream = tile_path(path)
             if upstream is None:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
                 return
-            status, media, body = read_upstream(upstream)
-            self._send(status, media or "application/octet-stream", body)
+            status, media, body = tile_response(*read_upstream(upstream))
+            self._send(status, media, body)
             return
         if path in {"/", "/index.html"}:
             if urlparse(self.path).query:

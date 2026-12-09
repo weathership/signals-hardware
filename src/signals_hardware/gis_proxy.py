@@ -44,6 +44,13 @@ def tile_path(path: str) -> str | None:
     return f"{MARTIN}/{source}/{z}/{x}/{y}"
 
 
+def tile_response(status: int, media: str, body: bytes) -> tuple[int, str, bytes]:
+    """Martin uses 204 for a tile with no features. That is an empty tile."""
+    if status == 204:
+        return 200, "application/x-protobuf", b""
+    return status, media or "application/octet-stream", body
+
+
 def read_upstream(url: str, timeout: float = 20.0) -> tuple[int, str, bytes]:
     """GET one local GIS URL. The status, media type, and body come back as-is."""
     request = Request(url, headers={"User-Agent": "signals-hardware"})
