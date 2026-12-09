@@ -3,7 +3,7 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
-import { Badge, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
+import { Badge, ClipboardText, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
 import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
@@ -61,6 +61,20 @@ const NAV = `(function () {
     });
   }
   document.addEventListener("click", function (event) {
+    // ClipboardText is server HTML. Copy is wired here because the page is not hydrated.
+    var copy = event.target.closest && event.target.closest("[data-selection] button");
+    if (copy) {
+      event.preventDefault();
+      var field = copy.closest("[data-selection]");
+      var value = field ? field.getAttribute("data-selection") || "" : "";
+      if (value && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(function () {
+          copy.setAttribute("aria-label", "Copied");
+          window.setTimeout(function () { copy.setAttribute("aria-label", "Copy to clipboard"); }, 1500);
+        }).catch(function () {});
+      }
+      return;
+    }
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var link = event.target.closest && event.target.closest("a[href]");
     if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
@@ -82,6 +96,7 @@ function shell(title, node) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="/kumo.css">
+<style>[data-selection] > div{height:auto;min-height:2.25rem;align-items:flex-start;overflow:visible}[data-selection] .truncate{white-space:normal;overflow:visible;text-overflow:clip}</style>
 </head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
 }
 
@@ -188,6 +203,47 @@ const CIQ_AUTOMATION = [
   ["ascender", "Ascender Pro"],
 ];
 const CIQ = [...CIQ_ORCHESTRATION, ...CIQ_AUTOMATION];
+
+function selectionProjection(step, here, answer) {
+  const named = (slugs, rows) => slugs
+    .filter((slug) => here[slug])
+    .map((slug) => rows.find((row) => row[0] === slug)[1]);
+  const parts = [step.title];
+  if (here.weathership) parts.push("Weathership");
+  const cloudera = named(["awc", "base", "cai", "efm"], CLOUDERA);
+  if (cloudera.length) parts.push(`Cloudera: ${cloudera.join(", ")}`);
+  const operators = named(["cfm", "csa", "csm"], CLOUDERA);
+  if (operators.length) parts.push(`Operators: ${operators.join(", ")}`);
+  if (here.rlc) parts.push(RLC.find((row) => row[0] === here.rlc)[1]);
+  const orchestration = CIQ_ORCHESTRATION.filter(([slug]) => here[slug]).map((row) => row[1]);
+  if (orchestration.length) parts.push(`Orchestration: ${orchestration.join(", ")}`);
+  const automation = CIQ_AUTOMATION.filter(([slug]) => here[slug]).map((row) => row[1]);
+  if (automation.length) parts.push(`Automation: ${automation.join(", ")}`);
+  parts.push(`${here.racks} ${Number(here.racks) === 1 ? "rack" : "racks"}`);
+  const store = STORE.find((row) => row[0] === (here.material || "tb"));
+  if (store) parts.push(store[1]);
+  if (answer.driveTb) parts.push(`${answer.driveTb} TB drives`);
+  if (answer.cores) parts.push(`${answer.cores} cores`);
+  if (here.vastAllowed) parts.push("VAST");
+  if (here.liqid) {
+    const sized = ["Liqid"];
+    if (here.gpus) sized.push(`${here.gpus} GPUs`);
+    if (here.cxl) sized.push(`CXL ${here.cxl}`);
+    parts.push(sized.join(", "));
+  }
+  if (here.workstationAllowed) parts.push("Workstation");
+  if (here.dataScience) parts.push("Data science");
+  if (here.graphAnalysis) parts.push("Graph analysis");
+  if (here.postTraining) parts.push("Post-training");
+  if (here.flow) parts.push("Flow management");
+  if (here.cerebrasAllowed) parts.push("Cerebras");
+  if (here.galaxyAllowed) parts.push("Tenstorrent");
+  if (here.massed) {
+    const offer = MASSED.find((row) => row[0] === here.massed);
+    if (offer) parts.push(offer[1]);
+  }
+  return `${parts.join(". ")}.`;
+}
 
 function clouderaTitle(slug, step) {
   if (slug === "awc" || slug === "base") return "Available from the one million supported stop.";
@@ -1047,6 +1103,7 @@ function page(answer) {
     on: Number(here.cores || item.cores) === item.cores,
     label: item.tdp_w ? `${item.cores} cores, ${item.tdp_w} W` : `${item.cores} cores`,
   }));
+  const projection = selectionProjection(step, here, answer);
   return shell(step.title, <>
     <Brand />
     <Text variant="heading" size="lg" as="h1">{step.title}</Text>
@@ -1080,7 +1137,6 @@ function page(answer) {
         <div className="flex flex-wrap gap-2">
           {RLC.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, rlc: here.rlc === slug ? "" : slug })} on={here.rlc === slug} disabled={!rlcEnabled(slug, step)} title={rlcEnabled(slug, step) ? undefined : rlcTitle(slug)}>{label}</ChoiceLink>)}
         </div>
-        <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
         <Text as="h2" bold>Orchestration</Text>
         <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Orchestration">
           {CIQ_ORCHESTRATION.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]}>{label}</ChoiceLink>)}
@@ -1089,8 +1145,12 @@ function page(answer) {
         <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Automation">
           {CIQ_AUTOMATION.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]}>{label}</ChoiceLink>)}
         </div>
+        <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
         <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it. Prices are not published.</Text>
         <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI and Edge Management require CDP Base. The operators do not. On-premises rates are not published.</Text>
+        <div data-selection={projection}>
+          <ClipboardText text={projection} labels={{ copyAction: "Copy to clipboard" }} />
+        </div>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
         <Text as="h2" bold>How many racks</Text>

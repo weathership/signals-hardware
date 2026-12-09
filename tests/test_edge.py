@@ -101,7 +101,13 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert text.index(">Operators<") < text.index(">CIQ<")
     assert text.index(">CIQ<") < text.index(">Orchestration<")
     assert text.index(">Orchestration<") < text.index(">Automation<")
-    assert text.index(">Automation<") < text.index("How many racks")
+    assert text.index(">Automation<") < text.index("not on this bill")
+    assert text.index("not on this bill") < text.index("How many racks")
+    assert "selectionProjection(step, here, answer)" in text
+    assert "ClipboardText" in text
+    assert 'data-selection={projection}' in text
+    assert "navigator.clipboard.writeText" in text
+    assert "Copy to clipboard" in text
     assert ">Operating System<" not in text
     assert "Fuzzball" in text
     assert "Stratum Pro" in text
