@@ -73,10 +73,10 @@ VENDORS = (
         "name": "Liqid",
         "source": LIQID_URL,
         "known": (
-            "UltraStack AMD MI350P is a composable pool, not a server. "
+            "UltraStack AMD MI350P is a composable GPU pool, not a server. "
             "The size card is 4, 10, 20, or 30 GPUs. Rack space, HBM3E, and a 4-week lead time are stated. "
             f"The 4-GPU card estimates system power at {LIQID_4_GPU_W:,} W and lists {money(liqid_msrp_cents(4))}. "
-            "The GPUs associate with the included server."
+            "SmartStack 10, 20, and 40 pool CXL memory through the EX-5410C chassis, the FX-5015C switch, and the HX-5160C-1C HBA."
         ),
     },
     {

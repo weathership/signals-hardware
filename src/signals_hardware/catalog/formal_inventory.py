@@ -282,12 +282,12 @@ def build_product(snapshot=None, stock=None, massed=None, discovery=None, previo
     from signals_hardware.catalog.inventory import role_assignments
 
     roles = role_assignments()
-    from signals_hardware.catalog.liqid import is_config
+    from signals_hardware.catalog.liqid import is_listing
 
     lines = [
         _finish(row, snapshot.captured_at, held, roles)
         for row in rows.values()
-        if row["vendor"] != "liqid" or is_config(row["sku"])
+        if row["vendor"] != "liqid" or is_listing(row["sku"])
     ]
     lines.sort(key=lambda item: (item["vendor"], item["sku"].lower(), item["name"]))
     quality = _rollup(lines)
@@ -480,13 +480,17 @@ def _add_class_lines(rows: dict) -> None:
 
 
 def _add_liqid_card(rows: dict) -> None:
-    """The four UltraStack sizes. Each one is a composable pool, not a server."""
-    from signals_hardware.catalog.liqid import CONFIGS, apply_config, sku_for
+    """UltraStack sizes and the CXL memory parts. None of these is a server."""
+    from signals_hardware.catalog.liqid import CONFIGS, apply_config, apply_memory, memory_skus, sku_for
 
     for spec in CONFIGS:
         row = _ensure(rows, "liqid", sku_for(spec["gpus"]), "captured")
         row["workflows"].add("hardware_catalog_space")
         apply_config(row)
+    for sku in memory_skus():
+        row = _ensure(rows, "liqid", sku, "captured")
+        row["workflows"].add("hardware_catalog_space")
+        apply_memory(row)
 
 
 def _add_massed(rows: dict, record: dict | None) -> None:
@@ -603,9 +607,9 @@ def _keep_discovery(vendor: str, sku: str, name: str = "") -> bool:
     if vendor == "icc":
         return is_server(sku, name)
     if vendor == "liqid":
-        from signals_hardware.catalog.liqid import is_config
+        from signals_hardware.catalog.liqid import is_listing
 
-        return is_config(sku)
+        return is_listing(sku)
     return True
 
 
@@ -632,9 +636,10 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         if spec.id == "rental":
             row["cpus"] = []
         if row["vendor"] == "liqid":
-            from signals_hardware.catalog.liqid import apply_config
+            from signals_hardware.catalog.liqid import apply_config, apply_memory
 
             apply_config(row)
+            apply_memory(row)
     else:
         row["estimates"] = {key: value for key, value in row["estimates"].items() if key in CHASSIS_FIELDS}
         row["estimates"] = accept_estimates({"estimates": row["estimates"]})

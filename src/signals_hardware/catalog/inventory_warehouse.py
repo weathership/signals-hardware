@@ -129,9 +129,9 @@ def project(rows: list[dict]) -> list[dict]:
             if not is_server(sku, str(row.get("name") or "")):
                 continue
         if vendor == "liqid":
-            from signals_hardware.catalog.liqid import is_config
+            from signals_hardware.catalog.liqid import is_listing
 
-            if not is_config(sku):
+            if not is_listing(sku):
                 continue
         key = (vendor, sku)
         previous = latest.get(key)

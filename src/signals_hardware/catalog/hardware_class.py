@@ -53,6 +53,24 @@ RENTAL = HardwareClass(
     "hw:AcceleratorRental",
     ("vram_gb",),
 )
+MEMORY = HardwareClass(
+    "composable-memory",
+    "composable memory",
+    "hw:ComposableMemory",
+    ("rack_u", "supply_w"),
+)
+HBA = HardwareClass(
+    "cxl-hba",
+    "CXL HBA",
+    "hw:CxlHostBusAdapter",
+    ("supply_w",),
+)
+LIQID = HardwareClass(
+    "composable",
+    "composable infrastructure",
+    "hw:ComposableInfrastructure",
+    (),
+)
 
 _BY_VENDOR = {
     "colfax": SERVER,
@@ -67,7 +85,15 @@ _BY_VENDOR = {
 
 def hardware_class(vendor: str, sku: str = "") -> HardwareClass:
     """The class for one listing. An unknown vendor stays a server chassis."""
-    del sku
+    if vendor == "liqid":
+        if not sku:
+            return LIQID
+        from signals_hardware.catalog.liqid import memory_for
+
+        spec = memory_for(sku)
+        if spec is not None:
+            return HBA if spec.get("kind") == "hba" else MEMORY
+        return COMPOSABLE
     return _BY_VENDOR.get(vendor, SERVER)
 
 

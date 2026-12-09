@@ -243,13 +243,9 @@ def test_liqid_and_vast_use_their_own_fields() -> None:
         }
     )
     liqid = [row for row in product["lines"] if row["vendor"] == "liqid"]
-    assert [row["sku"] for row in liqid] == [
-        "ultrastack-mi350p-10",
-        "ultrastack-mi350p-20",
-        "ultrastack-mi350p-30",
-        "ultrastack-mi350p-4",
-    ]
-    four = liqid[-1]
+    assert "abaco" not in {row["sku"] for row in liqid}
+    four = next(row for row in liqid if row["sku"] == "ultrastack-mi350p-4")
+    ten = next(row for row in liqid if row["sku"] == "ultrastack-mi350p-10")
     assert four["kind"] == "composable-accelerator"
     assert four["fields"]["gpu_count"] == {"status": "published", "value": 4}
     assert four["fields"]["rack_u"] == {"status": "published", "value": 6}
@@ -261,7 +257,6 @@ def test_liqid_and_vast_use_their_own_fields() -> None:
         "4× MI350P · 1 Gen5 chassis · 1 expander · server included · "
         "576 GB HBM3E · 6U · estimated 4.95 kW · 4 weeks"
     )
-    ten = liqid[0]
     assert ten["fields"]["rack_u"] == {"status": "published", "value": 6}
     assert ten["fields"]["supply_w"] == {"status": "estimated", "value": 8550}
     assert "1.44 TB HBM3E" in ten["physical"]
@@ -271,6 +266,31 @@ def test_liqid_and_vast_use_their_own_fields() -> None:
     assert "4.32 TB HBM3E" in thirty["physical"]
     assert "estimated 24.15 kW" in thirty["physical"]
     assert "4 weeks" in thirty["physical"]
+    stack = next(row for row in liqid if row["sku"] == "smartstack-10")
+    assert stack["kind"] == "composable-memory"
+    assert stack["fields"]["rack_u"] == {"status": "published", "value": 5}
+    assert stack["fields"]["supply_w"]["status"] == "missing"
+    assert stack["fields"]["cores"]["status"] == "not_applicable"
+    assert stack["physical"] == (
+        "10 modules · 80 DIMM · 8× 128 GB DDR5 · 5 hosts · up to 10 TB · "
+        "1× EX-5410C · 1× Director · 5U · LIQID Matrix"
+    )
+    large = next(row for row in liqid if row["sku"] == "smartstack-40")
+    assert large["fields"]["rack_u"]["value"] == 19
+    assert "4× EX-5410C" in large["physical"]
+    assert "2× FX-5015C" in large["physical"]
+    chassis = next(row for row in liqid if row["sku"] == "ex-5410c")
+    assert chassis["fields"]["rack_u"] == {"status": "published", "value": 4}
+    assert chassis["fields"]["supply_w"]["status"] == "missing"
+    assert "1500/3000 W" in chassis["physical"]
+    switch = next(row for row in liqid if row["sku"] == "fx-5015c")
+    assert "300 W typical" in switch["physical"]
+    assert switch["fields"]["supply_w"]["status"] == "missing"
+    hba = next(row for row in liqid if row["sku"] == "hx-5160c-1c")
+    assert hba["kind"] == "cxl-hba"
+    assert hba["fields"]["supply_w"] == {"status": "published", "value": 27}
+    assert hba["fields"]["rack_u"]["status"] == "not_applicable"
+    assert "27 W max" in hba["physical"]
     vast = next(row for row in product["lines"] if row["sku"] == "ceres-v2")
     assert vast["kind"] == "disaggregated-store"
     assert vast["hardware_class"] == "hw:DisaggregatedStore"
