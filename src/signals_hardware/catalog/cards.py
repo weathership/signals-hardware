@@ -228,7 +228,7 @@ def _authentication(auth: dict) -> str:
     )
     body = (
         '<form method="post" action="/settings/authentication" class="flex flex-col gap-4">'
-        + switch("enabled", "Require sign-in", checked=bool(auth.get("enabled")))
+        + switch("require_sign_in", "Require sign-in", checked=bool(auth.get("enabled")))
         + tabs(
             "provider",
             [

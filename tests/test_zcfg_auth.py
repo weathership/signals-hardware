@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from signals_hardware.app import serve
-from signals_hardware.catalog.zcfg_auth import apply, view, worker_record
+from signals_hardware.catalog.zcfg_auth import apply, notice, view, worker_record
 from signals_hardware.store import MemoryStore
 
 
@@ -29,7 +29,7 @@ def test_require_sign_in_stays_off_until_the_provider_is_complete() -> None:
     assert saved["enabled"] is False
     assert worker_record(saved)["enabled"] is False
     try:
-        apply({"provider": ["github"], "enabled": ["1"], "github_client_id": ["zcfg-client"]}, saved)
+        apply({"provider": ["github"], "require_sign_in": ["1"], "github_client_id": ["zcfg-client"]}, saved)
     except ValueError as exc:
         assert "secret" in str(exc)
     else:
@@ -37,7 +37,7 @@ def test_require_sign_in_stays_off_until_the_provider_is_complete() -> None:
     closed = apply(
         {
             "provider": ["github"],
-            "enabled": ["1"],
+            "require_sign_in": ["1"],
             "github_client_id": ["zcfg-client"],
             "github_client_secret": ["super-secret"],
         },
@@ -45,12 +45,14 @@ def test_require_sign_in_stays_off_until_the_provider_is_complete() -> None:
     )
     assert closed["enabled"] is True
     assert worker_record(closed)["enabled"] is True
+    assert notice(closed) == "Saved. zcfg will use this sign-in."
     opened = apply(
         {"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": [""]},
         closed,
     )
     assert opened["enabled"] is False
     assert opened["github_client_secret"] == "super-secret"
+    assert notice(opened) == "Saved. zcfg will not require a sign-in."
     legacy = view({"provider": "github", "github_client_id": "zcfg-client", "github_client_secret": "kept"})
     assert legacy["enabled"] is True
     assert "kept" not in str(legacy)
@@ -106,7 +108,7 @@ def test_a_saved_secret_is_still_there_on_the_next_read(monkeypatch) -> None:
         body = urlencode(
             {
                 "provider": "github",
-                "enabled": "1",
+                "require_sign_in": "1",
                 "github_client_id": "zcfg-client",
                 "github_client_secret": "super-secret",
             }
@@ -169,6 +171,8 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
         assert "Signed in as" not in page
         assert "active GitHub CLI account" not in page
         assert "Require sign-in" in page
+        assert 'name="require_sign_in"' in page
+        assert 'class="kumo-switch-hit"' in page
         github, fusion = page.split('class="auth-panel" data-provider="fusionauth"', 1)
         assert "Create GitHub App" in github
         assert "https://github.com/settings/apps/new" in github

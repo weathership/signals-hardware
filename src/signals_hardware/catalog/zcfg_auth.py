@@ -66,7 +66,7 @@ def apply(fields: dict, current: dict | None) -> dict:
     issuer = _issuer(_first(fields, "issuer") or saved["issuer"])
     fusion_id = _first(fields, "fusionauth_client_id") or saved["fusionauth_client_id"]
     fusion_secret = _first(fields, "fusionauth_client_secret") or saved["fusionauth_client_secret"]
-    enabled = _flag(fields, "enabled")
+    enabled = _flag(fields, "require_sign_in")
     draft = {
         "provider": provider,
         "github_client_id": github_id,
@@ -119,6 +119,10 @@ def publish(record: dict, request=None) -> str:
     )
     call = request or _put
     call(url, token, body)
+    return notice(record)
+
+
+def notice(record: dict) -> str:
     if record.get("enabled"):
         return "Saved. zcfg will use this sign-in."
     return "Saved. zcfg will not require a sign-in."

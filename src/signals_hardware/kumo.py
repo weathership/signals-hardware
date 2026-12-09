@@ -167,13 +167,13 @@ def choices(name: str, legend: str, rows: list[tuple[str, str, bool, str]]) -> s
 
 
 def switch(name: str, label: str, *, checked: bool = False) -> str:
-    """A Kumo switch. The checkbox value is 1. An unchecked switch is omitted from the post."""
+    """A Kumo switch. The checkbox covers the track so a tap checks the control that is submitted."""
     mark = " checked" if checked else ""
     return (
-        '<label class="relative m-0 inline-flex cursor-pointer items-center gap-2">'
-        f'<input class="sr-only" type="checkbox" role="switch" name="{escape(name)}" value="1"{mark}>'
+        '<label class="kumo-switch-label relative m-0 inline-flex cursor-pointer items-center gap-2">'
         '<span class="kumo-switch relative inline-flex items-center border-none bg-kumo-recessed p-0 ring ring-kumo-line" aria-hidden="true">'
         '<span class="kumo-switch-thumb absolute bg-kumo-base"></span></span>'
+        f'<input class="kumo-switch-hit" type="checkbox" role="switch" name="{escape(name)}" value="1"{mark}>'
         f'<span class="text-base font-medium text-kumo-default">{escape(label)}</span></label>'
     )
 

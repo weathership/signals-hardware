@@ -99,16 +99,21 @@ label:has(input:focus-visible) > .kumo-box { outline: 2px solid var(--color-kumo
   color: var(--text-color-kumo-inverse);
   background: var(--color-kumo-contrast);
 }
-.kumo-switch { width: 2.25rem; height: 1.125rem; border-radius: 5px; }
+.kumo-switch { width: 2.25rem; height: 1.125rem; border-radius: 5px; flex: none; }
 .kumo-switch-thumb {
   top: 0; bottom: 0; left: 0; width: 1.125rem; border-radius: 5px;
   box-shadow: 0 0 1px 0.5px var(--color-kumo-shadow-edge), 0 1px 2px var(--color-kumo-shadow-drop);
 }
-label:has(input[name="enabled"]:checked) > .kumo-switch {
+.kumo-switch-hit {
+  position: absolute; left: 0; top: 0; z-index: 1;
+  width: 2.25rem; height: 1.125rem; margin: 0; padding: 0;
+  opacity: 0; cursor: pointer;
+}
+label:has(input.kumo-switch-hit:checked) > .kumo-switch {
   background: var(--color-kumo-brand);
   box-shadow: 0 0 0 1px var(--color-kumo-brand);
 }
-label:has(input[name="enabled"]:checked) > .kumo-switch > .kumo-switch-thumb { left: 1.125rem; }
+label:has(input.kumo-switch-hit:checked) > .kumo-switch > .kumo-switch-thumb { left: 1.125rem; }
 label.kumo-tab:has(input:checked) {
   color: var(--text-color-kumo-default);
   background: var(--color-kumo-base);
