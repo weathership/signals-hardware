@@ -152,6 +152,51 @@ def _vendor(row: dict) -> str:
 _APP_ORDER = ("colfax", "icc", "liqid", "vast", "cerebras", "tenstorrent", "massed")
 
 
+def _cpu_detail(row: dict) -> str:
+    from html import escape
+
+    from signals_hardware.catalog.cpu_spec import spec_line
+
+    specs = row.get("cpu_specs")
+    if not specs and isinstance(row.get("cpus"), list):
+        specs = [item for item in row["cpus"] if isinstance(item, dict) and item.get("model")]
+    if specs:
+        lines = "<br>".join(escape(spec_line(item)) for item in specs)
+        return f'<div class="text-sm text-kumo-subtle">{lines}</div>'
+    cpus = _cpu_text(row.get("cpus"))
+    if not cpus:
+        return ""
+    return f'<div class="text-sm text-kumo-subtle">{escape(cpus)}</div>'
+
+
+def _attach_stored_cpus(lines: list[dict]) -> None:
+    """Warehouse rows carry CPU names. The spec rows live in Postgres."""
+    if any(isinstance(row.get("cpus"), list) for row in lines):
+        return
+    try:
+        from signals_hardware.store import open_store
+
+        store = open_store()
+    except Exception:
+        return
+    for row in lines:
+        vendor = str(row.get("vendor") or "")
+        sku = str(row.get("sku") or "")
+        specs = []
+        for ident in (
+            str(row.get("entity_id") or ""),
+            f"signals-hardware:{vendor}:{sku}",
+            f"signals-hardware:{vendor}:{sku.lower()}",
+        ):
+            if not ident:
+                continue
+            specs = store.cpus_for(ident)
+            if specs:
+                break
+        if specs:
+            row["cpu_specs"] = specs
+
+
 def _lines(rows: list[dict]) -> str:
     from html import escape
 
@@ -161,8 +206,7 @@ def _lines(rows: list[dict]) -> str:
         return text("None listed.", variant="secondary")
     body = []
     for row in sorted(rows, key=lambda item: str(item.get("sku") or "").lower()):
-        cpus = _cpu_text(row.get("cpus"))
-        detail = f'<div class="text-sm text-kumo-subtle">{escape(cpus)}</div>' if cpus else ""
+        detail = _cpu_detail(row)
         body.append(
             "<tr>"
             f"<td class='mono'>{escape(str(row.get('sku') or ''))}</td>"
@@ -197,6 +241,7 @@ def page(payload: dict, notice: str = "") -> bytes:
     from signals_hardware.shell import app_page_body, document
 
     lines = list(payload.get("lines") or [])
+    _attach_stored_cpus(lines)
     apps = []
     for key, title, rows in _apps(lines):
         spec = hardware_class(key)

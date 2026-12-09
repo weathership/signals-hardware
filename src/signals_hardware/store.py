@@ -74,6 +74,28 @@ CREATE TABLE IF NOT EXISTS comments (
   body text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS cpu_specs (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  family text NOT NULL,
+  model text NOT NULL,
+  architecture text,
+  codename text,
+  cores integer NOT NULL,
+  threads integer,
+  tdp_w integer,
+  base_mhz integer,
+  cache_mb numeric,
+  memory_mhz integer,
+  max_memory_tb integer,
+  sockets integer
+);
+CREATE TABLE IF NOT EXISTS server_cpus (
+  server_id text NOT NULL,
+  cpu_id text NOT NULL REFERENCES cpu_specs(id),
+  quantity integer,
+  PRIMARY KEY (server_id, cpu_id)
+);
 """
 
 
@@ -110,6 +132,8 @@ class MemoryStore:
         self._facilities: dict[str, dict] = {}
         self._messages: dict[tuple[str, str], bytes] = {}
         self._inventory: dict[str, dict] = {}
+        self._cpus: dict[str, dict] = {}
+        self._server_cpus: dict[str, dict[str, int | None]] = {}
         self._zcfg_auth: dict | None = None
         self._card_types: list[dict] | None = None
 
@@ -222,6 +246,42 @@ class MemoryStore:
         }
         current["envelope"] = dict(envelope)
         self._inventory[entity_id] = current
+
+    def save_cpu(self, spec: dict) -> None:
+        self._cpus[spec["id"]] = {
+            key: spec.get(key)
+            for key in (
+                "id",
+                "name",
+                "family",
+                "model",
+                "architecture",
+                "codename",
+                "cores",
+                "threads",
+                "tdp_w",
+                "base_mhz",
+                "cache_mb",
+                "memory_mhz",
+                "max_memory_tb",
+                "sockets",
+            )
+        }
+
+    def replace_server_cpus(self, server_id: str, pairs: list[tuple[str, int | None]]) -> None:
+        self._server_cpus[server_id] = {cpu_id: quantity for cpu_id, quantity in pairs}
+
+    def cpus_for(self, server_id: str) -> list[dict]:
+        linked = self._server_cpus.get(server_id) or {}
+        rows = []
+        for cpu_id, quantity in linked.items():
+            spec = self._cpus.get(cpu_id)
+            if spec is None:
+                continue
+            row = dict(spec)
+            row["quantity"] = quantity
+            rows.append(row)
+        return sorted(rows, key=lambda item: (item.get("family") or "", item.get("model") or ""))
 
     def zcfg_auth(self) -> dict | None:
         return None if self._zcfg_auth is None else dict(self._zcfg_auth)
@@ -519,6 +579,93 @@ class PostgresStore:
                 """,
                 (entity_id, json.dumps(envelope)),
             )
+
+    def save_cpu(self, spec: dict) -> None:
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO cpu_specs (
+                  id, name, family, model, architecture, codename,
+                  cores, threads, tdp_w, base_mhz, cache_mb, memory_mhz,
+                  max_memory_tb, sockets
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (id) DO UPDATE SET
+                  name = EXCLUDED.name,
+                  family = EXCLUDED.family,
+                  model = EXCLUDED.model,
+                  architecture = EXCLUDED.architecture,
+                  codename = EXCLUDED.codename,
+                  cores = EXCLUDED.cores,
+                  threads = EXCLUDED.threads,
+                  tdp_w = EXCLUDED.tdp_w,
+                  base_mhz = EXCLUDED.base_mhz,
+                  cache_mb = EXCLUDED.cache_mb,
+                  memory_mhz = EXCLUDED.memory_mhz,
+                  max_memory_tb = EXCLUDED.max_memory_tb,
+                  sockets = EXCLUDED.sockets
+                """,
+                (
+                    spec["id"],
+                    spec["name"],
+                    spec["family"],
+                    spec["model"],
+                    spec.get("architecture"),
+                    spec.get("codename"),
+                    int(spec["cores"]),
+                    spec.get("threads"),
+                    spec.get("tdp_w"),
+                    spec.get("base_mhz"),
+                    spec.get("cache_mb"),
+                    spec.get("memory_mhz"),
+                    spec.get("max_memory_tb"),
+                    spec.get("sockets"),
+                ),
+            )
+
+    def replace_server_cpus(self, server_id: str, pairs: list[tuple[str, int | None]]) -> None:
+        with self._conn() as conn:
+            conn.execute("DELETE FROM server_cpus WHERE server_id = %s", (server_id,))
+            for cpu_id, quantity in pairs:
+                conn.execute(
+                    "INSERT INTO server_cpus (server_id, cpu_id, quantity) VALUES (%s, %s, %s)",
+                    (server_id, cpu_id, quantity),
+                )
+
+    def cpus_for(self, server_id: str) -> list[dict]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT s.id, s.name, s.family, s.model, s.architecture, s.codename,
+                       s.cores, s.threads, s.tdp_w, s.base_mhz, s.cache_mb, s.memory_mhz,
+                       s.max_memory_tb, s.sockets, l.quantity
+                FROM server_cpus l
+                JOIN cpu_specs s ON s.id = l.cpu_id
+                WHERE l.server_id = %s
+                ORDER BY s.family, s.model
+                """,
+                (server_id,),
+            ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "name": row[1],
+                "family": row[2],
+                "model": row[3],
+                "architecture": row[4],
+                "codename": row[5],
+                "cores": row[6],
+                "threads": row[7],
+                "tdp_w": row[8],
+                "base_mhz": row[9],
+                "cache_mb": row[10],
+                "memory_mhz": row[11],
+                "max_memory_tb": row[12],
+                "sockets": row[13],
+                "quantity": row[14],
+            }
+            for row in rows
+        ]
 
     def zcfg_auth(self) -> dict | None:
         with self._conn() as conn:

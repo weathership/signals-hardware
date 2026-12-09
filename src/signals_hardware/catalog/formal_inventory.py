@@ -71,6 +71,14 @@ def cpu_part(name: str) -> dict | None:
     count = _LEADING_COUNT.match(text)
     if count:
         part["quantity"] = int(count.group(1))
+    from signals_hardware.catalog.cpu_spec import parse_cpu
+
+    full = parse_cpu(text)
+    if full:
+        part.update(full)
+        if count:
+            part["quantity"] = int(count.group(1))
+        return part
     from signals_hardware.catalog.vendor_gather import _spec_pairs
 
     specs = {row["label"]: row["value"] for row in _spec_pairs(text)}
@@ -249,6 +257,7 @@ def build_product(snapshot=None, stock=None, massed=None, discovery=None, previo
     _add_liqid_card(rows)
     _add_massed(rows, massed)
     _add_discovery(rows, discovery, previous)
+    _restore_cpus(rows, previous)
     _apply_stock(rows, held)
     from signals_hardware.catalog.inventory import role_assignments
 
@@ -289,14 +298,17 @@ def refresh(store=None, discovery=None, path: Path | None = None) -> dict:
     from signals_hardware.catalog.compose import load_shelf
 
     held: dict = {}
-    if store is not None:
-        held = store.inventory_stock()
+    opened = store
+    if opened is not None:
+        held = opened.inventory_stock()
     else:
         try:
             from signals_hardware.store import open_store
 
-            held = open_store().inventory_stock()
+            opened = open_store()
+            held = opened.inventory_stock()
         except Exception:
+            opened = None
             held = {}
     document = build_product(
         load_shelf(),
@@ -305,6 +317,13 @@ def refresh(store=None, discovery=None, path: Path | None = None) -> dict:
         discovery,
         read_product(path),
     )
+    if opened is not None:
+        from signals_hardware.catalog.cpu_spec import land_cpus
+
+        try:
+            document["cpus"] = land_cpus(opened, document["lines"])
+        except Exception as exc:
+            document["cpus"] = {"status": "unavailable", "reason": type(exc).__name__}
     write_product(document, path)
     from signals_hardware.catalog.inventory_warehouse import capture_rows, epoch_hour, land
 
@@ -759,6 +778,24 @@ def _add_snapshot_cpus(rows: dict, snapshot) -> None:
         _add_cpu(row, part)
         if part.get("cores"):
             _note_cores(row, [part["cores"]])
+
+
+def _restore_cpus(rows: dict, previous: dict | None) -> None:
+    """CPU options already captured on a server stay with that server."""
+    for line in (previous or {}).get("lines") or []:
+        vendor = str(line.get("vendor") or "")
+        sku = str(line.get("sku") or "")
+        row = rows.get((vendor, sku.lower()))
+        if row is None:
+            continue
+        for item in line.get("cpus") or []:
+            raw = item.get("name") if isinstance(item, dict) else item
+            part = cpu_part(str(raw or ""))
+            if not part:
+                continue
+            if isinstance(item, dict) and item.get("quantity") and "quantity" not in part:
+                part["quantity"] = item["quantity"]
+            _add_cpu(row, part)
 
 
 def _add_cpu(row: dict, part: dict) -> None:
