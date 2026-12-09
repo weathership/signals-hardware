@@ -1025,7 +1025,6 @@ function page(answer) {
           {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title} fill>{choice.label}</ChoiceLink>)}
         </div>
         <Text>{step.story}</Text>
-        <Text as="h2" bold>Weathership</Text>
         <div className="flex flex-nowrap gap-2 overflow-x-auto">
           <ChoiceLink href={pathFor({ ...here, weathership: !here.weathership })} on={here.weathership}>Weathership</ChoiceLink>
         </div>
@@ -1037,7 +1036,7 @@ function page(answer) {
             return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
           })}
         </div>
-        <Text as="h2" bold><Link href="https://docs.cloudera.com/?tab=kubernetes-operators" target="_blank" rel="noopener noreferrer">Operators <Link.ExternalIcon /></Link></Text>
+        <Text as="h2" bold>Operators</Text>
         <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Operators">
           {["cfm", "csa", "csm"].map((slug) => {
             const label = CLOUDERA.find((row) => row[0] === slug)[1];
@@ -1045,12 +1044,12 @@ function page(answer) {
             return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
           })}
         </div>
-        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI, Edge Management, and the operators require CDP Base. On-premises rates are not published.</Text>
-        <Text as="h2" bold>CIQ Rocky Linux</Text>
+        <Text as="h2" bold>CIQ</Text>
         <div className="flex flex-wrap gap-2">
           {RLC.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, rlc: here.rlc === slug ? "" : slug })} on={here.rlc === slug} disabled={!rlcEnabled(slug, step)} title={rlcEnabled(slug, step) ? undefined : rlcTitle(slug)}>{label}</ChoiceLink>)}
         </div>
         <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
+        <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI, Edge Management, and the operators require CDP Base. On-premises rates are not published.</Text>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
         <Text as="h2" bold>How many racks</Text>

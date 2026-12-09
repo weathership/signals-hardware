@@ -89,18 +89,21 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "Exabytes" in text
     assert "2 PB and up" not in text
     assert text.index("Software budget") < text.index(">Cloudera<")
-    assert text.index(">Cloudera<") < text.index("CIQ Rocky Linux")
-    assert text.index("CIQ Rocky Linux") < text.index("How many racks")
+    assert text.index(">Cloudera<") < text.index(">CIQ<")
+    assert text.index(">CIQ<") < text.index("How many racks")
+    assert "CIQ Rocky Linux" not in text
     assert "CDP Base" in text
     assert '["csm", "CSM"]' in text
     assert "CSM operator" not in text
     assert "Cloudera Streaming Analytics" not in text
-    assert "kubernetes-operators" in text
-    assert text.index(">Cloudera<") < text.index(">Operators")
+    assert "kubernetes-operators" not in text
+    assert text.index(">Cloudera<") < text.index(">Operators<")
+    assert text.index(">Operators<") < text.index(">CIQ<")
     assert "edge-management.html" in text
     assert "Available above two million." in text
     assert "step.millions > 2" in text
     assert "baseRequired(step)" not in text
+    assert ">Weathership</Text>" not in text
     assert text.index(">Weathership<") < text.index(">Cloudera<")
     assert "AWC does not require CDP Base" in text
     assert "Inference keeps CDP Base selected" not in text
