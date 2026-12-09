@@ -107,8 +107,13 @@
   # drive time. GeoServer publishes stored polygons. Martin serves vector
   # tiles of geometry columns. The basemap is a complete tile set; full
   # resolution is the interior-mountain focus in signals_hardware.gis.
+  # OSM extracts, basemap tiles, and the Valhalla graph are objects under
+  # the zcfg RustFS prefix (gis/osm, gis/tiles, gis/valhalla). The system
+  # drive does not hold them. Valhalla reads a RAID cache of that prefix.
   processes.valhalla = {
     exec = "bash scripts/gis_valhalla.sh";
+    env.HARDWARE_GIS_CACHE = "/raid/signals/zcfg/gis";
+    env.HARDWARE_VALHALLA_STATE = "/raid/signals/zcfg/gis/valhalla";
     restart.on = "on_failure";
     ready = {
       http.get = {

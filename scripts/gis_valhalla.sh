@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # Valhalla when the graph exists. Otherwise hold :8002 and say the graph is absent.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STATE="${HARDWARE_VALHALLA_STATE:-$ROOT/.devenv/state/valhalla}"
+# Graph bytes are the zcfg RustFS prefix gis/valhalla. This directory is the
+# RAID cache Valhalla can read. The system drive (.devenv, /home) is not.
+STATE="${HARDWARE_VALHALLA_STATE:-${HARDWARE_GIS_CACHE:-/raid/signals/zcfg/gis}/valhalla}"
 PORT="${HARDWARE_VALHALLA_PORT:-8002}"
+case "$STATE" in
+  */.devenv/*|/home/*)
+    echo "valhalla state must stay on the RAID cache of the zcfg RustFS prefix, not ${STATE}" >&2
+    exit 1
+    ;;
+esac
 CONFIG="$STATE/valhalla.json"
 mkdir -p "$STATE"
 if [[ -f "$CONFIG" ]]; then

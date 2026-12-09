@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # GeoServer in the foreground. Publishes PostGIS. Does not route.
 # geoserver-startup keeps the Jetty module flags and execs start.jar.
+# This directory is the small catalog. OSM extracts and basemap tiles
+# belong in the zcfg RustFS prefix gis/osm and gis/tiles, not here.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="${HARDWARE_GEOSERVER_DATA:-$ROOT/.devenv/state/geoserver}"
