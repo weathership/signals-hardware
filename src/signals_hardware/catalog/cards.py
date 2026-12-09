@@ -196,34 +196,13 @@ def settings_page(types: list[dict], notice: str = "", error: str = "", auth: di
 
 
 def _authentication(auth: dict) -> str:
-    from html import escape
-
-    from signals_hardware.catalog.github_cli import sentence, status
-    from signals_hardware.kumo import button, field, layer_card, secret_input, segmented, text, text_input
+    from signals_hardware.kumo import button, field, layer_card, secret_input, segmented, text_input
 
     provider = auth.get("provider") or "github"
-    cli = status()
-    switches = []
-    for account in cli.get("accounts") or []:
-        if account.get("active"):
-            continue
-        login = account.get("login") or ""
-        switches.append(
-            '<form method="post" action="/settings/github-cli">'
-            f'<input type="hidden" name="login" value="{escape(login)}">'
-            + button(f"Make {login} the active GitHub CLI account", variant="secondary")
-            + "</form>"
-        )
     github_secret = "A secret is saved." if auth.get("github_secret_set") else "No secret saved."
     fusion_secret = "A secret is saved." if auth.get("fusionauth_secret_set") else "No secret saved."
-    callback = auth.get("callback") or "https://zcfg.zndx.org/auth/callback"
     body = (
-        text("Who may open zcfg. The client secret stays on this peer. The public site has no setup page.")
-        + text(f"Register the callback {callback} with the provider you choose.", variant="mono")
-        + text(sentence(cli))
-        + text("The OAuth client is saved on this peer. GitHub does not let the CLI register the zcfg callback.", variant="secondary")
-        + "".join(switches)
-        + '<form method="post" action="/settings/authentication" class="flex flex-col gap-4">'
+        '<form method="post" action="/settings/authentication" class="flex flex-col gap-4">'
         + segmented(
             "provider",
             "Provider",

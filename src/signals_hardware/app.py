@@ -450,9 +450,6 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/settings/authentication":
                 self._send(200, "text/html; charset=utf-8", self._save_authentication(fields))
                 return
-            if path == "/settings/github-cli":
-                self._send(200, "text/html; charset=utf-8", self._use_github_cli(fields))
-                return
             if path == "/facilities":
                 self._send(200, "text/html; charset=utf-8", self._publish_facility(fields))
                 return
@@ -559,16 +556,6 @@ class Handler(BaseHTTPRequestHandler):
             notice = publish(record)
         except Exception:
             notice = "Saved on this peer. The public site was not updated."
-        return self._settings_page(notice=notice)
-
-    def _use_github_cli(self, fields: dict) -> bytes:
-        from signals_hardware.catalog.github_cli import GithubCliError, use_account
-
-        login = (fields.get("login") or [""])[0]
-        try:
-            notice = use_account(login)
-        except GithubCliError as exc:
-            return self._settings_page(error=str(exc))
         return self._settings_page(notice=notice)
 
     def _inventory_page(self, notice: str = "") -> bytes:
