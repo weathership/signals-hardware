@@ -1,4 +1,4 @@
-from signals_hardware.catalog.budget import STEPS, design_path, gpu_count, parse_path, respond
+from signals_hardware.catalog.budget import STEPS, cxl_footprint, design_path, gpu_count, gpu_footprint, parse_path, respond
 
 
 def test_the_phone_page_uses_the_same_stops() -> None:
@@ -19,7 +19,10 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert "One dark rack for each stop from 2 million through this one." in text
     assert '["1m", "inf"]' in text
     assert '["1m", "gpus"]' not in text
-    assert '=== "gpus"' not in text
+    assert "const GPU_STOPS = [4, 10, 20, 30]" in text
+    assert "const CXL_STOPS = [10, 20, 40]" in text
+    assert 'parts[0] === "liqid"' in text
+    assert "Turn on Liqid to size GPUs and CXL." in text
     assert "Response.redirect" not in text
     assert "Allow VAST" in text
     assert 'disabled={material === "tb"}' in text
@@ -81,6 +84,19 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 6, "flow": True}) == "/8m/flow"
     assert parse_path("/1m/inf")["budget"] == 2
     assert parse_path("/1m/gpus") is None
+    assert design_path({"budget": 0, "liqid": True}) == "/self-support/liqid"
+    assert design_path({"budget": 0, "liqid": True, "gpus": 4, "cxl": 10}) == "/self-support/liqid/gpus/4/cxl/10"
+    assert design_path({"budget": 0, "gpus": 30, "cxl": 40}) == "/self-support"
+    assert parse_path("/self-support/liqid/gpus/20/cxl/40")["gpus"] == 20
+    assert parse_path("/self-support/liqid/cxl/10/gpus/4") is None
+    assert parse_path("/self-support/liqid/gpus/6") is None
+    assert parse_path("/1m/inf/liqid/gpus/10")["cxl"] == 0
+    assert gpu_footprint(4) == {"rack_u": 6, "kw": 4.95, "hbm_gb": 576}
+    assert gpu_footprint(30)["kw"] == 24.15
+    assert gpu_footprint(30)["rack_u"] == 14
+    assert cxl_footprint(10)["rack_u"] == 5
+    assert cxl_footprint(20)["rack_u"] == 10
+    assert cxl_footprint(40) == {"rack_u": 19, "tb": 40, "hosts": 12, "supply_w": None}
     assert parse_path("/8m/racks/3/flow")["budget"] == 6
     assert parse_path("/2m/racks/1") is None
 

@@ -295,6 +295,27 @@ function gpuCount(step) {
   return ML4_UNITS;
 }
 
+// Published UltraStack stops. The slider's in-between counts stay off the path.
+const GPU_STOPS = [4, 10, 20, 30];
+// SmartStack sizes. Rack height is published. Chassis power is a range, so the
+// heuristic does not invent a watt. Revise this map as the sheet changes.
+const CXL_STOPS = [10, 20, 40];
+const CXL_FOOTPRINT = {
+  10: { rackU: 5, tb: 10, hosts: 5 },
+  20: { rackU: 10, tb: 20, hosts: 8 },
+  40: { rackU: 19, tb: 40, hosts: 12 },
+};
+
+function gpuFootprint(gpus) {
+  const chassis = Math.ceil(gpus / 10);
+  const hundredths = gpus * 60 + chassis * 180 + 75;
+  return { rackU: chassis * 4 + 2, kw: hundredths / 100, hbmGb: gpus * 144 };
+}
+
+function cxlFootprint(size) {
+  return CXL_FOOTPRINT[size] || null;
+}
+
 function pathFor(state) {
   const step = budgetOf(state.budget);
   let parts = [];
@@ -311,6 +332,13 @@ function pathFor(state) {
   const material = state.material || "tb";
   if (material === "pb" || material === "2pb") parts.push("store", material);
   if (state.vastAllowed && (material === "pb" || material === "2pb")) parts.push("vast");
+  if (state.liqid) {
+    parts.push("liqid");
+    const gpus = Number(state.gpus) || 0;
+    if (GPU_STOPS.includes(gpus)) parts.push("gpus", String(gpus));
+    const cxl = Number(state.cxl) || 0;
+    if (CXL_STOPS.includes(cxl)) parts.push("cxl", String(cxl));
+  }
   if (step.inference && step.millions >= 1) {
     if (state.cerebrasAllowed) parts.push("cerebras");
     if (state.galaxyAllowed) parts.push("tenstorrent");
@@ -333,7 +361,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
     driveTb: null,
     cores: null,
@@ -370,6 +398,18 @@ function stateFromPath(pathname) {
   if (parts[0] === "vast") {
     state.vastAllowed = true;
     parts.shift();
+  }
+  if (parts[0] === "liqid") {
+    state.liqid = true;
+    parts.shift();
+    if (parts[0] === "gpus" && GPU_STOPS.includes(Number(parts[1]))) {
+      state.gpus = Number(parts[1]);
+      parts.splice(0, 2);
+    }
+    if (parts[0] === "cxl" && CXL_STOPS.includes(Number(parts[1]))) {
+      state.cxl = Number(parts[1]);
+      parts.splice(0, 2);
+    }
   }
   if (parts[0] === "cerebras") {
     state.cerebrasAllowed = true;
@@ -762,13 +802,17 @@ function page(answer) {
   const askedFlow = Boolean(answer.flow);
   const billedFlow = step.millions > 0 && askedFlow;
   const billedRacks = String(fit.racks);
-  const gpus = gpuCount(step);
+  const sizedGpus = answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0;
+  const gpus = sizedGpus || gpuCount(step);
   const material = answer.material || "tb";
   const flowNote = askedFlow && !billedFlow ? "Flow management is a Cloudera subscription. Self-support leaves it off." : "";
   const here = {
     budget: step.index,
     racks: askedRacks,
     vastAllowed: Boolean(answer.vastAllowed),
+    liqid: Boolean(answer.liqid),
+    gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
+    cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
     workstationAllowed: Boolean(answer.workstationAllowed),
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
     galaxyAllowed: Boolean(answer.galaxyAllowed),
@@ -809,6 +853,27 @@ function page(answer) {
     : (here.workstationAllowed ? "Workstation allowed" : "Allow workstation");
   const workstationChoice = { href: pathFor({ ...here, workstationAllowed: !here.workstationAllowed }), on: here.workstationAllowed, label: workstationLabel };
   const summaryHref = pathFor({ ...here, summary: true });
+  const liqidChoice = {
+    href: pathFor({ ...here, liqid: !here.liqid, gpus: here.liqid ? 0 : here.gpus, cxl: here.liqid ? 0 : here.cxl }),
+    on: here.liqid,
+    label: here.liqid ? "Liqid on" : "Liqid",
+  };
+  const gpuChoices = GPU_STOPS.map((count) => ({
+    href: here.liqid ? pathFor({ ...here, gpus: here.gpus === count ? 0 : count }) : pathFor(here),
+    on: here.gpus === count,
+    label: String(count),
+  }));
+  const cxlChoices = CXL_STOPS.map((size) => ({
+    href: here.liqid ? pathFor({ ...here, cxl: here.cxl === size ? 0 : size }) : pathFor(here),
+    on: here.cxl === size,
+    label: String(size),
+  }));
+  const gpuDraw = here.gpus ? gpuFootprint(here.gpus) : null;
+  const cxlDraw = here.cxl ? cxlFootprint(here.cxl) : null;
+  const composableLabel = [
+    gpuDraw ? `${here.gpus} GPUs, ${gpuDraw.rackU}U, estimated ${gpuDraw.kw.toFixed(2)} kW` : "GPUs not sized",
+    cxlDraw ? `CXL SmartStack ${here.cxl}, ${cxlDraw.rackU}U, up to ${cxlDraw.tb} TB` : "CXL not sized",
+  ].join(". ");
   const capabilityChoices = [
     { href: pathFor({ ...here, dataScience: !here.dataScience }), on: here.dataScience, label: here.dataScience ? "Data science on" : "Data science" },
     { href: pathFor({ ...here, graphAnalysis: !here.graphAnalysis }), on: here.graphAnalysis, label: here.graphAnalysis ? "Graph analysis on" : "Graph analysis" },
@@ -1034,6 +1099,29 @@ function page(answer) {
         <Text>CPU and memory watts are not published on the captured platforms, so a chassis or accelerator supply is not split.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
+      </LayerCard>
+      <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
+        <Text as="h2" bold>Composable</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Liqid">
+          <ChoiceLink href={liqidChoice.href} on={liqidChoice.on}>{liqidChoice.label}</ChoiceLink>
+        </div>
+        <Text as="h2" bold>GPUs</Text>
+        <div className="flex flex-wrap gap-2" aria-label="GPU stops">
+          {gpuChoices.map((choice) => <ChoiceLink key={choice.label} href={choice.href} on={choice.on} disabled={!here.liqid} title={here.liqid ? undefined : "Turn on Liqid to size GPUs and CXL."}>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>CXL</Text>
+        <div className="flex flex-wrap gap-2" aria-label="CXL stops">
+          {cxlChoices.map((choice) => <ChoiceLink key={choice.label} href={choice.href} on={choice.on} disabled={!here.liqid} title={here.liqid ? undefined : "Turn on Liqid to size GPUs and CXL."}>{choice.label}</ChoiceLink>)}
+        </div>
+        <svg className="mx-auto mt-3 block h-auto w-full max-w-lg" viewBox="0 0 320 96" role="img" aria-label={`Composable. ${composableLabel}`}>
+          <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
+          <rect x="20" y="28" width="24" height="44" rx="2" fill={gpuDraw ? "#96a2fc" : "#1b212b"}><title>{gpuDraw ? `${here.gpus} GPUs` : "GPUs not sized"}</title></rect>
+          {gpuDraw ? Array.from({ length: Math.ceil(here.gpus / 10) }, (_, index) => <rect key={index} x={56 + index * 36} y="28" width="24" height="44" rx="2" fill="#96a2fc"><title>{`Gen5 chassis ${index + 1}`}</title></rect>) : null}
+          <rect x="200" y="28" width={cxlDraw ? 24 + (here.cxl / 10) * 12 : 24} height="44" rx="2" fill={cxlDraw ? "#3d4658" : "#1b212b"} stroke={cxlDraw ? "#e5e8ec" : "none"}><title>{cxlDraw ? `SmartStack ${here.cxl}` : "CXL not sized"}</title></rect>
+          <text x="168" y="14" fill="#e5e8ec" fontSize="12">Composable</text>
+        </svg>
+        <Text>{here.liqid ? composableLabel : "Liqid composes GPUs and CXL memory onto servers. Turn it on to size them."}</Text>
+        <Text>GPU stops are the UltraStack card. The kilowatts are that card's estimate. CXL height is the published SmartStack rack for 10, 20, or 40. The chassis power is a range, so this heuristic does not add watts.</Text>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-3">
         <Text as="h2" bold>Workstation</Text>

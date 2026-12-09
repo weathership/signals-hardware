@@ -7,8 +7,9 @@ figures and the inference card is unlocked.
 The second one million is that support plus the Liqid inference card. Later stops keep
 that card and raise the software budget. Tenstorrent and Cerebras are rarer allowances
 than VAST. Tenstorrent lists at $160,000 and stays off this bill. TPU prices are not published.
-The path segment is ``inf``. There is no ``gpus`` path. VAST may be
-allowed. It is never required. A path we do not recognize is not rewritten.
+The path segment is ``inf``. VAST may be
+allowed. It is never required. ``liqid`` opens ``gpus`` and ``cxl``.
+A path we do not recognize is not rewritten.
 """
 
 from __future__ import annotations
@@ -78,6 +79,38 @@ def gpu_count(step: BudgetStep, material: str, concurrency: int) -> int:
     return ML4_UNITS
 
 
+# The UltraStack card's published stops. In-between slider counts stay off the path.
+GPU_STOPS = (4, 10, 20, 30)
+# SmartStack sizes. Rack height is the published figure. Chassis power is a range,
+# so this heuristic does not invent a watt. Revise the map as the sheet changes.
+CXL_STOPS = (10, 20, 40)
+_CXL = {
+    10: {"rack_u": 5, "tb": 10, "hosts": 5},
+    20: {"rack_u": 10, "tb": 20, "hosts": 8},
+    40: {"rack_u": 19, "tb": 40, "hosts": 12},
+}
+
+
+def gpu_footprint(gpus: int) -> dict:
+    """Rack and estimated power from the UltraStack sizing script.
+
+    Chassis count is ceil(gpus / 10). Each chassis is 4U and the included
+    server is 2U. Watts are 0.60 kW per GPU, 1.80 kW per chassis, and 0.75 kW
+    for the server, held as hundredths so the four stops stay 4.95, 8.55,
+    16.35, and 24.15.
+    """
+    chassis = (int(gpus) + 9) // 10
+    hundredths = int(gpus) * 60 + chassis * 180 + 75
+    return {"rack_u": chassis * 4 + 2, "kw": hundredths / 100, "hbm_gb": int(gpus) * MI350P_GB}
+
+
+def cxl_footprint(size: int) -> dict:
+    """Published SmartStack rack and capacity. No supply watt is assumed."""
+    found = dict(_CXL[int(size)])
+    found["supply_w"] = None
+    return found
+
+
 def racks_for(step: BudgetStep, asked: int) -> tuple[int, str]:
     asked = min(3, max(1, asked))
     if not step.inference and asked > 2:
@@ -134,6 +167,14 @@ def design_path(state: dict) -> str:
         parts += ["store", material]
     if state.get("vast_allowed") and vast_fits(material):
         parts.append("vast")
+    if state.get("liqid"):
+        parts.append("liqid")
+        gpus = int(state.get("gpus") or 0)
+        if gpus in GPU_STOPS:
+            parts += ["gpus", str(gpus)]
+        cxl = int(state.get("cxl") or 0)
+        if cxl in CXL_STOPS:
+            parts += ["cxl", str(cxl)]
     if step.inference and step.millions >= 1:
         if state.get("cerebras_allowed"):
             parts.append("cerebras")
@@ -186,6 +227,9 @@ def _defaults() -> dict:
         "ccu": False,
         "flow": False,
         "material": "tb",
+        "liqid": False,
+        "gpus": 0,
+        "cxl": 0,
     }
 
 
@@ -241,6 +285,15 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["vast"]:
         state["vast_allowed"] = True
         parts = parts[1:]
+    if parts[:1] == ["liqid"]:
+        state["liqid"] = True
+        parts = parts[1:]
+        if len(parts) >= 2 and parts[0] == "gpus" and parts[1].isdigit() and int(parts[1]) in GPU_STOPS:
+            state["gpus"] = int(parts[1])
+            parts = parts[2:]
+        if len(parts) >= 2 and parts[0] == "cxl" and parts[1].isdigit() and int(parts[1]) in CXL_STOPS:
+            state["cxl"] = int(parts[1])
+            parts = parts[2:]
     if parts[:1] == ["cerebras"]:
         state["cerebras_allowed"] = True
         parts = parts[1:]
