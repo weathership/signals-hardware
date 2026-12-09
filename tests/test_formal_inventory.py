@@ -196,6 +196,42 @@ def test_a_crawled_processor_name_is_not_an_estimate() -> None:
     assert 32 not in line.get("estimates", {}).get("cores", [])
 
 
+def test_a_named_motherboard_and_drive_class_are_inferred() -> None:
+    product = build_product(
+        discovery=[
+            {
+                "vendor": "colfax",
+                "sku": "CX1150a-NVMe5-S4-E9",
+                "name": "Server based on ASUS RS501A-E12-RS4U",
+            }
+        ]
+    )
+    line = next(row for row in product["lines"] if row["sku"] == "CX1150a-NVMe5-S4-E9")
+    assert line["fields"]["rack_u"] == {"status": "inferred", "value": 4}
+    assert line["fields"]["bays"] == {"status": "inferred", "value": 4}
+    assert line["drive_class"] == "NVMe5"
+    assert line["cpus"] == []
+    assert "ASUS RS501A-E12-RS4U" in line["basis"]
+    assert line["physical"].startswith("inferred · ")
+    assert "supply_w" in line["physical"]
+
+
+def test_a_published_rack_stays_ahead_of_the_motherboard() -> None:
+    product = build_product(
+        discovery=[
+            {
+                "vendor": "colfax",
+                "sku": "CX-BOARD",
+                "name": "Server based on ASUS RS501A-E12-RS4U",
+                "envelope": {"rack_u": 2},
+            }
+        ]
+    )
+    line = next(row for row in product["lines"] if row["sku"] == "CX-BOARD")
+    assert line["fields"]["rack_u"] == {"status": "published", "value": 2}
+    assert "rack_u" not in line["inferred"]
+
+
 def test_a_chassis_with_only_supply_and_rack_is_incomplete() -> None:
     line = next(row for row in build_product()["lines"] if row["sku"] == "CX22865g-X6")
     assert line["fields"]["supply_w"]["status"] == "published"
@@ -284,7 +320,7 @@ def test_the_inventory_page_names_the_product() -> None:
     assert "MassedCompute" in body
     assert "Physical" in body
     assert "gpu_1x_h100" in body
-    assert "An estimate is not a published specification." in body
+    assert "An inferred value is not an installed part." in body
     assert "6511P" in body
     assert "EPYC 9255" in body
     assert ">CPUs<" in body

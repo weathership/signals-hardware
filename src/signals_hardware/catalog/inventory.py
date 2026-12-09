@@ -150,7 +150,14 @@ def page(payload: dict, notice: str = "") -> bytes:
 
     from signals_hardware.shell import document
 
-    lines = payload.get("lines") or []
+    lines = sorted(
+        payload.get("lines") or [],
+        key=lambda row: (
+            0 if "inferred ·" in str(row.get("physical") or "") else 1 if str(row.get("physical") or "") in {"published"} or str(row.get("physical") or "").startswith("estimated") else 2,
+            row.get("vendor_name") or row.get("vendor") or "",
+            str(row.get("sku") or "").lower(),
+        ),
+    )
     vendors: dict[str, int] = {}
     body = []
     for row in lines:
@@ -188,7 +195,8 @@ def page(payload: dict, notice: str = "") -> bytes:
     ) or "<div class='cog-rail-empty'>No vendor listings yet.</div>"
     unassigned = sum(1 for row in lines if not row["assigned"])
     concealed = sum(1 for row in lines if row.get("hidden"))
-    incomplete = sum(1 for row in lines if str(row.get("physical") or "").startswith("incomplete"))
+    incomplete = sum(1 for row in lines if "missing " in str(row.get("physical") or ""))
+    inferred = sum(1 for row in lines if "inferred ·" in str(row.get("physical") or ""))
     listed = "".join(body) or "<tr><td colspan='13'>No vendor listings yet.</td></tr>"
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
     verified = escape(payload.get("verified_at") or "")
@@ -208,14 +216,15 @@ def page(payload: dict, notice: str = "") -> bytes:
       <div class="landing-stat"><div class="landing-stat-label">Lead time</div><div class="landing-stat-value">—</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Not assigned</div><div class="landing-stat-value">{unassigned}</div></div>
       <div class="landing-stat"><div class="landing-stat-label">Hidden</div><div class="landing-stat-value">{concealed}</div></div>
-      <div class="landing-stat"><div class="landing-stat-label">Incomplete</div><div class="landing-stat-value">{incomplete}</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">Inferred</div><div class="landing-stat-value">{inferred}</div></div>
+      <div class="landing-stat"><div class="landing-stat-label">Still missing</div><div class="landing-stat-value">{incomplete}</div></div>
     </div>
     <div class="cog-panel">
       <div class="cog-panel-head">
         <h2>Inventory</h2>
         <span class="muted mono">{escape(PRODUCT_ID)} {verified}</span>
       </div>
-      <p class="muted">The current projection of hardware_inventory. Hot rows are on Kudu and closed days settle to Iceberg. An estimate is not a published specification. A hardware profile is not a vendor. On hand and lead time stay empty until a count or a quoted lead time exists.</p>
+      <p class="muted">The current projection of hardware_inventory. A row is a discovered listing, plus the allowable values its motherboard, processor class, or drive class implies. An inferred value is not an installed part. An estimate is not a published specification. On hand and lead time stay empty until a count or a quoted lead time exists.</p>
       <table>
         <thead><tr><th>Vendor</th><th>SKU</th><th>Name</th><th>Known</th><th>Available</th><th>Verified</th><th>On hand</th><th>Lead time</th><th>Assigned</th><th>Hidden</th><th>Envelope</th><th>Physical</th><th>CPUs</th></tr></thead>
         <tbody>{listed}</tbody>

@@ -2,8 +2,10 @@
 
 ``signals_dataproducts.hardware_inventory`` is the core data product. Vendor
 gather, the MassedCompute hourly read, the Cloudflare crawl, and the catalog
-check all refresh it. A physical field is published, estimated, missing, or
-not_applicable. An estimate is never stored as a published specification.
+check all refresh it. A physical field is published, inferred, estimated,
+missing, or not_applicable. A named motherboard, processor class, or drive
+class fills the allowable values it entails. Those stay inferred. An
+estimate stays an estimate. Neither is stored as a published specification.
 
 MassedCompute is an API inventory, not a crawl seed. A rental has no chassis,
 so supply, bays, drives, rack height, and CPU parts are not_applicable. The
@@ -124,12 +126,23 @@ def published_from_asset(asset) -> dict:
     return facts
 
 
-def score_facts(published: dict, estimates: dict | None, *, rental: bool) -> tuple[dict, dict]:
-    """Score applicable fields. Estimated values stay out of the published set."""
+def score_facts(
+    published: dict,
+    estimates: dict | None,
+    *,
+    rental: bool,
+    inferred: dict | None = None,
+) -> tuple[dict, dict]:
+    """Score applicable fields. Inferred and estimated values stay unpublished."""
     published = published or {}
     estimates = dict(estimates or {})
+    inferred = dict(inferred or {})
+    for bucket in (estimates, inferred):
+        for key in list(bucket):
+            if _present(published.get(key)):
+                bucket.pop(key)
     for key in list(estimates):
-        if _present(published.get(key)):
+        if _present(inferred.get(key)):
             estimates.pop(key)
     applicable = RENTAL_FIELDS if rental else CHASSIS_FIELDS
     idle = CHASSIS_FIELDS if rental else RENTAL_FIELDS
@@ -137,6 +150,8 @@ def score_facts(published: dict, estimates: dict | None, *, rental: bool) -> tup
     for key in applicable:
         if _present(published.get(key)):
             fields[key] = {"status": "published", "value": published[key]}
+        elif _present(inferred.get(key)):
+            fields[key] = {"status": "inferred", "value": inferred[key]}
         elif _present(estimates.get(key)):
             fields[key] = {"status": "estimated", "value": estimates[key]}
         else:
@@ -151,11 +166,19 @@ def physical_label(fields: dict, quality: dict) -> str:
     fields = {key: row for key, row in fields.items() if key in (*CHASSIS_FIELDS, *RENTAL_FIELDS)}
     if quality["published_complete"]:
         return "published"
-    if quality["complete"]:
-        estimated = [key for key, row in fields.items() if row["status"] == "estimated"]
-        return "estimated · " + ", ".join(estimated)
+    inferred = [key for key, row in fields.items() if row["status"] == "inferred"]
+    estimated = [key for key, row in fields.items() if row["status"] == "estimated"]
     missing = [key for key, row in fields.items() if row["status"] == "missing"]
-    return "incomplete · missing " + ", ".join(missing)
+    parts = []
+    if inferred:
+        parts.append("inferred · " + ", ".join(inferred))
+    if estimated:
+        parts.append("estimated · " + ", ".join(estimated))
+    if missing:
+        parts.append("missing " + ", ".join(missing))
+    if missing and not inferred and not estimated:
+        return "incomplete · missing " + ", ".join(missing)
+    return " · ".join(parts)
 
 
 def attach(line: dict, published: dict | None = None, estimates: dict | None = None) -> dict:
@@ -463,21 +486,37 @@ def _apply_stock(rows: dict, stock: dict) -> None:
         _fill(row["estimates"], estimates)
 
 
+def _implication(row: dict) -> dict:
+    from signals_hardware.catalog.implication import imply
+
+    text = " ".join(str(row.get(key) or "") for key in ("name", "sku", "known"))
+    return imply(text)
+
+
 def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
+    implied = _implication(row)
+    row["basis"] = implied["basis"]
+    row["drive_class"] = implied["drive_class"]
     if row["rental"]:
         for key in CHASSIS_FIELDS:
             row["published"].pop(key, None)
         row["estimates"] = {key: value for key, value in row["estimates"].items() if key in RENTAL_FIELDS}
+        row["inferred"] = {}
         row["cpus"] = []
     else:
         row["estimates"] = {key: value for key, value in row["estimates"].items() if key in CHASSIS_FIELDS}
         row["estimates"] = accept_estimates({"estimates": row["estimates"]})
+        for key, value in implied["fields"].items():
+            if not _present(row["published"].get(key)):
+                row["inferred"][key] = value
     for key in list(row["estimates"]):
         if _present(row["published"].get(key)):
             row["estimates"].pop(key, None)
     saved = _stock_row(row, stock)
     assigned = (row["vendor"], row["sku"]) in roles
-    fields, quality = score_facts(row["published"], row["estimates"], rental=row["rental"])
+    fields, quality = score_facts(
+        row["published"], row["estimates"], rental=row["rental"], inferred=row["inferred"]
+    )
     cpus = sorted(row.get("cpus") or [], key=lambda item: item.get("name") or "")
     if row["rental"]:
         fields["cpus"] = {"status": "not_applicable"}
@@ -506,6 +545,9 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         "published": row["published"],
         "cpus": cpus,
         "estimates": {key: value for key, value in row["estimates"].items() if key in (*CHASSIS_FIELDS, *RENTAL_FIELDS)},
+        "inferred": {key: value for key, value in row["inferred"].items() if key in CHASSIS_FIELDS},
+        "basis": list(row.get("basis") or []),
+        "drive_class": row.get("drive_class") or "",
         "fields": fields,
         "physical": physical_label(fields, quality),
         "complete": quality["complete"],
@@ -693,6 +735,7 @@ def _ensure(rows: dict, vendor: str, sku: str, origin: str) -> dict:
             "workflows": set(),
             "published": {},
             "estimates": {},
+            "inferred": {},
             "cpus": [],
             "rental": vendor == "massed",
             "hidden": False,
@@ -812,15 +855,17 @@ def _quality(fields: dict) -> dict:
     applicable = [row for row in fields.values() if row["status"] != "not_applicable"]
     missing = sum(row["status"] == "missing" for row in applicable)
     estimated = sum(row["status"] == "estimated" for row in applicable)
+    inferred = sum(row["status"] == "inferred" for row in applicable)
     published = sum(row["status"] == "published" for row in applicable)
     complete = bool(applicable) and missing == 0
     return {
         "applicable": len(applicable),
         "published": published,
+        "inferred": inferred,
         "estimated": estimated,
         "missing": missing,
         "complete": complete,
-        "published_complete": complete and estimated == 0,
+        "published_complete": complete and estimated == 0 and inferred == 0,
     }
 
 
