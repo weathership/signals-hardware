@@ -44,6 +44,10 @@ def test_the_map_sits_above_the_mosaic(monkeypatch) -> None:
     assert "did not load" not in home
     assert "#45516E" in home
     assert "maxZoom: 6" in home
+    assert home.find('id="mode-toggle"') < home.find('href="/settings"')
+    assert 'class="icon-sun"' in home
+    assert 'class="icon-moon"' in home
+    assert "M116,36V20" in home
     assert "127.0.0.1" not in home
     assert "Elko" in home
 

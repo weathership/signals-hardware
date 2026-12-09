@@ -311,6 +311,13 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
         assert "Signed in as" not in page
         assert "active GitHub CLI account" not in page
         assert "Require sign-in" in page
+        assert "Positron" in page
+        assert "Fiord Color" in page
+        assert "Dark Matter" in page
+        assert 'name="style_light"' in page
+        assert 'name="style_dark"' in page
+        assert page.find('id="mode-toggle"') < page.find('href="/settings"')
+        assert "M116,36V20" in page
         assert 'name="require_sign_in"' in page
         assert 'class="kumo-switch-hit"' in page
         github, fusion = page.split('class="auth-panel" data-provider="fusionauth"', 1)

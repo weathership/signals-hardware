@@ -158,38 +158,42 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
 <script>
 (function () {{
   var extent = ol.proj.transformExtent([{west}, {south}, {east}, {north}], "EPSG:4326", "EPSG:3857");
-  function fiord(feature) {{
+  function palette() {{
+    var look = window.hardwareAppearance || {{mode: "dark", light: "positron", dark: "fiord"}};
+    var name = look.mode === "light" ? look.light : look.dark;
+    var all = {{
+      positron: {{water: "rgb(194, 200, 202)", land: "rgb(242, 243, 240)", border: "rgb(230, 204, 207)", waterLine: "hsl(195, 17%, 78%)", building: "rgb(234, 234, 229)", road: "#fff", roadMinor: "hsl(0, 0%, 88%)", label: "rgb(117, 129, 145)", halo: "rgb(242, 243, 240)", mark: "#c4552a", markStroke: "#fff"}},
+      fiord: {{water: "#38435C", land: "#45516E", border: "rgba(169, 198, 234, 0.7)", waterLine: "hsl(232, 23%, 28%)", building: "rgba(26, 33, 64, 0.65)", road: "#3C4357", roadMinor: "hsl(224, 22%, 45%)", label: "hsl(195, 25%, 76%)", halo: "rgba(22, 28, 54, 0.7)", mark: "#c4552a", markStroke: "#fff8ee"}},
+      "dark-matter": {{water: "rgb(27, 27, 29)", land: "rgb(12, 12, 12)", border: "#292929", waterLine: "rgb(27, 27, 29)", building: "#000", road: "#2a2a2a", roadMinor: "#181818", label: "rgb(101, 101, 101)", halo: "rgba(0,0,0,0.7)", mark: "#c4552a", markStroke: "#fff8ee"}}
+    }};
+    return all[name] || all.fiord;
+  }}
+  function basemap(feature) {{
+    var colors = palette();
     var layer = feature.get("layer");
     var kind = feature.get("class") || "";
     if (layer === "country") {{
       return new ol.style.Style({{
-        fill: new ol.style.Fill({{color: "#45516E"}}),
-        stroke: new ol.style.Stroke({{color: "rgba(169, 198, 234, 0.7)", width: 1}})
+        fill: new ol.style.Fill({{color: colors.land}}),
+        stroke: new ol.style.Stroke({{color: colors.border, width: 1}})
       }});
     }}
     if (layer === "water") {{
       return new ol.style.Style({{
-        fill: new ol.style.Fill({{color: "#38435C"}}),
-        stroke: new ol.style.Stroke({{color: "hsl(232, 23%, 28%)", width: 1}})
+        fill: new ol.style.Fill({{color: colors.water}}),
+        stroke: new ol.style.Stroke({{color: colors.waterLine, width: 1}})
       }});
     }}
     if (layer === "building") {{
-      return new ol.style.Style({{
-        fill: new ol.style.Fill({{color: "rgba(26, 33, 64, 0.65)"}})
-      }});
+      return new ol.style.Style({{fill: new ol.style.Fill({{color: colors.building}})}});
     }}
     if (layer === "boundary") {{
-      return new ol.style.Style({{
-        stroke: new ol.style.Stroke({{color: "rgba(169, 198, 234, 0.56)", width: 1.2}})
-      }});
+      return new ol.style.Style({{stroke: new ol.style.Stroke({{color: colors.border, width: 1.2}})}});
     }}
     if (layer === "transportation") {{
       var major = kind === "motorway" || kind === "trunk" || kind === "primary";
       return new ol.style.Style({{
-        stroke: new ol.style.Stroke({{
-          color: major ? "#3C4357" : "hsl(224, 22%, 45%)",
-          width: major ? 2.2 : 1
-        }})
+        stroke: new ol.style.Stroke({{color: major ? colors.road : colors.roadMinor, width: major ? 2.2 : 1}})
       }});
     }}
     if (layer === "place" && feature.get("name")) {{
@@ -197,8 +201,8 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
         text: new ol.style.Text({{
           text: feature.get("name"),
           font: "12px sans-serif",
-          fill: new ol.style.Fill({{color: "hsl(195, 25%, 76%)"}}),
-          stroke: new ol.style.Stroke({{color: "rgba(22, 28, 54, 0.7)", width: 3}})
+          fill: new ol.style.Fill({{color: colors.label}}),
+          stroke: new ol.style.Stroke({{color: colors.halo, width: 3}})
         }})
       }});
     }}
@@ -221,8 +225,8 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
   var map = new ol.Map({{
     target: "admin-map",
     layers: [
-      new ol.layer.VectorTile({{source: world, style: fiord}}),
-      new ol.layer.VectorTile({{source: focus, style: fiord}}),
+      new ol.layer.VectorTile({{source: world, style: basemap}}),
+      new ol.layer.VectorTile({{source: focus, style: basemap}}),
       new ol.layer.VectorTile({{
         source: facilities,
         style: new ol.style.Style({{
@@ -239,6 +243,14 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
   map.once("postrender", function () {{
     map.getView().fit(extent, {{padding: [28, 28, 28, 28], maxZoom: 6}});
   }});
+  function paintMap() {{
+    var colors = palette();
+    var wrap = document.querySelector(".admin-map-wrap");
+    if (wrap) wrap.style.background = colors.water;
+    map.getLayers().forEach(function (layer) {{ layer.changed(); }});
+  }}
+  document.addEventListener("hardware-appearance", paintMap);
+  paintMap();
 }})();
 </script>
 """
@@ -253,7 +265,7 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
 def settings_page(types: list[dict], notice: str = "", error: str = "", auth: dict | None = None) -> bytes:
     from html import escape
 
-    from signals_hardware.kumo import button, checkbox, field, layer_card, text, text_input
+    from signals_hardware.kumo import button, checkbox, choices, field, layer_card, text, text_input
     from signals_hardware.shell import document
 
     flash = ""
@@ -287,10 +299,31 @@ def settings_page(types: list[dict], notice: str = "", error: str = "", auth: di
   {text("Deployment configuration for this peer.", variant="secondary")}
   {flash}
   {_authentication(auth or {})}
+  {layer_card("Map", _map_styles())}
   {layer_card("Card types", card_form)}
 </div>
 """
     return document(title="Settings", active="settings", body=body).encode()
+
+
+def _map_styles() -> str:
+    from signals_hardware.kumo import choices
+
+    return (
+        choices(
+            "style_light",
+            "Light",
+            [("positron", "Positron", True, "Quiet gray ground.")],
+        )
+        + choices(
+            "style_dark",
+            "Dark",
+            [
+                ("fiord", "Fiord Color", True, "Blue-gray ground."),
+                ("dark-matter", "Dark Matter", False, "Near-black ground."),
+            ],
+        )
+    )
 
 
 def _authentication(auth: dict) -> str:
