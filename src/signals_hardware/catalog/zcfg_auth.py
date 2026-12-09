@@ -48,7 +48,8 @@ def view(record: dict | None) -> dict:
     return {
         "provider": row.get("provider") if row.get("provider") in PROVIDERS else "github",
         "github_client_id": str(row.get("github_client_id") or ""),
-        "github_secret_set": bool(row.get("github_client_secret")),
+        "github_secret_set": bool(row.get("github_client_secret"))
+        and row.get("github_client_secret") != row.get("github_client_id"),
         "issuer": str(row.get("issuer") or ""),
         "fusionauth_client_id": str(row.get("fusionauth_client_id") or ""),
         "fusionauth_secret_set": bool(row.get("fusionauth_client_secret")),
@@ -80,6 +81,8 @@ def apply(fields: dict, current: dict | None) -> dict:
         "fusionauth_client_id": fusion_id,
         "fusionauth_client_secret": fusion_secret,
     }
+    if github_id and github_secret and github_id == github_secret:
+        raise AuthError("That value is the client ID. Generate a client secret on the GitHub App page and paste that.")
     if enabled and not _complete(draft):
         if provider == "github":
             raise AuthError("GitHub needs a client id and a client secret")

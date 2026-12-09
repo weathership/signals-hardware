@@ -331,6 +331,6 @@ def _github_steps(auth: dict) -> str:
   <li>Under Permissions, leave Repository permissions, Organization permissions, Account permissions, and Enterprise permissions at No access. The signed-in login is public.</li>
   <li>Under Subscribe to events, leave Installation target, Meta, and Security advisory unchecked.</li>
   <li>Under Where can this GitHub App be installed, choose Any account. Only on this account would limit installation to the account creating the app.</li>
-  <li>Choose Create GitHub App. On the app page, copy the Client ID. Generate a client secret and paste both below. GitHub shows the secret once.</li>
+  <li>On the app page, copy the Client ID into Client ID below. Under Client secrets, generate a new client secret and paste that into Client secret. It is longer than the client ID, and it is not the same value. GitHub shows the secret once.</li>
 </ol>
 """

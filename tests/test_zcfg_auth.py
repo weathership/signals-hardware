@@ -142,6 +142,23 @@ def test_the_toggle_checks_the_public_site_without_replacing_the_page(monkeypatc
         httpd.shutdown()
 
 
+def test_a_client_id_is_not_accepted_as_the_client_secret() -> None:
+    try:
+        apply(
+            {
+                "provider": ["github"],
+                "github_client_id": ["Iv23exampleclientid1"],
+                "github_client_secret": ["Iv23exampleclientid1"],
+                "require_sign_in": ["1"],
+            },
+            None,
+        )
+    except ValueError as exc:
+        assert "client ID" in str(exc)
+    else:
+        raise AssertionError("the client id was stored as the secret")
+
+
 def test_fusionauth_requires_an_https_issuer() -> None:
     try:
         apply(
