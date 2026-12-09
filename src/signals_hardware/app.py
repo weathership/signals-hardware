@@ -629,6 +629,8 @@ def serve(host: str, port: int) -> ThreadingHTTPServer:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # The engine process sets this URL. The admin keeps the sign-in record in the same database.
+    os.environ.setdefault("HARDWARE_DATABASE_URL", "postgresql://127.0.0.1:5600/signals_hardware")
     host = http_bind()
     port = http_port()
     httpd = ThreadingHTTPServer((host, port), Handler)
