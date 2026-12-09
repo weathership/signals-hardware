@@ -1,6 +1,6 @@
 """Who may open zcfg. Stored on this peer. The public worker only receives a copy.
 
-The provider is GitHub or FusionAuth. A blank secret keeps the saved one.
+The provider is a GitHub App or FusionAuth. A blank secret keeps the saved one.
 The page never renders a secret. The public site has no setup URL.
 """
 

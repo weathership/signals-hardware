@@ -196,34 +196,14 @@ def settings_page(types: list[dict], notice: str = "", error: str = "", auth: di
 
 
 def _authentication(auth: dict) -> str:
-    from html import escape
-
     from signals_hardware.kumo import button, field, layer_card, secret_input, switch, tabs, text_input
 
     provider = auth.get("provider") or "github"
     github_secret = "A secret is saved." if auth.get("github_secret_set") else "No secret saved."
     fusion_secret = "A secret is saved." if auth.get("fusionauth_secret_set") else "No secret saved."
-    setup = "".join(
-        "<div>"
-        f"<dt>{escape(label)}</dt><dd>{escape(value)}</dd>"
-        "</div>"
-        for label, value in (
-            ("Application name", auth.get("github_app_name") or "zcfg"),
-            ("Homepage URL", auth.get("homepage") or "https://zcfg.zndx.org"),
-            ("Application description", auth.get("github_app_description") or "Sign-in for zcfg."),
-            ("Redirect URI", auth.get("callback") or "https://zcfg.zndx.org/auth/callback"),
-        )
-    )
     github = (
         '<div class="auth-panel" data-provider="github">'
-        '<dl class="auth-setup">'
-        + setup
-        + "</dl>"
-        '<ul class="auth-notes">'
-        "<li>Leave Allow wildcard matching off.</li>"
-        "<li>Leave Enable Device Flow off.</li>"
-        "<li>Leave Expire user access tokens off. zcfg does not keep the GitHub token.</li>"
-        "</ul>"
+        + _github_steps(auth)
         + field("Client ID", text_input("github_client_id", auth.get("github_client_id") or ""))
         + field(
             "Client secret",
@@ -262,3 +242,27 @@ def _authentication(auth: dict) -> str:
         + "</form>"
     )
     return layer_card("Authentication", body, section_id="authentication")
+
+
+def _github_steps(auth: dict) -> str:
+    from html import escape
+
+    name = escape(auth.get("github_app_name") or "zcfg")
+    home = escape(auth.get("homepage") or "https://zcfg.zndx.org")
+    description = escape(auth.get("github_app_description") or "Sign-in for zcfg.")
+    callback = escape(auth.get("callback") or "https://zcfg.zndx.org/auth/callback")
+    return f"""
+<ol class="auth-steps">
+  <li>Open <a href="https://github.com/settings/apps/new">Create GitHub App</a>. Use the GitHub account that will own the app.</li>
+  <li>GitHub App name: <span class="mono">{name}</span>. If GitHub says that name is taken, choose another. People see this name when they authorize.</li>
+  <li>Description is the Write box under the name. Enter <span class="mono">{description}</span>.</li>
+  <li>Homepage URL: <span class="mono">{home}</span>.</li>
+  <li>Under Identifying and authorizing users, set Redirect URI to <span class="mono">{callback}</span>. Leave Allow wildcard matching unchecked. Leave Expire user authorization tokens unchecked. zcfg reads the GitHub login and discards the token. Leave Request user authorization (OAuth) during installation unchecked. Sign-in uses this redirect. It does not install the app. Leave Enable Device Flow unchecked.</li>
+  <li>Under Post installation, leave Setup URL empty and leave Redirect on update unchecked.</li>
+  <li>Under Webhook, turn Active off. zcfg does not receive GitHub events. Leave Webhook URL and Secret empty.</li>
+  <li>Under Permissions, leave Repository permissions, Organization permissions, Account permissions, and Enterprise permissions at No access. The signed-in login is public.</li>
+  <li>Under Subscribe to events, leave Installation target, Meta, and Security advisory unchecked.</li>
+  <li>Under Where can this GitHub App be installed, choose Any account. Only on this account would limit installation to the account creating the app.</li>
+  <li>Choose Create GitHub App. On the app page, copy the Client ID. Generate a client secret and paste both below. GitHub shows the secret once.</li>
+</ol>
+"""

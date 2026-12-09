@@ -1,6 +1,7 @@
-// Sign-in for the configurator. The local admin publishes either GitHub or
-// FusionAuth into KV. This worker does not register an app and has no setup URL.
-// The session cookie holds a login and an expiry. It does not hold a token.
+// Sign-in for the configurator. The local admin publishes either a GitHub App
+// or FusionAuth into KV. This worker does not register an app and has no setup URL.
+// A GitHub App identifies the user. It is not installed and it is not sent an
+// OAuth scope. The session cookie holds a login and an expiry. It does not hold a token.
 
 const AUTHORIZE = "https://github.com/login/oauth/authorize";
 const TOKEN = "https://github.com/login/oauth/access_token";
@@ -73,8 +74,6 @@ async function begin(request, app) {
   if (app.provider === "fusionauth") {
     redirect.searchParams.set("response_type", "code");
     redirect.searchParams.set("scope", "openid");
-  } else {
-    redirect.searchParams.set("scope", "read:user");
   }
   return new Response(null, {
     status: 302,

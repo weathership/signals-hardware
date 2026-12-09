@@ -128,17 +128,20 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
         assert "active GitHub CLI account" not in page
         assert "Require sign-in" in page
         github, fusion = page.split('class="auth-panel" data-provider="fusionauth"', 1)
-        assert "Application name" in github
+        assert "Create GitHub App" in github
+        assert "https://github.com/settings/apps/new" in github
+        assert "GitHub App name" in github
         assert "Homepage URL" in github
         assert "Redirect URI" in github
         assert "https://zcfg.zndx.org/auth/callback" in github
-        assert "Leave Allow wildcard matching off." in github
-        assert "Leave Enable Device Flow off." in github
-        assert "Leave Expire user access tokens off." in github
+        assert "turn Active off" in github
+        assert "No access" in github
+        assert "Any account" in github
+        assert "Enable Device Flow unchecked" in github
         assert 'name="issuer"' not in github
         assert 'name="issuer"' in fusion
-        assert "Application name" not in fusion
-        assert "Device Flow" not in fusion
+        assert "Create GitHub App" not in fusion
+        assert "Webhook" not in fusion
         assert "super-secret" not in page
         assert "zcfg-client" in page
         assert "bg-kumo-control" in page

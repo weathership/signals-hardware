@@ -121,11 +121,13 @@ form:has(input[name="provider"][value="fusionauth"]:checked) .auth-panel[data-pr
   flex-direction: column;
   gap: 1rem;
 }
-.auth-setup { display: grid; gap: 0.65rem; margin: 0; }
-.auth-setup div { display: grid; gap: 0.15rem; }
-.auth-setup dt { margin: 0; font-size: 0.85rem; color: var(--text-color-kumo-subtle); }
-.auth-setup dd { margin: 0; font-family: ui-monospace, "SF Mono", monospace; color: var(--text-color-kumo-default); }
-.auth-notes { margin: 0; padding-left: 1.1rem; color: var(--text-color-kumo-subtle); }
+.auth-steps {
+  margin: 0; padding-left: 1.25rem;
+  display: flex; flex-direction: column; gap: 0.75rem;
+  color: var(--text-color-kumo-default);
+}
+.auth-steps li { line-height: 1.45; }
+.auth-steps .mono { color: var(--text-color-kumo-strong); }
 .card { background: var(--color-kumo-base); border: 1px solid var(--color-kumo-line); border-radius: 8px; padding: 0.75rem 0.9rem; margin: 0.5rem 0; }
 .card h2 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 pre.card { overflow: auto; font-size: 0.78rem; }
