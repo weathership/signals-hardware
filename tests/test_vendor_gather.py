@@ -238,6 +238,16 @@ def test_a_truncated_network_field_is_not_stored() -> None:
     assert labels["Full Height x16 Slots"] == "6"
 
 
+def test_a_split_redundant_bank_publishes_the_working_side() -> None:
+    html = """
+    <td class="techspecs-headers">Power Supply</td>
+    <td class="techspecs-content">6x 5250W Redundant (3+3) Power Supplies</td>
+    """
+    rows = parse_colfax_product(html, "https://www.colfax-intl.com/Servers/CX10860s-E9B2", "CX10860s-E9B2")
+    parent = _specific(rows, "CX10860s-E9B2")
+    assert parent.captured.power_w.value == 15750
+
+
 def test_two_supply_ratings_stay_in_the_spec() -> None:
     html = """
     <td class="techspecs-headers">Power Supply</td>

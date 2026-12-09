@@ -98,6 +98,10 @@ CREATE TABLE IF NOT EXISTS server_cpus (
   PRIMARY KEY (server_id, cpu_id)
 );
 ALTER TABLE server_cpus ADD COLUMN IF NOT EXISTS basis text;
+CREATE TABLE IF NOT EXISTS server_chassis (
+  server_id text PRIMARY KEY,
+  body jsonb NOT NULL
+);
 """
 
 
@@ -136,6 +140,7 @@ class MemoryStore:
         self._inventory: dict[str, dict] = {}
         self._cpus: dict[str, dict] = {}
         self._server_cpus: dict[str, dict[str, tuple]] = {}
+        self._chassis: dict[str, dict] = {}
         self._zcfg_auth: dict | None = None
         self._card_types: list[dict] | None = None
 
@@ -290,6 +295,13 @@ class MemoryStore:
             row["basis"] = basis
             rows.append(row)
         return sorted(rows, key=lambda item: (item.get("family") or "", item.get("model") or ""))
+
+    def save_chassis(self, server_id: str, spec: dict) -> None:
+        self._chassis[server_id] = json.loads(json.dumps(spec))
+
+    def chassis_for(self, server_id: str) -> dict | None:
+        row = self._chassis.get(server_id)
+        return json.loads(json.dumps(row)) if row else None
 
     def zcfg_auth(self) -> dict | None:
         return None if self._zcfg_auth is None else dict(self._zcfg_auth)
@@ -677,6 +689,28 @@ class PostgresStore:
             }
             for row in rows
         ]
+
+    def save_chassis(self, server_id: str, spec: dict) -> None:
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO server_chassis (server_id, body)
+                VALUES (%s, %s::jsonb)
+                ON CONFLICT (server_id) DO UPDATE SET body = EXCLUDED.body
+                """,
+                (server_id, json.dumps(spec)),
+            )
+
+    def chassis_for(self, server_id: str) -> dict | None:
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT body FROM server_chassis WHERE server_id = %s",
+                (server_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        body = row[0]
+        return body if isinstance(body, dict) else json.loads(body)
 
     def zcfg_auth(self) -> dict | None:
         with self._conn() as conn:

@@ -217,8 +217,11 @@ def physical_label(fields: dict, quality: dict) -> str:
     return " · ".join(parts)
 
 
-def chassis_line(fields: dict) -> str:
-    """Height, bays, and supply with the numbers we hold. A missing supply stays named."""
+def chassis_line(fields: dict, *, bay_line: str = "", supply_line: str = "") -> str:
+    """Height, bays, and supply with the numbers we hold. A missing supply stays named.
+
+    A tech-spec sheet can name the bay split and the redundant bank beside those numbers.
+    """
 
     def bit(key: str, render, missing: str) -> str:
         row = fields.get(key) or {}
@@ -230,11 +233,14 @@ def chassis_line(fields: dict) -> str:
             return "estimated " + render(value)
         return missing
 
+    supply = bit("supply_w", lambda value: f"{int(value)} W", "supply not published")
+    if supply_line and not supply.endswith("not published") and not supply.startswith("estimated"):
+        supply = f"{supply} · {supply_line}"
     return " · ".join(
         [
             bit("rack_u", lambda value: f"{int(value)}U", "height not published"),
-            bit("bays", lambda value: f"{int(value)} bays", "bays not published"),
-            bit("supply_w", lambda value: f"{int(value)} W", "supply not published"),
+            bay_line or bit("bays", lambda value: f"{int(value)} bays", "bays not published"),
+            supply,
         ]
     )
 
@@ -346,6 +352,12 @@ def refresh(store=None, discovery=None, path: Path | None = None) -> dict:
             document["cpus"] = land_cpus(opened, document["lines"])
         except Exception as exc:
             document["cpus"] = {"status": "unavailable", "reason": type(exc).__name__}
+        try:
+            from signals_hardware.catalog.chassis_spec import apply_stored
+
+            document["chassis"] = apply_stored(opened, document["lines"])
+        except Exception as exc:
+            document["chassis"] = {"status": "unavailable", "reason": type(exc).__name__}
     write_product(document, path)
     from signals_hardware.catalog.inventory_warehouse import capture_rows, epoch_hour, land
 

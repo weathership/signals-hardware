@@ -90,16 +90,11 @@ def _watts(text: str) -> int | None:
     return int(match.group(1).replace(",", ""))
 
 
-def _supply_watt_values(label: str, value: str) -> list[int]:
-    """Nameplate watts from a redundant-supply line. Input-range limits stay in the spec."""
-    del label
-    if "redundant" not in value.lower():
-        return []
-    return [int(item.replace(",", "")) for item in _WATTS.findall(value)]
-
-
 def _one_supply(specs: list[dict]) -> int | None:
-    found = [watt for row in specs for watt in _supply_watt_values(row["label"], row["value"])]
+    """One redundant capacity. A split bank uses the working side. A range stays unset."""
+    from signals_hardware.catalog.chassis_spec import supply_capacity
+
+    found = [watt for row in specs for watt in supply_capacity(row["value"])]
     unique = set(found)
     if len(unique) == 1:
         return found[0]
@@ -617,21 +612,13 @@ def parse_colfax_product(html: str, url: str, sku: str, captured_at: str = "", p
             if choice not in choices:
                 choices.append(choice)
         slots.append({"name": name, "quantity": int(quantity.group(1)), "options": choices})
-    for header, content in re.findall(
-        r'class="techspecs-headers"[^>]*>(.*?)</td>\s*<td[^>]*class="techspecs-content"[^>]*>(.*?)</td>',
-        html,
-        re.IGNORECASE | re.DOTALL,
-    ):
-        label = _text(header)
-        chunks = re.split(r"<br\s*/?>", content, flags=re.IGNORECASE)
-        for chunk in chunks:
-            value = _text(chunk).lstrip("•-* ").strip()
-            if not value:
-                continue
-            specs.append({"label": label, "value": value})
-            part = _spec_part(label, value)
-            if part is not None:
-                parts.append(part)
+    from signals_hardware.catalog.chassis_spec import techspec_pairs
+
+    for row in techspec_pairs(html):
+        specs.append({"label": row["label"], "value": row["value"]})
+        part = _spec_part(row["label"], row["value"])
+        if part is not None:
+            parts.append(part)
     power = _one_supply(specs)
     parent = entity(
         vendor="colfax",

@@ -197,6 +197,41 @@ def _attach_stored_cpus(lines: list[dict]) -> None:
             row["cpu_specs"] = specs
 
 
+def _chassis_detail(row: dict) -> str:
+    from html import escape
+
+    spec = row.get("chassis") if isinstance(row.get("chassis"), dict) else {}
+    lines = [str(item) for item in (spec.get("lines") or []) if str(item).strip()]
+    if not lines:
+        return ""
+    body = "<br>".join(escape(item) for item in lines)
+    return f'<div class="text-sm text-kumo-subtle">{body}</div>'
+
+
+def _attach_stored_chassis(lines: list[dict]) -> None:
+    """Warehouse rows carry the short physical line. The sheet lives in Postgres."""
+    if any(isinstance(row.get("cpus"), list) for row in lines):
+        return
+    try:
+        from signals_hardware.store import open_store
+
+        store = open_store()
+    except Exception:
+        return
+    from signals_hardware.catalog.cpu_spec import server_ids
+
+    for row in lines:
+        if str(row.get("vendor") or "") != "colfax":
+            continue
+        spec = None
+        for ident in server_ids(row):
+            spec = store.chassis_for(ident)
+            if spec:
+                break
+        if spec:
+            row["chassis"] = spec
+
+
 def _config_url(row: dict) -> str:
     """The Colfax configurator for this server. Other vendors stay unlabeled."""
     if str(row.get("vendor") or "").lower() != "colfax":
@@ -228,7 +263,7 @@ def _lines(rows: list[dict]) -> str:
             "<tr>"
             f"<td class='mono'>{sku}</td>"
             f"<td>{escape(str(row.get('name') or ''))}{detail}</td>"
-            f"<td>{escape(str(row.get('physical') or ''))}</td>"
+            f"<td>{escape(str(row.get('physical') or ''))}{_chassis_detail(row)}</td>"
             "</tr>"
         )
     return (
@@ -259,6 +294,7 @@ def page(payload: dict, notice: str = "") -> bytes:
 
     lines = list(payload.get("lines") or [])
     _attach_stored_cpus(lines)
+    _attach_stored_chassis(lines)
     apps = []
     for key, title, rows in _apps(lines):
         spec = hardware_class(key)
