@@ -101,6 +101,43 @@ def core_menu(text: str) -> list[int] | None:
     return cores or None
 
 
+def icc_socket(sku: str, name: str, specs: dict[str, str]) -> dict | None:
+    """The processor class an ICC page actually names, plus its socket count and TDP ceiling.
+
+    LGA 7529 is the Xeon 6 6900 socket. LGA 4710 is the Xeon 6 6500 and 6700
+    socket. SP5 with EPYC 9005 is Turin. AM5 is the 4004 parts. Xeon-E is neither.
+    """
+    cpu = specs.get("cpu") or ""
+    blob = f"{sku} {name} {cpu}"
+    low = blob.casefold()
+    compact = re.sub(r"\s+", "", low)
+    if "xeon-e" in low or "xeon e" in low:
+        return None
+    kind = ""
+    if "lga7529" in compact:
+        kind = "lga7529-xeon6"
+    elif "lga4710" in compact or "xeon 6" in low:
+        kind = "lga4710-xeon6"
+    elif "epyc 9004" in low and "9005" not in low:
+        kind = "sp5-9004"
+    elif "epyc 9005" in low or "sp5" in low:
+        kind = "sp5-9005"
+    elif "am5" in low:
+        kind = "am5-4004"
+    if not kind:
+        return None
+    count = 1
+    match = re.search(r"(\d+)\s*x\b", cpu or blob, re.IGNORECASE)
+    if match:
+        count = int(match.group(1))
+    ceiling = re.search(r"(\d+)\s*W\b", specs.get("tdp") or "", re.IGNORECASE)
+    return {
+        "socket": kind,
+        "sockets": count,
+        "tdp_w": int(ceiling.group(1)) if ceiling else None,
+    }
+
+
 def captured_specs(sku: str) -> dict[str, str]:
     """The ICC spec captured for this SKU, if the profile has one."""
     from signals_hardware.catalog.profiles import hardware_profiles

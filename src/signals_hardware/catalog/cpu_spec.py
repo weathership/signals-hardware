@@ -133,10 +133,61 @@ def spec_line(spec: dict) -> str:
     if spec.get("max_memory_tb"):
         bits.append(f"{int(spec['max_memory_tb'])} TB")
     text = " · ".join(bit for bit in bits if bit)
+    if spec.get("basis") == "class":
+        sockets = spec.get("quantity")
+        prefix = f"compatible · {int(sockets)} sockets · " if sockets else "compatible · "
+        return prefix + text
     quantity = spec.get("quantity")
     if quantity:
         return f"{int(quantity)}× {text}"
     return text
+
+
+def processor_class(spec: dict) -> str | None:
+    """Socket class of one published CPU. Xeon Gold is not Xeon 6."""
+    family = spec.get("family") or ""
+    model = str(spec.get("model") or "")
+    name = f"{spec.get('name') or ''} {spec.get('codename') or ''}"
+    if family == "EPYC":
+        if model.startswith("4"):
+            return "am5-4004"
+        if model.startswith("8") or "Sorano" in name:
+            return "sp6-8004"
+        if "Genoa" in name:
+            return "sp5-9004"
+        if model.startswith("9"):
+            return "sp5-9005"
+        return None
+    if family == "Xeon 6":
+        if model.startswith("69"):
+            return "lga7529-xeon6"
+        if model.startswith(("65", "67")):
+            return "lga4710-xeon6"
+    return None
+
+
+def one_socket(spec: dict) -> bool:
+    """A part that cannot be fitted in pairs. EPYC's P suffix is the 1-socket part."""
+    if spec.get("sockets") == 1:
+        return True
+    return spec.get("family") == "EPYC" and str(spec.get("model") or "").endswith("P")
+
+
+def _richness(spec: dict) -> int:
+    return sum(1 for key in ("base_mhz", "cache_mb", "memory_mhz", "tdp_w", "max_memory_tb") if spec.get(key))
+
+
+def compatible(spec: dict, accept: dict) -> bool:
+    """True when this CPU is in the server's class and inside its published limits."""
+    if processor_class(spec) != accept.get("socket"):
+        return False
+    if int(accept.get("sockets") or 1) > 1 and one_socket(spec):
+        return False
+    ceiling = accept.get("tdp_w")
+    draw = spec.get("tdp_w")
+    if ceiling and draw and int(draw) > int(ceiling):
+        return False
+    return True
 
 
 def server_ids(line: dict) -> list[str]:
@@ -154,23 +205,61 @@ def server_ids(line: dict) -> list[str]:
     return found
 
 
+def _best(specs: list[dict]) -> list[dict]:
+    """One row per model and socket limit, keeping the string that published more figures."""
+    chosen: dict[tuple, dict] = {}
+    for spec in specs:
+        key = (spec.get("family"), spec.get("model"), one_socket(spec))
+        current = chosen.get(key)
+        if current is None or _richness(spec) > _richness(current):
+            chosen[key] = spec
+    return list(chosen.values())
+
+
 def land_cpus(store, lines: list[dict]) -> dict:
-    """Write each full CPU once, and associate it with the servers that offer it."""
-    saved = 0
-    links = 0
+    """Write each full CPU once. Colfax offers it. ICC gets the same type when the class matches."""
+    from signals_hardware.catalog.icc import captured_specs, icc_socket, is_server
+
+    catalog: dict[str, dict] = {}
+    links: dict[str, dict[str, tuple]] = {}
     for line in lines:
         chosen: dict[str, dict] = {}
         for part in line.get("cpus") or []:
             if not isinstance(part, dict) or not part.get("id") or not part.get("model"):
                 continue
             chosen[str(part["id"])] = part
+            catalog[str(part["id"])] = part
         if not chosen:
             continue
-        for spec in chosen.values():
-            store.save_cpu(spec)
-            saved += 1
-        pairs = [(spec["id"], spec.get("quantity")) for spec in chosen.values()]
         for server_id in server_ids(line):
-            store.replace_server_cpus(server_id, pairs)
-            links += 1
-    return {"cpus": saved, "servers": links}
+            bucket = links.setdefault(server_id, {})
+            for spec in chosen.values():
+                bucket[str(spec["id"])] = (spec.get("quantity"), "offered")
+    pooled = _best(list(catalog.values()))
+    matched = 0
+    for line in lines:
+        if line.get("vendor") != "icc":
+            continue
+        sku = str(line.get("sku") or "")
+        name = str(line.get("name") or "")
+        if not is_server(sku, name):
+            continue
+        accept = icc_socket(sku, name, captured_specs(sku))
+        if not accept:
+            continue
+        fits = [spec for spec in pooled if compatible(spec, accept)]
+        if not fits:
+            continue
+        for server_id in server_ids(line):
+            bucket = links.setdefault(server_id, {})
+            for spec in fits:
+                bucket.setdefault(str(spec["id"]), (accept["sockets"], "class"))
+        matched += 1
+    for spec in catalog.values():
+        store.save_cpu(spec)
+    for server_id, pairs in links.items():
+        store.replace_server_cpus(
+            server_id,
+            [(cpu_id, quantity, basis) for cpu_id, (quantity, basis) in pairs.items()],
+        )
+    return {"cpus": len(catalog), "servers": len(links), "icc": matched}

@@ -94,8 +94,10 @@ CREATE TABLE IF NOT EXISTS server_cpus (
   server_id text NOT NULL,
   cpu_id text NOT NULL REFERENCES cpu_specs(id),
   quantity integer,
+  basis text,
   PRIMARY KEY (server_id, cpu_id)
 );
+ALTER TABLE server_cpus ADD COLUMN IF NOT EXISTS basis text;
 """
 
 
@@ -133,7 +135,7 @@ class MemoryStore:
         self._messages: dict[tuple[str, str], bytes] = {}
         self._inventory: dict[str, dict] = {}
         self._cpus: dict[str, dict] = {}
-        self._server_cpus: dict[str, dict[str, int | None]] = {}
+        self._server_cpus: dict[str, dict[str, tuple]] = {}
         self._zcfg_auth: dict | None = None
         self._card_types: list[dict] | None = None
 
@@ -268,18 +270,24 @@ class MemoryStore:
             )
         }
 
-    def replace_server_cpus(self, server_id: str, pairs: list[tuple[str, int | None]]) -> None:
-        self._server_cpus[server_id] = {cpu_id: quantity for cpu_id, quantity in pairs}
+    def replace_server_cpus(self, server_id: str, pairs: list[tuple]) -> None:
+        linked = {}
+        for item in pairs:
+            cpu_id, quantity = item[0], item[1]
+            basis = item[2] if len(item) > 2 else "offered"
+            linked[cpu_id] = (quantity, basis)
+        self._server_cpus[server_id] = linked
 
     def cpus_for(self, server_id: str) -> list[dict]:
         linked = self._server_cpus.get(server_id) or {}
         rows = []
-        for cpu_id, quantity in linked.items():
+        for cpu_id, (quantity, basis) in linked.items():
             spec = self._cpus.get(cpu_id)
             if spec is None:
                 continue
             row = dict(spec)
             row["quantity"] = quantity
+            row["basis"] = basis
             rows.append(row)
         return sorted(rows, key=lambda item: (item.get("family") or "", item.get("model") or ""))
 
@@ -626,10 +634,12 @@ class PostgresStore:
     def replace_server_cpus(self, server_id: str, pairs: list[tuple[str, int | None]]) -> None:
         with self._conn() as conn:
             conn.execute("DELETE FROM server_cpus WHERE server_id = %s", (server_id,))
-            for cpu_id, quantity in pairs:
+            for item in pairs:
+                cpu_id, quantity = item[0], item[1]
+                basis = item[2] if len(item) > 2 else "offered"
                 conn.execute(
-                    "INSERT INTO server_cpus (server_id, cpu_id, quantity) VALUES (%s, %s, %s)",
-                    (server_id, cpu_id, quantity),
+                    "INSERT INTO server_cpus (server_id, cpu_id, quantity, basis) VALUES (%s, %s, %s, %s)",
+                    (server_id, cpu_id, quantity, basis),
                 )
 
     def cpus_for(self, server_id: str) -> list[dict]:
@@ -638,7 +648,7 @@ class PostgresStore:
                 """
                 SELECT s.id, s.name, s.family, s.model, s.architecture, s.codename,
                        s.cores, s.threads, s.tdp_w, s.base_mhz, s.cache_mb, s.memory_mhz,
-                       s.max_memory_tb, s.sockets, l.quantity
+                       s.max_memory_tb, s.sockets, l.quantity, l.basis
                 FROM server_cpus l
                 JOIN cpu_specs s ON s.id = l.cpu_id
                 WHERE l.server_id = %s
@@ -663,6 +673,7 @@ class PostgresStore:
                 "max_memory_tb": row[12],
                 "sockets": row[13],
                 "quantity": row[14],
+                "basis": row[15],
             }
             for row in rows
         ]
