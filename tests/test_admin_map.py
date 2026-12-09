@@ -39,8 +39,11 @@ def test_the_map_sits_above_the_mosaic(monkeypatch) -> None:
     assert "/gis/tiles/world/{z}/{x}/{y}" in home
     assert "/gis/tiles/focus/{z}/{x}/{y}" in home
     assert "/gis/tiles/facilities/{z}/{x}/{y}" in home
-    assert "Fiord tiles are drawing." in home
+    assert "Opening the map." not in home
+    assert "Fiord tiles are drawing." not in home
+    assert "did not load" not in home
     assert "#45516E" in home
+    assert "maxZoom: 6" in home
     assert "127.0.0.1" not in home
     assert "Elko" in home
 
@@ -88,6 +91,23 @@ def test_wms_and_facility_tiles_are_proxied(monkeypatch) -> None:
         httpd.shutdown()
     assert seen[0].startswith("http://127.0.0.1:8600/geoserver/ows?")
     assert seen[1] == "http://127.0.0.1:3700/facilities/4/3/6"
+
+
+def test_an_empty_world_tile_is_a_success(monkeypatch) -> None:
+    def fake(url: str, timeout: float = 20.0):
+        del url, timeout
+        return 204, "application/octet-stream", b""
+
+    monkeypatch.setattr("signals_hardware.gis_proxy.read_upstream", fake)
+    monkeypatch.setattr("signals_hardware.app._client", lambda: Client())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/gis/tiles/world/5/4/13", timeout=2) as response:
+            assert response.status == 200
+            assert response.read() == b""
+    finally:
+        httpd.shutdown()
 
 
 def test_openlayers_is_served(monkeypatch) -> None:

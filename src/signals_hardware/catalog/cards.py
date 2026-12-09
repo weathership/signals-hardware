@@ -150,7 +150,6 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
   {note}
   <section class="admin-map-wrap" aria-label="Deployment map">
     <div id="admin-map"></div>
-    <p id="map-status" class="keep-kicker">Opening the map.</p>
     <p class="map-credit">© OpenStreetMap · Natural Earth</p>
   </section>
   <div class="keep-mosaic" aria-label="Event cards">{mosaic_html}</div>
@@ -207,36 +206,18 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
   }}
   var world = new ol.source.VectorTile({{
     format: new ol.format.MVT(),
+    maxZoom: 6,
     url: "/gis/tiles/world/{{z}}/{{x}}/{{y}}"
   }});
   var focus = new ol.source.VectorTile({{
     format: new ol.format.MVT(),
+    maxZoom: 14,
     url: "/gis/tiles/focus/{{z}}/{{x}}/{{y}}"
   }});
   var facilities = new ol.source.VectorTile({{
     format: new ol.format.MVT(),
     url: "/gis/tiles/facilities/{{z}}/{{x}}/{{y}}"
   }});
-  var status = document.getElementById("map-status");
-  var worldOk = false;
-  var focusOk = false;
-  var worldBad = false;
-  function paint() {{
-    if (worldBad) {{
-      status.textContent = "The world tiles did not load.";
-      return;
-    }}
-    if (worldOk && focusOk) {{
-      status.textContent = "Fiord tiles are drawing.";
-      return;
-    }}
-    if (worldOk) {{
-      status.textContent = "World tiles are drawing. Focus tiles are still loading.";
-    }}
-  }}
-  world.on("tileloadend", function () {{ worldOk = true; paint(); }});
-  world.on("tileloaderror", function () {{ worldBad = true; paint(); }});
-  focus.on("tileloadend", function () {{ focusOk = true; paint(); }});
   var map = new ol.Map({{
     target: "admin-map",
     layers: [
