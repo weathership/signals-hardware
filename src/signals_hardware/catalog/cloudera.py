@@ -77,7 +77,7 @@ PRODUCTS: tuple[dict, ...] = (
     },
     {
         "slug": "csm",
-        "label": "CSM operator",
+        "label": "CSM",
         "sku": "CSM",
         "vendor": "cloudera",
         "url": "https://docs.cloudera.com/csm-operator/1.7/index.html",

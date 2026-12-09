@@ -163,7 +163,7 @@ const CLOUDERA = [
   ["efm", "EFM"],
   ["cfm", "CFM"],
   ["csa", "CSA"],
-  ["csm", "CSM operator"],
+  ["csm", "CSM"],
 ];
 
 function clouderaEnabled(slug, step, base) {
