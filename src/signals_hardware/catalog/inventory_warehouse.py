@@ -123,6 +123,11 @@ def project(rows: list[dict]) -> list[dict]:
 
             if not cerebras_system(sku):
                 continue
+        if vendor == "icc":
+            from signals_hardware.catalog.icc import is_server
+
+            if not is_server(sku, str(row.get("name") or "")):
+                continue
         key = (vendor, sku)
         previous = latest.get(key)
         stamp = (int(row.get("epoch_hour") or 0), int(row.get("ts_ns") or 0))

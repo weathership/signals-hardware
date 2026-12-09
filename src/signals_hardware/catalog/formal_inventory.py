@@ -483,7 +483,7 @@ def _add_discovery(rows: dict, discovery, previous) -> None:
         for line in (previous or {}).get("lines") or []:
             if line.get("origin") != "discovery":
                 continue
-            if not _keep_discovery(str(line.get("vendor") or ""), str(line.get("sku") or "")):
+            if not _keep_discovery(str(line.get("vendor") or ""), str(line.get("sku") or ""), str(line.get("name") or "")):
                 continue
             key = (line["vendor"], str(line["sku"]).lower())
             if key in rows:
@@ -504,7 +504,7 @@ def _add_discovery(rows: dict, discovery, previous) -> None:
     for line in discovery:
         vendor = str(line.get("vendor") or "")
         sku = str(line.get("sku") or "")
-        if vendor not in VENDOR_NAMES or not sku or not _keep_discovery(vendor, sku):
+        if vendor not in VENDOR_NAMES or not sku or not _keep_discovery(vendor, sku, str(line.get("name") or "")):
             continue
         published, estimates = _split_envelope(line.get("envelope") or {})
         named = _cpus_from_envelope(line.get("envelope") or {})
@@ -545,11 +545,14 @@ def _apply_stock(rows: dict, stock: dict) -> None:
         _fill(row["estimates"], estimates)
 
 
-def _keep_discovery(vendor: str, sku: str) -> bool:
+def _keep_discovery(vendor: str, sku: str, name: str = "") -> bool:
     from signals_hardware.catalog.hardware_class import cerebras_system
+    from signals_hardware.catalog.icc import is_server
 
     if vendor == "cerebras":
         return cerebras_system(sku)
+    if vendor == "icc":
+        return is_server(sku, name)
     return True
 
 
@@ -581,6 +584,10 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         for key, value in implied["fields"].items():
             if not _present(row["published"].get(key)):
                 row["inferred"][key] = value
+        if row["vendor"] == "icc":
+            from signals_hardware.catalog.icc import apply_server
+
+            apply_server(row)
     for key in list(row["estimates"]):
         if _present(row["published"].get(key)):
             row["estimates"].pop(key, None)
@@ -607,6 +614,10 @@ def _finish(row: dict, verified: str, stock: dict, roles: set) -> dict:
         from signals_hardware.catalog.cerebras import physical_line
 
         custom = physical_line(row["published"])
+    elif row["vendor"] == "icc":
+        from signals_hardware.catalog.icc import physical_line
+
+        custom = physical_line(fields)
     if custom:
         physical = custom
     else:

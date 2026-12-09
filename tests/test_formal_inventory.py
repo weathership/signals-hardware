@@ -249,6 +249,59 @@ def test_liqid_and_vast_use_their_own_fields() -> None:
     assert galaxy["fields"]["cores"]["status"] == "not_applicable"
 
 
+def test_icc_servers_publish_height_bays_and_supply_and_drop_cables() -> None:
+    product = build_product(
+        discovery=[
+            {"vendor": "icc", "sku": "cat6a-yellow-14ft", "name": "Cat6a Yellow Cable - 14 feet"},
+            {
+                "vendor": "icc",
+                "sku": "g4101-04",
+                "name": "12 Bay 4U SP5 256GB (12DIMMS) 4800MHz – G4101-04",
+            },
+        ]
+    )
+    icc = {row["sku"] for row in product["lines"] if row["vendor"] == "icc"}
+    assert "cat6a-yellow-14ft" not in icc
+    assert "high-density-servers" not in icc
+    worker = next(row for row in product["lines"] if row["sku"] == "M-02413I-001-V10")
+    assert worker["fields"]["supply_w"] == {"status": "published", "value": 2400}
+    assert worker["fields"]["rack_u"] == {"status": "published", "value": 2}
+    assert worker["fields"]["bays"] == {"status": "published", "value": 12}
+    assert worker["fields"]["cores"]["status"] == "inferred"
+    assert worker["fields"]["drives_tb"]["status"] == "missing"
+    assert worker["physical"] == "2U · 12 bays · 2400 W · processor-class cores · drive size not published"
+    assert "drive size is not on the page" in worker["known"]
+    titled = next(row for row in product["lines"] if row["sku"] == "g4101-04")
+    assert titled["fields"]["bays"] == {"status": "published", "value": 12}
+    assert titled["fields"]["rack_u"] == {"status": "published", "value": 4}
+    assert titled["fields"]["supply_w"] == {"status": "published", "value": 3000}
+    assert titled["fields"]["cores"]["status"] == "inferred"
+    dense = next(
+        row
+        for row in build_product(
+            discovery=[
+                {
+                    "vendor": "icc",
+                    "sku": "m-02215i-001-v10",
+                    "name": "M SERIES 12 Bay 2U 2-Node 2xLGA7529 – M-02215I-001-V10",
+                }
+            ]
+        )["lines"]
+        if row["sku"] == "m-02215i-001-v10"
+    )
+    assert dense["fields"]["bays"] == {"status": "published", "value": 6}
+    assert dense["fields"]["supply_w"] == {"status": "published", "value": 2400}
+    assert dense["fields"]["cores"]["status"] == "inferred"
+    amd = next(row for row in product["lines"] if row["sku"] == "G4101-01")
+    assert amd["published"]["supply_w"] == 3000
+    assert amd["published"]["rack_u"] == 4
+    assert amd["published"]["bays"] == 12
+    one_u = next(row for row in product["lines"] if row["sku"] == "S1206-01")
+    assert one_u["published"]["supply_w"] == 1300
+    assert one_u["published"]["rack_u"] == 1
+    assert one_u["published"]["bays"] == 12
+
+
 def test_a_named_motherboard_and_drive_class_are_inferred() -> None:
     product = build_product(
         discovery=[
@@ -334,16 +387,16 @@ def test_a_crawl_line_survives_the_next_inventory_refresh(tmp_path: Path) -> Non
         discovery=[
             {
                 "vendor": "icc",
-                "sku": "found-1",
-                "name": "Found",
-                "source": "https://www.icc-usa.com/products/found-1",
+                "sku": "g9000-01",
+                "name": "4 Bay 2U SP5 Found",
+                "source": "https://www.icc-usa.com/products/g9000-01",
                 "envelope": {"supply_w": 500},
             }
         ]
     )
     write_product(first, path)
     second = build_product(discovery=None, previous=read_product(path))
-    found = next(row for row in second["lines"] if row["sku"] == "found-1")
+    found = next(row for row in second["lines"] if row["sku"] == "g9000-01")
     assert found["origin"] == "discovery"
     assert found["fields"]["supply_w"] == {"status": "published", "value": 500}
     assert found["hidden"] is True
