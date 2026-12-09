@@ -147,6 +147,27 @@ pre.card { overflow: auto; font-size: 0.78rem; }
 }
 .chrome-icon:hover, .chrome-icon.active { color: var(--text-color-kumo-strong); background: var(--color-kumo-fill); text-decoration: none; }
 .keep-page { padding: 1rem clamp(12px, 2vw, 24px) 2.5rem; }
+.admin-map-wrap {
+  position: relative;
+  height: 52vh;
+  min-height: 340px;
+  margin: 0 0 1rem;
+  border: 1px solid var(--color-kumo-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #d7dee6;
+}
+#admin-map { width: 100%; height: 100%; }
+#map-status {
+  position: absolute;
+  z-index: 2;
+  left: 0.6rem;
+  bottom: 0.55rem;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  background: var(--color-kumo-base);
+  border-radius: 6px;
+}
 .keep-mosaic { column-width: 260px; column-gap: 0.75rem; }
 .keep-card {
   break-inside: avoid; margin: 0 0 0.75rem;
@@ -168,7 +189,7 @@ pre.card { overflow: auto; font-size: 0.78rem; }
 """
 
 
-def document(*, title: str, active: str, body: str) -> str:
+def document(*, title: str, active: str, body: str, extra_head: str = "") -> str:
     """Full page. ``active`` is inventory, vendors, facilities, procurement, or configurations."""
     inv = "active" if active == "inventory" else ""
     ven = "active" if active == "vendors" else ""
@@ -182,6 +203,7 @@ def document(*, title: str, active: str, body: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title} · Hardware</title>
   <link rel="stylesheet" href="/kumo.css" />
+  {extra_head}
   <style>{_CSS}</style>
 </head>
 <body class="isolate bg-kumo-canvas text-kumo-default">

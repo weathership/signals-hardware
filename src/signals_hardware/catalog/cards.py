@@ -130,6 +130,7 @@ def mosaic(
 def landing_page(cards: list[dict], notice: str = "") -> bytes:
     from html import escape
 
+    from signals_hardware.gis import focus_envelope
     from signals_hardware.shell import document
 
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
@@ -143,13 +144,79 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
             "</article>"
         )
     mosaic_html = "".join(tiles) or "<p class='muted'>No cards for the enabled types.</p>"
+    west, south, east, north = focus_envelope()
     body = f"""
 <div class="keep-page">
   {note}
+  <section class="admin-map-wrap" aria-label="Deployment map">
+    <div id="admin-map"></div>
+    <p id="map-status" class="keep-kicker">Opening the map.</p>
+  </section>
   <div class="keep-mosaic" aria-label="Event cards">{mosaic_html}</div>
 </div>
+<script src="/ol.js"></script>
+<script>
+(function () {{
+  var extent = ol.proj.transformExtent([{west}, {south}, {east}, {north}], "EPSG:4326", "EPSG:3857");
+  var countries = new ol.source.TileWMS({{
+    url: "/gis/wms",
+    params: {{LAYERS: "ne:countries", TILED: true, VERSION: "1.1.1"}},
+    serverType: "geoserver",
+    transition: 0
+  }});
+  var facilities = new ol.source.VectorTile({{
+    format: new ol.format.MVT(),
+    url: "/gis/tiles/facilities/{{z}}/{{x}}/{{y}}"
+  }});
+  var status = document.getElementById("map-status");
+  var wmsOk = false;
+  var tileOk = false;
+  var wmsBad = false;
+  function paint() {{
+    if (wmsBad) {{
+      status.textContent = "GeoServer did not return a map tile.";
+      return;
+    }}
+    if (wmsOk && tileOk) {{
+      status.textContent = "GeoServer countries and facility tiles are drawing.";
+      return;
+    }}
+    if (wmsOk) {{
+      status.textContent = "GeoServer is drawing. Facility tiles are still loading.";
+    }}
+  }}
+  countries.on("tileloadend", function () {{ wmsOk = true; paint(); }});
+  countries.on("tileloaderror", function () {{ wmsBad = true; paint(); }});
+  facilities.on("tileloadend", function () {{ tileOk = true; paint(); }});
+  var map = new ol.Map({{
+    target: "admin-map",
+    layers: [
+      new ol.layer.Tile({{source: countries}}),
+      new ol.layer.VectorTile({{
+        source: facilities,
+        style: new ol.style.Style({{
+          image: new ol.style.Circle({{
+            radius: 6,
+            fill: new ol.style.Fill({{color: "#c4552a"}}),
+            stroke: new ol.style.Stroke({{color: "#fff8ee", width: 2}})
+          }})
+        }})
+      }})
+    ],
+    view: new ol.View({{center: ol.extent.getCenter(extent), zoom: 4}})
+  }});
+  map.once("postrender", function () {{
+    map.getView().fit(extent, {{padding: [28, 28, 28, 28], maxZoom: 6}});
+  }});
+}})();
+</script>
 """
-    return document(title="Hardware", active="", body=body).encode()
+    return document(
+        title="Hardware",
+        active="",
+        body=body,
+        extra_head='<link rel="stylesheet" href="/ol.css" />',
+    ).encode()
 
 
 def settings_page(types: list[dict], notice: str = "", error: str = "", auth: dict | None = None) -> bytes:

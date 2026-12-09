@@ -12,6 +12,7 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from signals_hardware import __version__
@@ -43,6 +44,14 @@ def engine_target() -> str:
 
 def _client() -> HardwareClient:
     return HardwareClient()
+
+
+def _openlayers(name: str) -> bytes | None:
+    """OpenLayers 7.5.2 (BSD-2-Clause). See static/ol.LICENSE."""
+    path = Path(__file__).resolve().parent / "static" / name
+    if name not in {"ol.js", "ol.css"} or not path.is_file():
+        return None
+    return path.read_bytes()
 
 
 def _hbom_lines(system: dict) -> str:
@@ -345,6 +354,40 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
                 return
             self._send(200, "text/css; charset=utf-8", css)
+            return
+        if path in {"/ol.js", "/ol.css"}:
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            body = _openlayers(path[1:])
+            if body is None:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            media = "text/javascript; charset=utf-8" if path.endswith(".js") else "text/css; charset=utf-8"
+            self._send(200, media, body)
+            return
+        if path == "/gis/wms":
+            from signals_hardware.gis_proxy import GEOSERVER_WMS, read_upstream, wms_query
+
+            query = wms_query(urlparse(self.path).query)
+            if query is None:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            status, media, body = read_upstream(f"{GEOSERVER_WMS}?{query}")
+            self._send(status, media or "application/octet-stream", body)
+            return
+        if path.startswith("/gis/tiles/"):
+            if urlparse(self.path).query:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            from signals_hardware.gis_proxy import read_upstream, tile_path
+
+            upstream = tile_path(path)
+            if upstream is None:
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
+            status, media, body = read_upstream(upstream)
+            self._send(status, media or "application/octet-stream", body)
             return
         if path in {"/", "/index.html"}:
             if urlparse(self.path).query:
