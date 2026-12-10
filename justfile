@@ -32,6 +32,27 @@ massed-inventory:
 vendor-gather:
     secretspec run -- uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/vendor_gather_flow.py --datastore local run
 
+# ── mdbook documentation ──────────────────────────────────────
+#
+# The book lives at ``docs/current/`` (standard ``mdbook init``
+# layout): config at ``docs/current/book.toml``, sources under
+# ``docs/current/src/``, theme at ``docs/current/theme/``, generated
+# HTML at ``docs/current/book/``. Per-session scratch and archived
+# chapters live outside this book root and are excluded from the
+# build.
+#
+# These recipes pin the book path rather than relying on a relative
+# cwd.
+
+docs-build:
+    mdbook build docs/current
+
+docs-serve:
+    mdbook serve docs/current --open
+
+docs-clean:
+    rm -rf docs/current/book docs/current/src/d2
+
 # Local Metaflow run of the flow Airflow schedules.
 profile-ready PROFILE:
     METAFLOW_DEFAULT_DATASTORE=local METAFLOW_DEFAULT_METADATA=local uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/profile_ready_flow.py --datastore local run --profile-id {{PROFILE}} --packet-json '{"id":"{{PROFILE}}","flow":"ProfileReadyFlow","state":"ready_for_peer_review"}'

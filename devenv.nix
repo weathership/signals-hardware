@@ -32,12 +32,17 @@
   # dropped the evex512 target attribute that libdeflate 1.24 still emits.
   packages = with pkgs; [
     curl
+    d2
     geoserver
     gh
     git
     grpcurl
     jdk
     just
+    mdbook
+    mdbook-d2
+    mdbook-katex
+    mdbook-mermaid
     (martin.overrideAttrs (old: {
       # sqlx-macros links libsqlite3 while the proc-macro itself is built.
       nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ cmake sqlite ];

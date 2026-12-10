@@ -27,6 +27,20 @@ workers/zcfg/dist/
 # Section 3.4 of its license forbids redistribution.
 /build/
 
+# mdbook build output
+# The book lives at ``docs/current/`` (mdbook init layout). Both of the
+# below are reproducible from ``docs/current/src/`` via
+# ``mdbook build docs/current`` (or ``just docs-build``):
+#   - ``docs/current/book/``     — generated HTML
+#   - ``docs/current/src/d2/``   — d2 preprocessor SVGs (relative
+#                                  to the source dir per the d2
+#                                  plugin's ``output-dir = "d2"``)
+docs/current/book/
+docs/current/src/d2/
+
+# Per-session scratch notes. Archived chapters stay under docs/archive/.
+docs/scratch/
+
 # Python
 .venv/
 __pycache__/
