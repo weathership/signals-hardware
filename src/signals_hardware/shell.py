@@ -184,6 +184,15 @@ pre.card { overflow: auto; font-size: 0.78rem; }
 .waffle-list a { display: block; padding: 0.45rem 0.85rem; color: inherit; text-decoration: none; }
 .waffle-list a:hover { background: var(--color-kumo-elevated); }
 .waffle-empty { padding: 0.35rem 0.85rem 0.75rem; }
+.details-panel { right: 0.75rem; }
+.details-list { list-style: none; margin: 0; padding: 0.35rem 0; overflow: auto; flex: 1; }
+.details-item { padding: 0.55rem 0.85rem; border-left: 2px solid transparent; }
+.details-item:hover { background: var(--color-kumo-elevated); }
+.details-title { font-size: 0.82rem; color: var(--text-color-kumo-strong); }
+.details-meta { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.15rem; font-size: 0.68rem; color: var(--text-color-kumo-subtle); }
+.details-kind { letter-spacing: 0.04em; color: var(--color-kumo-success); }
+.details-summary { margin: 0.25rem 0 0; font-size: 0.78rem; color: var(--text-color-kumo-default); }
+.details-empty { padding: 0.85rem; margin: 0; color: var(--text-color-kumo-subtle); font-size: 0.82rem; }
 .chrome-icon {
   display: flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; border-radius: 6px;
@@ -465,7 +474,12 @@ _ASK = """<script>
     if (btn) { btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
     var ctx = $("ask-context");
     if (ctx) ctx.textContent = "Looking at " + location.pathname;
-    if (on) { var waffle = $("waffle-rail"); if (waffle) waffle.hidden = true; }
+    if (on) {
+      var waffle = $("waffle-rail");
+      if (waffle) waffle.hidden = true;
+      var details = $("details-panel");
+      if (details) details.hidden = true;
+    }
     if (on && $("ask-input")) $("ask-input").focus();
   }
   function line(role, text) {
@@ -513,6 +527,8 @@ _ASK = """<script>
     if (btn) { btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
     if (!on) return;
     setAsk(false);
+    var detailsOff = $("details-panel");
+    if (detailsOff) detailsOff.hidden = true;
     fetch("/federation").then(function (res) { return res.ok ? res.json() : {apps: []}; }).then(function (payload) {
       var list = $("waffle-list");
       var empty = $("waffle-empty");
@@ -535,6 +551,65 @@ _ASK = """<script>
   if (waffleBtn) waffleBtn.addEventListener("click", function () { setWaffle($("waffle-rail").hidden); });
   var waffleClose = $("waffle-close");
   if (waffleClose) waffleClose.addEventListener("click", function () { setWaffle(false); });
+  function when(ms) {
+    if (!ms) return "";
+    var delta = Date.now() - Number(ms);
+    var min = Math.round(delta / 60000);
+    if (min < 1) return "just now";
+    if (min < 60) return min + "m ago";
+    var hr = Math.round(min / 60);
+    if (hr < 48) return hr + "h ago";
+    return Math.round(hr / 24) + "d ago";
+  }
+  function openDetails(name) {
+    setAsk(false);
+    setWaffle(false);
+    var panel = $("details-panel");
+    if (!panel) return;
+    panel.hidden = false;
+    $("details-title").textContent = name;
+    $("details-note").textContent = "Reading traces.";
+    var list = $("details-list");
+    list.replaceChildren();
+    fetch("/facility/traces?name=" + encodeURIComponent(name))
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (payload) {
+        if (!payload) { $("details-note").textContent = "The engine did not answer."; return; }
+        var traces = payload.traces || [];
+        $("details-note").textContent = traces.length
+          ? traces.length + (traces.length === 1 ? " trace" : " traces")
+          : (payload.note || "No agent traces for this facility.");
+        traces.forEach(function (trace) {
+          var item = document.createElement("li");
+          item.className = "details-item";
+          var title = document.createElement("div");
+          title.className = "details-title";
+          title.textContent = trace.title || "(untitled)";
+          var meta = document.createElement("div");
+          meta.className = "details-meta";
+          var kind = document.createElement("span");
+          kind.className = "details-kind";
+          kind.textContent = (trace.kind || "trace").toUpperCase();
+          var age = document.createElement("span");
+          age.textContent = when(trace.at_ms);
+          meta.appendChild(kind);
+          meta.appendChild(age);
+          item.appendChild(title);
+          item.appendChild(meta);
+          if (trace.summary) {
+            var summary = document.createElement("p");
+            summary.className = "details-summary";
+            summary.textContent = trace.summary;
+            item.appendChild(summary);
+          }
+          list.appendChild(item);
+        });
+      })
+      .catch(function () { $("details-note").textContent = "The engine did not answer."; });
+  }
+  window.hardwareDetails = openDetails;
+  var detailsClose = $("details-close");
+  if (detailsClose) detailsClose.addEventListener("click", function () { $("details-panel").hidden = true; });
 })();
 </script>"""
 
@@ -607,6 +682,16 @@ def document(*, title: str, active: str, body: str, extra_head: str = "") -> str
     </div>
     <ul id="waffle-list" class="waffle-list"></ul>
     <p id="waffle-empty" class="waffle-empty">No peers advertising a primary UI.</p>
+  </aside>
+  <aside class="ask-panel details-panel" id="details-panel" hidden>
+    <header class="ask-head">
+      <div>
+        <h2 id="details-title">Facility</h2>
+        <p class="ask-context" id="details-note">Agent traces</p>
+      </div>
+      <button type="button" id="details-close" class="chrome-icon" aria-label="Close">×</button>
+    </header>
+    <ul id="details-list" class="details-list"></ul>
   </aside>
   <aside class="ask-panel" id="ask-panel" hidden>
     <header class="ask-head">

@@ -372,6 +372,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/federation":
             self._federation()
             return
+        if path == "/facility/traces":
+            self._facility_traces()
+            return
         if path == "/settings/authentication/sign-in":
             if urlparse(self.path).query:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
@@ -518,6 +521,18 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", page(extra=f"<p>{escape(str(exc))}</p>"))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
+
+    def _facility_traces(self) -> None:
+        from urllib.parse import parse_qs, urlparse
+
+        from signals_hardware.client import _target
+        from signals_hardware.facility_traces import traces_json
+
+        name = (parse_qs(urlparse(self.path).query).get("name") or [""])[0].strip()
+        if not name:
+            self._send(404, "application/json", b'{"error":"name"}\n')
+            return
+        self._send(200, "application/json", traces_json(name, local_target=_target()))
 
     def _agent_turn(self, fields: dict) -> None:
         import json

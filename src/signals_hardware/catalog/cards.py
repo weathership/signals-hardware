@@ -243,6 +243,7 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     maxZoom: 14,
     url: "/gis/tiles/focus/{{z}}/{{x}}/{{y}}"
   }});
+  var facilityLayer;
   var facilities = new ol.source.VectorTile({{
     format: new ol.format.MVT(),
     url: "/gis/tiles/facilities/{{z}}/{{x}}/{{y}}"
@@ -252,7 +253,7 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     layers: [
       new ol.layer.VectorTile({{source: world, style: basemap}}),
       new ol.layer.VectorTile({{source: focus, style: basemap}}),
-      new ol.layer.VectorTile({{
+      facilityLayer = new ol.layer.VectorTile({{
         source: facilities,
         style: new ol.style.Style({{
           image: new ol.style.Circle({{
@@ -277,6 +278,27 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
   document.addEventListener("hardware-appearance", paintMap);
   paintMap();
   var places = {json.dumps([{"name": row.get("name") or "", "latitude": row["latitude"], "longitude": row["longitude"]} for row in facilities or [] if row.get("latitude") is not None and row.get("longitude") is not None])};
+  map.on("singleclick", function (event) {{
+    var name = "";
+    map.forEachFeatureAtPixel(event.pixel, function (feature, layer) {{
+      if (layer !== facilityLayer) return;
+      name = feature.get("name") || "";
+      return Boolean(name);
+    }}, {{hitTolerance: 8}});
+    if (!name) {{
+      var lonlat = ol.proj.toLonLat(event.coordinate);
+      var best = null;
+      var bestMeters = 8000;
+      places.forEach(function (place) {{
+        var dx = (place.longitude - lonlat[0]) * 111320 * Math.cos(lonlat[1] * Math.PI / 180);
+        var dy = (place.latitude - lonlat[1]) * 110540;
+        var meters = Math.sqrt(dx * dx + dy * dy);
+        if (meters < bestMeters) {{ bestMeters = meters; best = place; }}
+      }});
+      if (best) name = best.name;
+    }}
+    if (name && window.hardwareDetails) window.hardwareDetails(name);
+  }});
   var reach = new ol.source.Vector();
   map.addLayer(new ol.layer.Vector({{
     source: reach,

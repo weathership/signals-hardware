@@ -135,11 +135,16 @@ def build_engine(
         announce = _flag("SIGNALS_ENGINE_ANNOUNCE", True)
     if directory is None:
         directory = _flag("SIGNALS_ENGINE_DIRECTORY", False)
+    from signals_engine.wire.zndx.engine.v1 import engine_pb2
     from signals_hardware.agent_session import complete_turn
+    from signals_hardware.facility_traces import bind_thoughts
 
     hooks = EngineHooks(
         surfaces=lambda: surface_probe(identity),
         complete=complete_turn,
+        query={
+            int(engine_pb2.SERVER_QUERY_KIND_THOUGHTS): bind_thoughts(identity, contract_path)
+        },
         native=tuple(native),
     )
     return signals_engine.LatticeEngine(
