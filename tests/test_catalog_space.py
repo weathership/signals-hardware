@@ -95,6 +95,8 @@ def test_the_phone_power_uses_the_published_envelope() -> None:
     assert "envelopes.json" in page
     assert "rack-power.json" not in page
     assert "envelopePower" in page
+    assert "charts.json" in page
+    assert "clusterChart" in page
     assert "data-rack-meter" in page
     assert "paintCharts" in page
     assert "estimated_w" in page

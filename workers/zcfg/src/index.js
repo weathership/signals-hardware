@@ -6,6 +6,7 @@ import { renderToString } from "react-dom/server.edge";
 import { Badge, ClipboardText, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
 import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
+import charts from "./charts.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -308,50 +309,20 @@ function envelopeOption(sku) {
   return (envelopes.options || []).find((row) => row.sku === sku);
 }
 
-function logicalTb(material) {
-  if (material === "pb") return 1000;
-  if (material === "2pb") return 2000;
-  return 1;
-}
-
-function datanodeCount(logical, bays, driveTb, minimum) {
-  const per = bays * driveTb;
-  if (!per) return minimum;
-  return Math.max(minimum, Math.ceil((logical * 9) / 6 / per));
+function clusterChart(step, fit, here) {
+  const racks = Number(fit.racks);
+  const gpu = step.inference ? gpuCount(step) : 0;
+  const flow = step.millions > 0 && Boolean(here.flow);
+  return charts[`${racks}|${step.inference ? 1 : 0}|${flow ? 1 : 0}|${gpu}`] || null;
 }
 
 function envelopePower(here, step, fit) {
   const graph = { CPU: 0, Memory: 0, GPU: 0, Supply: 0 };
   const seen = { CPU: false, Memory: false, GPU: false, Supply: false };
-  const racks = Number(fit.racks);
-  const worker = envelopeOption("CX22865g-X6");
-  if (racks >= 2 && worker && worker.supply_w) {
-    graph.Supply += racks * worker.supply_w;
-    seen.Supply = true;
-  }
-  if (here.flow && step.millions > 0) {
-    const edge = envelopeOption("CX1150s-S4-X6");
-    if (edge && edge.supply_w) {
-      graph.Supply += 3 * edge.supply_w;
-      seen.Supply = true;
-    }
-  }
-  const node = envelopeOption("CX4220LPs-S24-X9");
-  const nodeEstimates = (node && node.estimates) || {};
-  const nodeSupply = node && (node.supply_w || nodeEstimates.supply_w);
-  const nodeBays = node && (node.bays || nodeEstimates.bays);
-  const nodeDrives = (node && ((node.drives_tb || []).length ? node.drives_tb : nodeEstimates.drives_tb)) || [];
-  if (step.millions >= 1 && node && nodeSupply && nodeBays && nodeDrives.length) {
-    const drive = nodeDrives.includes(Number(here.driveTb)) ? Number(here.driveTb) : nodeDrives[0];
-    const count = datanodeCount(logicalTb(here.material || "tb"), nodeBays, drive, 9);
-    graph.Supply += count * nodeSupply;
-    seen.Supply = true;
-    if (!node.supply_w || !(node.drives_tb || []).length || !node.bays) graph.estimated = true;
-    const cpu = (node.cpus || []).find((item) => item.cores === Number(here.cores));
-    if (cpu && cpu.tdp_w) {
-      graph.CPU += count * 2 * cpu.tdp_w;
-      seen.CPU = true;
-    }
+  const solved = clusterChart(step, fit, here) || [];
+  for (const row of solved) {
+    graph[row.label] = row.watts;
+    seen[row.label] = Boolean(row.published);
   }
   if (here.vastAllowed && (here.material === "pb" || here.material === "2pb")) {
     const vast = envelopeOption("VAST-CERES");
@@ -368,6 +339,10 @@ function envelopePower(here, step, fit) {
     }
   }
   const gpuEstimate = here.liqid && here.gpus ? Math.round(gpuFootprint(here.gpus).kw * 1000) : 0;
+  if (gpuEstimate) {
+    graph.GPU = 0;
+    seen.GPU = false;
+  }
   const publishedWatts = graph.CPU + graph.Memory + graph.GPU + graph.Supply;
   const chartWatts = (row) => (row.published ? row.watts : (row.estimated ? row.estimated_w || row.watts : 0));
   const chartTotal = ["CPU", "Memory", "GPU", "Supply"].reduce((sum, label) => sum + chartWatts({

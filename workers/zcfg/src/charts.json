@@ -1,0 +1,482 @@
+{
+  "1|0|0|0": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 37500,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "1|0|1|0": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 39800,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "1|1|0|4": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 4950,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 34300,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "1|1|1|4": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 4950,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 36600,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "1|1|0|8": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 9900,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 28500,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "1|1|1|8": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 9900,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 30800,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "2|0|0|0": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 70500,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "2|0|1|0": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 72800,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "2|1|0|4": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 4950,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 67300,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "2|1|1|4": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 4950,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 69600,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "2|1|0|8": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 9900,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 61500,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "2|1|1|8": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 9900,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 63800,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "3|1|0|4": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 4950,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 100300,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "3|1|1|4": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 4950,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 102600,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "3|1|0|8": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 9900,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 94500,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ],
+  "3|1|1|8": [
+    {
+      "label": "CPU",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Memory",
+      "watts": 0,
+      "published": false,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "GPU",
+      "watts": 9900,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    },
+    {
+      "label": "Supply",
+      "watts": 96800,
+      "published": true,
+      "estimated": false,
+      "estimated_w": 0
+    }
+  ]
+}

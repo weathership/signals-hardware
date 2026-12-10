@@ -181,6 +181,20 @@ def test_a_megawatt_of_workers_is_refused() -> None:
     assert "over the 1 MW target" in bill["summary"]
 
 
+def test_the_phone_chart_is_the_one_rack_solution() -> None:
+    import json
+    from pathlib import Path
+
+    from signals_hardware.catalog.compose import load_shelf, optimize
+
+    charts = json.loads(Path("workers/zcfg/src/charts.json").read_text())
+    bill = optimize({"racks": 1}, load_shelf())
+    assert charts["1|0|0|0"] == bill["power_graph"]
+    assert charts["1|0|0|0"][3]["label"] == "Supply"
+    assert charts["1|0|0|0"][3]["watts"] == 37500
+    assert charts["1|0|0|0"][3]["published"] is True
+
+
 def test_the_liqid_stop_is_an_estimated_gpu_on_the_chart() -> None:
     from signals_hardware.catalog.compose import optimize
 
