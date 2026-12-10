@@ -58,8 +58,10 @@ def tile_response(status: int, media: str, body: bytes) -> tuple[int, str, bytes
 def isochrone_collection(points: list[dict], minutes: int) -> tuple[int, bytes]:
     """One drive-time polygon around each facility, merged into one collection.
 
-    Valhalla draws each ring from the same minute value. A facility it
-    cannot reach is left out. The polygons are not stored.
+    Valhalla calculates each ring from the same minute value. The geometry
+    is that polygon. A facility with no reachable road is left out. If
+    Valhalla itself is not serving, the result is 502: an empty collection
+    is not a drive-time answer. The polygons are not stored.
     """
     if minutes not in DRIVE_MINUTES:
         return 404, b"not found\n"
@@ -83,12 +85,23 @@ def isochrone_collection(points: list[dict], minutes: int) -> tuple[int, bytes]:
             headers={"Content-Type": "application/json", "User-Agent": "signals-hardware"},
         )
         try:
-            with urlopen(request, timeout=8) as response:
+            with urlopen(request, timeout=60) as response:
                 payload = json.loads(response.read().decode())
-        except (HTTPError, URLError, json.JSONDecodeError, UnicodeError, TimeoutError, OSError):
+        except HTTPError as exc:
+            if exc.code >= 500:
+                return 502, b"upstream unavailable\n"
+            continue
+        except (URLError, json.JSONDecodeError, UnicodeError, TimeoutError, OSError):
+            return 502, b"upstream unavailable\n"
+        if not isinstance(payload, dict) or payload.get("status") == "graph-not-built":
+            return 502, b"upstream unavailable\n"
+        if "features" not in payload:
             continue
         for feature in payload.get("features") or []:
             if not isinstance(feature, dict):
+                continue
+            geometry = feature.get("geometry") or {}
+            if geometry.get("type") not in {"Polygon", "MultiPolygon"}:
                 continue
             properties = feature.get("properties") or {}
             properties["name"] = point.get("name") or ""

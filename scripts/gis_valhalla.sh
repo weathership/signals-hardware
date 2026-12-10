@@ -20,7 +20,7 @@ if [[ -f "$CONFIG" ]]; then
   if [[ -n "$sodium" && -d "$sodium/lib" ]]; then
     export LD_LIBRARY_PATH="$sodium/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   fi
-  exec valhalla_service "$CONFIG" 1
+  exec valhalla_service "$CONFIG" 4
 fi
 exec python3 - "$PORT" <<'PY'
 import json

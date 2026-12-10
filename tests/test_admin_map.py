@@ -1,6 +1,7 @@
 """The root map draws GeoServer and the facility tiles above the cards."""
 
 import json
+from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
@@ -169,7 +170,7 @@ def test_one_drive_time_is_drawn_around_every_facility(monkeypatch) -> None:
         asked.append(body)
         latitude = body["locations"][0]["lat"]
         if latitude == 0:
-            raise URLError("no road")
+            raise HTTPError(request.full_url, 400, "no edge", None, BytesIO(b"{}"))
         assert body["costing"] == "auto"
         assert body["polygons"] is True
         assert body["contours"] == [{"time": body["contours"][0]["time"]}]
@@ -206,6 +207,27 @@ def test_one_drive_time_is_drawn_around_every_facility(monkeypatch) -> None:
     assert len(body["features"]) == 1
     assert body["features"][0]["properties"]["name"] == "Elko"
     assert body["features"][0]["properties"]["minutes"] == 30
+
+
+def test_a_down_router_is_not_an_empty_drive_time(monkeypatch) -> None:
+    def fake(request, timeout=60):
+        del request, timeout
+        raise URLError("graph is not serving")
+
+    monkeypatch.setattr("signals_hardware.gis_proxy.urlopen", fake)
+    monkeypatch.setattr("signals_hardware.app._client", lambda: Client())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        try:
+            urlopen(f"http://127.0.0.1:{port}/gis/isochrones", data=b"minutes=30", timeout=2)
+        except HTTPError as exc:
+            assert exc.code == 502
+            assert exc.read() == b"upstream unavailable\n"
+        else:
+            raise AssertionError("empty collection was treated as a drive time")
+    finally:
+        httpd.shutdown()
 
 
 def test_a_drive_time_off_the_slider_is_not_a_radius(monkeypatch) -> None:
