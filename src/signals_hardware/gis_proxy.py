@@ -6,6 +6,7 @@ tiles are fetched here and passed through from the local processes.
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs
@@ -13,6 +14,9 @@ from urllib.request import Request, urlopen
 
 GEOSERVER_WMS = "http://127.0.0.1:8600/geoserver/ows"
 MARTIN = "http://127.0.0.1:3700"
+VALHALLA_ISOCHRONE = "http://127.0.0.1:8002/isochrone"
+# One step the slider can actually land on. 15 through 120, every 15 minutes.
+DRIVE_MINUTES = tuple(range(15, 121, 15))
 _TILE = re.compile(r"^/gis/tiles/([a-z0-9_]+)/(\d+)/(\d+)/(\d+)$")
 _SOURCES = {"facilities", "world", "focus"}
 _WMS_REQUESTS = {"getmap", "getcapabilities"}
@@ -49,6 +53,49 @@ def tile_response(status: int, media: str, body: bytes) -> tuple[int, str, bytes
     if status == 204:
         return 200, "application/x-protobuf", b""
     return status, media or "application/octet-stream", body
+
+
+def isochrone_collection(points: list[dict], minutes: int) -> tuple[int, bytes]:
+    """One drive-time polygon around each facility, merged into one collection.
+
+    Valhalla draws each ring from the same minute value. A facility it
+    cannot reach is left out. The polygons are not stored.
+    """
+    if minutes not in DRIVE_MINUTES:
+        return 404, b"not found\n"
+    features: list[dict] = []
+    for point in points:
+        latitude = point.get("latitude")
+        longitude = point.get("longitude")
+        if latitude is None or longitude is None:
+            continue
+        body = json.dumps(
+            {
+                "locations": [{"lat": latitude, "lon": longitude}],
+                "costing": "auto",
+                "contours": [{"time": minutes}],
+                "polygons": True,
+            }
+        ).encode()
+        request = Request(
+            VALHALLA_ISOCHRONE,
+            data=body,
+            headers={"Content-Type": "application/json", "User-Agent": "signals-hardware"},
+        )
+        try:
+            with urlopen(request, timeout=8) as response:
+                payload = json.loads(response.read().decode())
+        except (HTTPError, URLError, json.JSONDecodeError, UnicodeError, TimeoutError, OSError):
+            continue
+        for feature in payload.get("features") or []:
+            if not isinstance(feature, dict):
+                continue
+            properties = feature.get("properties") or {}
+            properties["name"] = point.get("name") or ""
+            properties["minutes"] = minutes
+            feature["properties"] = properties
+            features.append(feature)
+    return 200, json.dumps({"type": "FeatureCollection", "features": features}).encode()
 
 
 def read_upstream(url: str, timeout: float = 20.0) -> tuple[int, str, bytes]:

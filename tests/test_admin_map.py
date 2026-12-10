@@ -1,6 +1,7 @@
 """The root map draws GeoServer and the facility tiles above the cards."""
 
-from urllib.error import HTTPError
+import json
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 from signals_hardware.app import serve
@@ -50,6 +51,15 @@ def test_the_map_sits_above_the_mosaic(monkeypatch) -> None:
     assert "M116,36V20" in home
     assert "127.0.0.1" not in home
     assert "Elko" in home
+    assert 'data-kumo-component="Slider"' in home
+    assert "Drive time" in home
+    assert 'id="minutes"' in home
+    assert 'min="15"' in home
+    assert 'max="120"' in home
+    assert 'step="15"' in home
+    assert 'value="30"' in home
+    assert 'action="/gis/isochrones"' in home
+    assert "8002" not in home
 
 
 def test_wms_and_facility_tiles_are_proxied(monkeypatch) -> None:
@@ -110,6 +120,111 @@ def test_an_empty_world_tile_is_a_success(monkeypatch) -> None:
         with urlopen(f"http://127.0.0.1:{port}/gis/tiles/world/5/4/13", timeout=2) as response:
             assert response.status == 200
             assert response.read() == b""
+    finally:
+        httpd.shutdown()
+
+
+def _ring(name: str) -> dict:
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]},
+                "properties": {"contour": 30, "name": "from-valhalla"},
+            }
+        ],
+    }
+
+
+class _Valhalla:
+    def __init__(self, payload: dict):
+        self.payload = payload
+
+    def read(self) -> bytes:
+        return json.dumps(self.payload).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args) -> bool:
+        return False
+
+
+class ReachClient(Client):
+    def list_facilities(self):
+        return [
+            {"name": "Elko", "latitude": 40.825, "longitude": -115.7913, "messages": 0},
+            {"name": "Unreached", "latitude": 0.0, "longitude": 0.0, "messages": 0},
+            {"name": "Unplaced", "messages": 0},
+        ]
+
+
+def test_one_drive_time_is_drawn_around_every_facility(monkeypatch) -> None:
+    asked: list[dict] = []
+
+    def fake(request, timeout=8):
+        del timeout
+        body = json.loads(request.data.decode())
+        asked.append(body)
+        latitude = body["locations"][0]["lat"]
+        if latitude == 0:
+            raise URLError("no road")
+        assert body["costing"] == "auto"
+        assert body["polygons"] is True
+        assert body["contours"] == [{"time": body["contours"][0]["time"]}]
+        assert body["contours"][0]["time"] in (30, 75)
+        assert request.full_url == "http://127.0.0.1:8002/isochrone"
+        return _Valhalla(_ring("Elko"))
+
+    monkeypatch.setattr("signals_hardware.gis_proxy.urlopen", fake)
+    monkeypatch.setattr("signals_hardware.app._client", lambda: ReachClient())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        with urlopen(
+            f"http://127.0.0.1:{port}/gis/isochrones",
+            data=b"minutes=30",
+            timeout=2,
+        ) as response:
+            assert response.status == 200
+            assert response.headers.get("Content-Type") == "application/geo+json"
+            body = json.loads(response.read().decode())
+        with urlopen(
+            f"http://127.0.0.1:{port}/gis/isochrones",
+            data=b"minutes=75",
+            timeout=2,
+        ) as response:
+            assert response.status == 200
+            farther = json.loads(response.read().decode())
+    finally:
+        httpd.shutdown()
+    assert [item["locations"][0]["lat"] for item in asked] == [40.825, 0.0, 40.825, 0.0]
+    assert [item["contours"][0]["time"] for item in asked] == [30, 30, 75, 75]
+    assert farther["features"][0]["properties"]["minutes"] == 75
+    assert body["type"] == "FeatureCollection"
+    assert len(body["features"]) == 1
+    assert body["features"][0]["properties"]["name"] == "Elko"
+    assert body["features"][0]["properties"]["minutes"] == 30
+
+
+def test_a_drive_time_off_the_slider_is_not_a_radius(monkeypatch) -> None:
+    def fake(request, timeout=8):
+        del request, timeout
+        raise AssertionError("Valhalla was called")
+
+    monkeypatch.setattr("signals_hardware.gis_proxy.urlopen", fake)
+    monkeypatch.setattr("signals_hardware.app._client", lambda: Client())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        for raw in (b"minutes=10", b"minutes=12", b"minutes=121", b"minutes=abc"):
+            try:
+                urlopen(f"http://127.0.0.1:{port}/gis/isochrones", data=raw, timeout=2)
+            except HTTPError as exc:
+                assert exc.code == 404, raw
+            else:
+                raise AssertionError(raw)
     finally:
         httpd.shutdown()
 

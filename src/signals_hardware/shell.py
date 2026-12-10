@@ -190,6 +190,71 @@ html[data-mode="light"] .icon-moon { display: block; }
   color: hsl(195, 25%, 76%);
   border-radius: 6px;
 }
+#drive-time {
+  position: absolute;
+  z-index: 3;
+  left: 0.75rem;
+  bottom: 0.7rem;
+  width: min(20rem, calc(100% - 1.5rem));
+  margin: 0;
+  padding: 0.7rem 0.85rem 0.55rem;
+  background: var(--color-kumo-base);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--color-kumo-line);
+}
+@media (max-width: 720px) {
+  #drive-time { bottom: 2.6rem; }
+}
+.kumo-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin: 0.35rem 0 0.15rem;
+  border: 0;
+  border-radius: 8px;
+  background:
+    linear-gradient(var(--color-kumo-overlay), var(--color-kumo-overlay)) left / var(--drive, 0%) 100% no-repeat,
+    var(--color-kumo-recessed);
+  box-shadow: inset 0 0 0 1px var(--color-kumo-line);
+  cursor: grab;
+}
+.kumo-range:focus-visible {
+  outline: 2px solid var(--color-kumo-brand);
+  outline-offset: 2px;
+}
+.kumo-range::-webkit-slider-runnable-track {
+  height: 32px;
+  background: transparent;
+  border: 0;
+}
+.kumo-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 26px;
+  margin-top: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-kumo-base);
+  box-shadow: inset 0 0 0 1px var(--color-kumo-line), 0 1px 2px rgba(0, 0, 0, 0.18);
+  cursor: grab;
+}
+.kumo-range::-moz-range-track {
+  height: 32px;
+  background: transparent;
+  border: 0;
+}
+.kumo-range::-moz-range-thumb {
+  width: 16px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-kumo-base);
+  box-shadow: inset 0 0 0 1px var(--color-kumo-line);
+  cursor: grab;
+}
 .keep-mosaic { column-width: 260px; column-gap: 0.75rem; }
 .keep-card {
   break-inside: avoid; margin: 0 0 0.75rem;

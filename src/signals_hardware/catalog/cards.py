@@ -127,10 +127,12 @@ def mosaic(
     return cards
 
 
-def landing_page(cards: list[dict], notice: str = "") -> bytes:
+def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | None = None) -> bytes:
     from html import escape
+    import json
 
     from signals_hardware.gis import focus_envelope
+    from signals_hardware.kumo import slider
     from signals_hardware.shell import document
 
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
@@ -148,8 +150,11 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
     body = f"""
 <div class="keep-page">
   {note}
-  <section class="admin-map-wrap" aria-label="Deployment map">
+  <section class="admin-map-wrap" aria-label="Deployment map" style="position:relative">
     <div id="admin-map"></div>
+    <form id="drive-time" action="/gis/isochrones" method="post">
+      {slider("minutes", "Drive time", minimum=15, maximum=120, value=30, step=15, unit=" min")}
+    </form>
     <p class="map-credit">© OpenStreetMap · Natural Earth</p>
   </section>
   <div class="keep-mosaic" aria-label="Event cards">{mosaic_html}</div>
@@ -251,6 +256,60 @@ def landing_page(cards: list[dict], notice: str = "") -> bytes:
   }}
   document.addEventListener("hardware-appearance", paintMap);
   paintMap();
+  var places = {json.dumps([{"name": row.get("name") or "", "latitude": row["latitude"], "longitude": row["longitude"]} for row in facilities or [] if row.get("latitude") is not None and row.get("longitude") is not None])};
+  var reach = new ol.source.Vector();
+  map.addLayer(new ol.layer.Vector({{
+    source: reach,
+    style: new ol.style.Style({{
+      fill: new ol.style.Fill({{color: "rgba(196, 85, 42, 0.22)"}}),
+      stroke: new ol.style.Stroke({{color: "#c4552a", width: 2}})
+    }})
+  }}));
+  var driveForm = document.getElementById("drive-time");
+  var drive = driveForm ? driveForm.querySelector("input") : null;
+  var readout = driveForm ? driveForm.querySelector("output") : null;
+  var driveTimer = 0;
+  var driveTicket = 0;
+  if (driveForm) driveForm.addEventListener("submit", function (event) {{ event.preventDefault(); }});
+  function paintDrive() {{
+    var minutes = Number(drive.value);
+    var low = Number(drive.min);
+    var high = Number(drive.max);
+    var filled = high === low ? 0 : ((minutes - low) / (high - low)) * 100;
+    drive.style.setProperty("--drive", filled.toFixed(2) + "%");
+    if (readout) readout.textContent = minutes + " min";
+    drive.setAttribute("aria-valuenow", String(minutes));
+    return minutes;
+  }}
+  function drawReach() {{
+    var minutes = paintDrive();
+    if (!places.length) return;
+    window.clearTimeout(driveTimer);
+    driveTimer = window.setTimeout(function () {{
+      var mine = ++driveTicket;
+      fetch("/gis/isochrones", {{
+        method: "POST",
+        headers: {{"content-type": "application/x-www-form-urlencoded"}},
+        body: "minutes=" + minutes
+      }}).then(function (res) {{
+        return res.ok ? res.json() : null;
+      }}).then(function (body) {{
+        if (mine !== driveTicket) return;
+        reach.clear();
+        if (!body) return;
+        var features = new ol.format.GeoJSON().readFeatures(body, {{
+          dataProjection: "EPSG:4326",
+          featureProjection: "EPSG:3857"
+        }});
+        reach.addFeatures(features);
+      }}).catch(function () {{}});
+    }}, 300);
+  }}
+  if (drive) {{
+    drive.addEventListener("input", drawReach);
+    if (places.length) drawReach();
+    else paintDrive();
+  }}
 }})();
 </script>
 """

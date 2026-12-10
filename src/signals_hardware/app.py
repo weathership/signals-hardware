@@ -457,6 +457,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or "0")
         fields = parse_qs(self.rfile.read(length).decode(), keep_blank_values=True)
+        if path == "/gis/isochrones":
+            self._isochrones(fields)
+            return
         from signals_hardware.catalog.demand import normalize_components
 
         selected = [item for item in (fields.get("selected") or ["colfax-5"]) if item]
@@ -531,7 +534,28 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
         cards = mosaic(types, facilities=facilities, inventory=inventory, vendors=roster(), configurations=authored())
-        return landing_page(cards, notice)
+        return landing_page(cards, notice, facilities=facilities)
+
+    def _isochrones(self, fields: dict) -> None:
+        from signals_hardware.gis_proxy import DRIVE_MINUTES, isochrone_collection
+
+        raw = (fields.get("minutes") or ["30"])[0]
+        try:
+            minutes = int(raw)
+        except ValueError:
+            self._send(404, "text/plain; charset=utf-8", b"not found\n")
+            return
+        if minutes not in DRIVE_MINUTES:
+            self._send(404, "text/plain; charset=utf-8", b"not found\n")
+            return
+        points = []
+        try:
+            points = _client().list_facilities()
+        except Exception:
+            points = []
+        status, body = isochrone_collection(points, minutes)
+        media = "application/geo+json" if status == 200 else "text/plain; charset=utf-8"
+        self._send(status, media, body)
 
     def _settings_page(self, notice: str = "", error: str = "") -> bytes:
         from signals_hardware.catalog.cards import seed_types, settings_page

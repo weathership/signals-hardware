@@ -109,6 +109,41 @@ def secret_input(name: str, placeholder: str) -> str:
     return text_input(name, "", type="password", placeholder=placeholder, autocomplete="new-password")
 
 
+def slider(
+    name: str,
+    label: str,
+    *,
+    minimum: int,
+    maximum: int,
+    value: int,
+    step: int = 1,
+    unit: str = "",
+) -> str:
+    """One Kumo slider. The output shows the current value.
+
+    The admin page is not hydrated, so this is a native range styled as the
+    Kumo track. ``--drive`` is how far the filled portion reaches.
+    """
+    low, high, current = int(minimum), int(maximum), int(value)
+    span = high - low
+    filled = 0 if span <= 0 else (current - low) * 100 / span
+    shown = f"{current}{unit}"
+    return (
+        '<div class="flex w-full flex-col gap-2" data-kumo-component="Slider">'
+        '<div class="flex items-baseline justify-between gap-3">'
+        f'<label class="m-0 text-sm font-medium text-kumo-default" for="{escape(name)}">{escape(label)}</label>'
+        f'<output class="text-sm font-medium tabular-nums text-kumo-subtle" for="{escape(name)}">{escape(shown)}</output>'
+        "</div>"
+        f'<input id="{escape(name)}" class="kumo-range" style="--drive:{filled:.2f}%" '
+        f'type="range" name="{escape(name)}" min="{low}" max="{high}" '
+        f'step="{int(step)}" value="{current}" aria-valuemin="{low}" '
+        f'aria-valuemax="{high}" aria-valuenow="{current}">'
+        '<div class="flex justify-between text-xs tabular-nums text-kumo-subtle" aria-hidden="true">'
+        f"<span>{low}{escape(unit)}</span><span>{high}{escape(unit)}</span>"
+        "</div></div>"
+    )
+
+
 def field(label: str, control: str, *, hint: str = "") -> str:
     note = ""
     if hint:
