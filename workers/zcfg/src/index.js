@@ -1117,19 +1117,38 @@ function lineupDocument(step, here, fit) {
       </LayerCard> : null}
       {layer === "hardware" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Racks</Text>
-        <Text>Each rack is one enclosure. Open it to see what is deployed.</Text>
-        <div className="mt-3 flex flex-col gap-2">
+        <Text>What is deployed in each enclosure. Details opens that rack.</Text>
+        <div className="mt-3 flex flex-col gap-4">
           {racks.map((key) => {
             const row = summary(key);
             const title = key === "allowance" ? "Allowance" : `Rack ${key}`;
-            return <LinkButton key={key} href={open(["hardware", key])} variant={rackKey === key ? "primary" : "secondary"}>{title} · {row.count} · {row.units}U{row.watts ? ` · ${formatWatts(row.watts)}` : ""}</LinkButton>;
+            const formOf = (sku) => ((chassis[sku] && chassis[sku].parts) || []).find((item) => item.id === "form");
+            return <div key={key}>
+              <Text bold>{title}</Text>
+              <Text>{row.count} systems. {row.units}U{row.watts ? `. ${formatWatts(row.watts)} published` : ""}.</Text>
+              {inRack(key).map((line) => <Text key={`${line.role}~${line.sku}`}>{line.quantity} × {line.sku}. {line.role}.{formOf(line.sku) ? ` ${formOf(line.sku).spec}.` : ""}{line.power_w ? ` ${formatWatts(line.power_w)} each.` : ""}</Text>)}
+              <div className="mt-2"><LinkButton href={open(["hardware", key])} variant={rackKey === key ? "primary" : "secondary"}>Details</LinkButton></div>
+            </div>;
           })}
         </div>
       </LayerCard> : null}
       {layer === "hardware" && rackKey ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{rackKey === "allowance" ? "Allowance" : `Rack ${rackKey}`}</Text>
-        <div className="mt-3 flex flex-col gap-2">
-          {chosen.map((row) => <LinkButton key={`${row.role}~${row.sku}`} href={open(["hardware", rackKey, `${row.role}~${row.sku}`])} variant={serverKey === `${row.role}~${row.sku}` ? "primary" : "secondary"}>{row.quantity} × {row.sku}</LinkButton>)}
+        <Text>{summary(rackKey).count} systems. {summary(rackKey).units}U{summary(rackKey).watts ? `. ${formatWatts(summary(rackKey).watts)} published` : ""}.</Text>
+        <div className="mt-3 flex flex-col gap-4">
+          {chosen.map((row) => {
+            const sheetFor = chassis[row.sku];
+            const form = sheetFor && (sheetFor.parts || []).find((item) => item.id === "form");
+            const supply = sheetFor && (sheetFor.parts || []).find((item) => item.id === "power");
+            return <div key={`${row.role}~${row.sku}`}>
+              <Text bold>{row.quantity} × {row.sku}</Text>
+              <Text><Badge>{row.role}</Badge> {ROLE_REASON[row.role] || "Deployed in this enclosure."}</Text>
+              {form ? <Text>{form.spec}</Text> : null}
+              {supply ? <Text>{supply.spec}</Text> : null}
+              {row.power_w ? <Text>{formatWatts(row.power_w)} on the placement.</Text> : null}
+              <div className="mt-2"><LinkButton href={open(["hardware", rackKey, `${row.role}~${row.sku}`])} variant={serverKey === `${row.role}~${row.sku}` ? "primary" : "secondary"}>Details</LinkButton></div>
+            </div>;
+          })}
         </div>
       </LayerCard> : null}
       {server ? <LayerCard className="p-4" style={panel}>
