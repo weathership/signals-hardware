@@ -252,9 +252,10 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
       stroke: new ol.style.Stroke({{color: "#fff8ee", width: 2}})
     }})
   }});
+  var facilityTiles = "1";
   var facilities = new ol.source.VectorTile({{
     format: new ol.format.MVT(),
-    url: "/gis/tiles/facilities/{{z}}/{{x}}/{{y}}"
+    url: "/gis/tiles/facilities/{{z}}/{{x}}/{{y}}?v=" + facilityTiles
   }});
   var map = new ol.Map({{
     target: "admin-map",
@@ -334,6 +335,8 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     document.querySelectorAll('#facility-reach input[name="facility"]').forEach(function (input) {{
       if (input.value === name && input.parentElement) input.parentElement.remove();
     }});
+    facilityTiles = String(Date.now());
+    if (facilities.setUrl) facilities.setUrl("/gis/tiles/facilities/{{z}}/{{x}}/{{y}}?v=" + facilityTiles);
     if (facilities.refresh) facilities.refresh();
     if (window.hardwareRedraw) window.hardwareRedraw();
   }};

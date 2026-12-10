@@ -351,17 +351,18 @@ class Handler(BaseHTTPRequestHandler):
             self._send(status, media or "application/octet-stream", body)
             return
         if path.startswith("/gis/tiles/"):
-            if urlparse(self.path).query:
-                self._send(404, "text/plain; charset=utf-8", b"not found\n")
-                return
             from signals_hardware.gis_proxy import read_upstream, tile_path, tile_response
 
+            if not _tile_version(urlparse(self.path).query):
+                self._send(404, "text/plain; charset=utf-8", b"not found\n")
+                return
             upstream = tile_path(path)
             if upstream is None:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
                 return
             status, media, body = tile_response(*read_upstream(upstream))
-            self._send(status, media, body)
+            cache = "no-store" if path.startswith("/gis/tiles/facilities/") else None
+            self._send(status, media, body, cache)
             return
         if path in {"/", "/index.html"}:
             if urlparse(self.path).query:
@@ -818,10 +819,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._facilities_page("The engine did not accept the facility.")
         return self._facilities_page(f"Published {row.aliases.name}.")
 
-    def _send(self, status: int, content_type: str, body: bytes) -> None:
+    def _send(self, status: int, content_type: str, body: bytes, cache_control: str | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
         self.end_headers()
         self.wfile.write(body)
 
@@ -830,6 +833,17 @@ class Handler(BaseHTTPRequestHandler):
 
 
 _auth_store_singleton = None
+
+
+def _tile_version(query: str) -> bool:
+    """A tile query may only be a numeric cache version, or empty."""
+    from urllib.parse import parse_qs
+
+    if not query:
+        return True
+    fields = parse_qs(query, keep_blank_values=True)
+    version = fields.get("v") or []
+    return set(fields) == {"v"} and len(version) == 1 and version[0].isdigit()
 
 
 def _sign_in_wanted(fields: dict) -> bool:

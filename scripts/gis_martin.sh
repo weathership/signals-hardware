@@ -13,6 +13,7 @@ trap 'rm -f "$cfg"' EXIT
 {
   printf "listen_addresses: '127.0.0.1:%s'\n" "$PORT"
   cat <<EOF
+cache: disable
 postgres:
   connection_string: '${URL}'
   auto_publish: true

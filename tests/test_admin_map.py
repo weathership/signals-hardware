@@ -85,6 +85,7 @@ def test_a_new_facility_mark_follows_the_zoom(monkeypatch) -> None:
 def test_facility_tiles_skip_archived_rows() -> None:
     script = open("scripts/gis_martin.sh").read()
     assert "filter: is_live = true" in script
+    assert "cache: disable" in script
     assert "--config" in script
     assert "password" not in script
 
@@ -113,6 +114,10 @@ def test_wms_and_facility_tiles_are_proxied(monkeypatch) -> None:
             assert response.headers.get("Content-Type") == "image/png"
             assert response.read() == b"\x89PNG-map"
         with urlopen(f"{base}/gis/tiles/facilities/4/3/6", timeout=2) as response:
+            assert response.read() == b"mvt-tile"
+            assert response.headers.get("Cache-Control") == "no-store"
+        with urlopen(f"{base}/gis/tiles/facilities/4/3/6?v=2", timeout=2) as response:
+            assert response.status == 200
             assert response.read() == b"mvt-tile"
         for blocked in (
             f"{base}/gis/wms",

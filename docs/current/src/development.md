@@ -26,7 +26,8 @@ returned, and archives a live facility by its display name. The
 airport list for a session stays in the server, so a later turn can
 create from an identifier the lookup already returned. The create
 tool does not accept coordinates. Archive keeps the row and writes a
-placement. Facility tiles include only live rows.
+placement. Facility tiles include only live rows, and those tiles are
+not cached, so an archive leaves the zoom the map opens on.
 
 ## This book
 
