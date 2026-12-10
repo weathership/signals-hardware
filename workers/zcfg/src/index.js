@@ -984,29 +984,46 @@ function allocatedLines(state) {
 }
 
 function canonicalTrail(state) {
-  const lines = allocatedLines(state);
-  const roles = new Set(lines.map((row) => row.role));
   const trail = state.lineupTrail || [];
-  const out = [];
-  if (!trail[0] || !roles.has(trail[0])) return out;
-  out.push(trail[0]);
-  if (!trail[1] || !lines.some((row) => row.role === trail[0] && row.sku === trail[1])) return out;
-  out.push(trail[1]);
-  const host = lines.find((row) => row.role === trail[0] && row.sku === trail[1]);
-  if (trail[2] && lines.some((row) => row.sku === trail[2] && row.rack && row.rack === host.rack && row.sku !== host.sku)) out.push(trail[2]);
+  if (!["software", "hardware", "resources"].includes(trail[0])) return [];
+  const out = [trail[0]];
+  if (trail[0] !== "hardware") return out;
+  const racks = new Set(allocatedLines(state).map((row) => String(row.rack || "allowance")));
+  if (trail[1] && racks.has(String(trail[1]))) out.push(String(trail[1]));
   return out;
+}
+
+function softwarePicks(here) {
+  const picks = [];
+  if (here.weathership) picks.push("Weathership");
+  for (const [slug, label] of CLOUDERA) if (here[slug]) picks.push(label);
+  if (here.rlc) {
+    const edition = RLC.find((row) => row[0] === here.rlc);
+    if (edition) picks.push(edition[1]);
+  }
+  for (const [slug, label] of CIQ) if (here[slug]) picks.push(label);
+  return picks;
 }
 
 function lineupDocument(step, here, fit) {
   const lines = allocatedLines(here);
   const trail = canonicalTrail(here);
-  const roles = [...new Set(lines.map((row) => row.role))];
-  const role = trail[0];
-  const focus = lines.find((row) => row.role === role && row.sku === trail[1]);
-  const neighbor = trail[2] ? lines.find((row) => row.sku === trail[2]) : null;
+  const layer = trail[0];
+  const rackKey = trail[1];
   const back = pathFor({ ...here, lineup: false, lineupTrail: [] });
   const panel = { width: "min(85vw, 24rem)", flex: "0 0 auto" };
   const open = (next) => pathFor({ ...here, lineup: true, lineupTrail: next });
+  const power = envelopePower(here, step, fit);
+  const racks = [...new Set(lines.map((row) => String(row.rack || "allowance")))].sort((a, b) => (a === "allowance") - (b === "allowance") || Number(a) - Number(b));
+  const inRack = (key) => lines.filter((row) => String(row.rack || "allowance") === key);
+  const summary = (key) => {
+    const rows = inRack(key);
+    const units = rows.reduce((sum, row) => sum + row.quantity * (row.rack_u || 0), 0);
+    const watts = rows.reduce((sum, row) => sum + row.quantity * (row.power_w || 0), 0);
+    return { count: rows.reduce((sum, row) => sum + row.quantity, 0), units, watts };
+  };
+  const chosen = rackKey ? inRack(rackKey) : [];
+  const software = softwarePicks(here);
   return shell(`${step.title} lineup`, <>
     <Brand />
     <div className="mt-3">
@@ -1015,28 +1032,42 @@ function lineupDocument(step, here, fit) {
     <div className="mt-4 flex items-start gap-3 overflow-x-auto pb-2" aria-label="Lineup">
       <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{step.title}</Text>
-        <Text>The hardware this configuration allocates. Follow a role.</Text>
-        {roles.map((name) => <Text key={name}><Link href={open([name])}>{name}</Link> · {lines.filter((row) => row.role === name).length}</Text>)}
+        <Text>Follow the layer you want to inspect.</Text>
+        <div className="mt-3 flex flex-col gap-2">
+          <LinkButton href={open(["software"])} variant={layer === "software" ? "primary" : "secondary"}>Software</LinkButton>
+          <LinkButton href={open(["hardware"])} variant={layer === "hardware" ? "primary" : "secondary"}>Hardware</LinkButton>
+          <LinkButton href={open(["resources"])} variant={layer === "resources" ? "primary" : "secondary"}>Resources</LinkButton>
+        </div>
       </LayerCard>
-      {role ? <LayerCard className="p-4" style={panel}>
-        <Text as="h2" bold>{role}</Text>
-        <Text>{ROLE_REASON[role] || "Allocated by this configuration."}</Text>
-        {lines.filter((row) => row.role === role).map((row) => <Text key={`${row.sku}-${row.rack}`}><Link href={open([role, row.sku])}>{row.sku}</Link> × {row.quantity}</Text>)}
+      {layer === "software" ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>Selected products</Text>
+        <Text>These stay off the hardware bill.</Text>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {software.length ? software.map((name) => <Badge key={name}>{name}</Badge>) : <Text>No software products are selected.</Text>}
+        </div>
       </LayerCard> : null}
-      {focus ? <LayerCard className="p-4" style={panel}>
-        <Text as="h2" bold>{focus.sku}</Text>
-        <Text>{focus.quantity} × {focus.role}{focus.rack ? `, rack ${focus.rack}` : ""}{focus.rack_u ? `, ${focus.rack_u}U` : ""}{focus.power_w ? `, ${formatWatts(focus.power_w * focus.quantity)}` : ""}.</Text>
-        <Text>category hardware_allocation</Text>
-        <Text>scenario {back}</Text>
-        <Text>reasoning {ROLE_REASON[focus.role] || "Allocated by this configuration."}</Text>
-        <Text>outcome {focus.sku} × {focus.quantity}</Text>
-        <Text>{focus.power_w ? "The nameplate is published." : "No published supply."}</Text>
-        {lines.filter((row) => row.rack && row.rack === focus.rack && row.sku !== focus.sku).map((row) => <Text key={`${row.sku}-${row.role}`}><Link href={open([role, focus.sku, row.sku])}>{row.sku}</Link> shares rack {row.rack}</Text>)}
+      {layer === "hardware" ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>Racks</Text>
+        <Text>Each rack is one enclosure. Open it to see what is deployed.</Text>
+        <div className="mt-3 flex flex-col gap-2">
+          {racks.map((key) => {
+            const row = summary(key);
+            const title = key === "allowance" ? "Allowance" : `Rack ${key}`;
+            return <LinkButton key={key} href={open(["hardware", key])} variant={rackKey === key ? "primary" : "secondary"}>{title} · {row.count} · {row.units}U{row.watts ? ` · ${formatWatts(row.watts)}` : ""}</LinkButton>;
+          })}
+        </div>
       </LayerCard> : null}
-      {neighbor ? <LayerCard className="p-4" style={panel}>
-        <Text as="h2" bold>{neighbor.sku}</Text>
-        <Text>{neighbor.quantity} × {neighbor.role}{neighbor.rack_u ? `, ${neighbor.rack_u}U` : ""}{neighbor.power_w ? `, ${formatWatts(neighbor.power_w * neighbor.quantity)}` : ""}.</Text>
-        <Text>reasoning {ROLE_REASON[neighbor.role] || "Allocated by this configuration."}</Text>
+      {layer === "hardware" && rackKey ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{rackKey === "allowance" ? "Allowance" : `Rack ${rackKey}`}</Text>
+        {chosen.map((row) => <Text key={`${row.sku}-${row.role}`}>{row.quantity} × {row.sku} <Badge>{row.role}</Badge>{row.rack_u ? ` · ${row.rack_u}U` : ""}{row.power_w ? ` · ${formatWatts(row.power_w * row.quantity)}` : ""}. {ROLE_REASON[row.role] || "Deployed in this enclosure."}</Text>)}
+      </LayerCard> : null}
+      {layer === "resources" ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>Resources</Text>
+        <Text>{power.watts ? `Published supply ${formatWatts(power.watts)}` : "No published supply."} The chassis supply is not split.</Text>
+        {power.graph.map((row) => {
+          const shown = row.estimated && row.estimated_w ? row.estimated_w : (row.published ? row.watts : 0);
+          return <Meter key={row.label} label={row.label} value={power.chartTotal ? Math.round((100 * shown) / power.chartTotal) : 0} customValue={shown ? (row.estimated && !row.published ? `estimated ${formatWatts(shown)}` : formatWatts(shown)) : "not published"} showValue={false} />;
+        })}
       </LayerCard> : null}
     </div>
   </>);

@@ -151,7 +151,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert ">DDN<" in text
     assert "DDN fits at Exabytes." in text
     assert text.index(">Capabilities<") < text.index(">Tradeoffs<")
-    assert text.index(">Tradeoffs<") < text.index(">Hardware<")
+    assert text.index(">Tradeoffs<") < text.index(">Hardware</Text>")
     assert 'name="viewport"' in text
     assert 'id="app"' in text
     assert "history.pushState" in text
@@ -176,7 +176,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "860 W" in text
     assert "0.5" in text
     assert "Software budget" in text
-    assert text.index(">Hardware<") < text.index(">Software<")
+    assert text.index(">Hardware</Text>") < text.index(">Software</Text>")
     assert "Separate from the hardware" in text
     assert "925650" in text
     assert "257433" in text
