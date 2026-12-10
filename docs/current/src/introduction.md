@@ -15,7 +15,7 @@ The project publishes two faces of the same peer.
 1. **zcfg**, the public configurator at `zcfg.zndx.org`. A signed-in
    visitor walks a canonical path: budget, software, racks, storage,
    and the inference allowances that the path unlocks. The page is a
-   Cloudflare Worker. It does not talk to the lab engine.
+   Cloudflare Worker. It does not talk to this peer's engine.
 
 2. **The local admin**, served by `python -m signals_hardware.app`.
    It is the map, the facility record, the inventory, and the
@@ -25,8 +25,8 @@ The project publishes two faces of the same peer.
 direction: right
 
 zcfg: zcfg\npublic configurator
-admin: Local admin\n:9891
-engine: Engine\n:50951
+admin: Local admin
+engine: Engine
 inventory: Hardware inventory
 map: Map and drive time
 

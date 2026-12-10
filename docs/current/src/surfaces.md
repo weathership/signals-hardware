@@ -24,21 +24,21 @@ chassis part before it links to a vendor page.
 
 ## Local admin
 
-The admin binds on port 9891. Its home is the deployment map above
-the keep-mosaic of cards. Subpages — inventory, facilities, vendors,
-procurement, configurations, settings — use one shell: a title, a
-summary, and one module.
+The admin home is the deployment map above the keep-mosaic of cards.
+Subpages — inventory, facilities, vendors, procurement,
+configurations, settings — use one shell: a title, a summary, and
+one module.
 
 The admin serves Kumo as HTML. The page is not a React app. A
 control is a native input styled as the Kumo control, and the
 scripts on the page post back to the same origin. The browser does
-not call `127.0.0.1`.
+not call a private address.
 
-| Surface | Host | Talks to |
+| Surface | Where it lives | Talks to |
 |---|---|---|
 | zcfg | `zcfg.zndx.org` | The worker, and the engine only when a link is configured |
-| Admin | port 9891 | This peer's engine on port 50951 |
-| Engine | port 50951 | PostGIS, and the warehouse for inventory |
+| Admin | This peer | This peer's engine |
+| Engine | This peer | PostGIS, and the warehouse for inventory |
 
-Advertise the engine on a LAN address or the WARP address. Do not
-advertise loopback, and do not put a lab address on the phone.
+The engine is advertised on a reachable address. A private address
+does not go on the phone.

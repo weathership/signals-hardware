@@ -71,18 +71,17 @@ still implements the same service.
 
 ## Helix only when the lattice announces it
 
-Helix Foundry, checked out at `~/local/src/oss/helix-foundry`, is used
-only when that peer is available over signals-protocol on the
-federated lattice. The hardware admin does not call the Helix REST
-URL. Foundry drafts an ontology and loads it into HelixDB. The remote
-interface is `POST /v2/query` on the tenant gateway. That REST call is
-mapped into the gRPC implementation: an RPC on the graph capability
-is served by the Helix peer, and the peer performs the gateway
-request. If the peer is not announced, the RPC is not offered.
+Helix Foundry is used only when that peer is available over
+signals-protocol on the federated lattice. The hardware admin does
+not call the Helix REST URL. Foundry drafts an ontology and loads it
+into HelixDB. The remote interface is `POST /v2/query` on the tenant
+gateway. That REST call is mapped into the gRPC implementation: an
+RPC on the graph capability is served by the Helix peer, and the peer
+performs the gateway request. If the peer is not announced, the RPC
+is not offered.
 
-The foundry graph proxy on the worker is a loopback in front of that
-gateway. It stays inside the Helix process. It is not a second
-federation face.
+The foundry graph proxy stays inside the Helix process. It is not a
+second federation face.
 
 HelixDB holds entities and the relationships the ontology names. It
 is not a spatial index and it is not a HugeGraph store. The polygon
@@ -92,11 +91,9 @@ lattice.
 
 ## Semantica, the same way Metabase was brought in
 
-Semantica, checked out at `~/local/src/oss/semantica`, joins the
-lattice by the same pattern as Metabase at
-`~/local/src/agpl/metabase`. Metabase keeps its own REST API.
-`mbengine` registers two gRPC services on the lattice port: the
-native `metabase.engine.MetabaseEngine`, and the shared
+Semantica joins the lattice by the same pattern as Metabase.
+Metabase keeps its own REST API. Its engine registers two gRPC
+services: the native `metabase.engine.MetabaseEngine`, and the shared
 `zndx.engine.v1.Engine`. The federation capability is `dashboard`,
 not the product name. A native RPC that needs Metabase calls that
 REST API. `ProjectWarehouse` syncs a database and writes field

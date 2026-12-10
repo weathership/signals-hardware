@@ -1,16 +1,16 @@
 # Development
 
 The shell is devenv. Python dependencies are declared in
-`pyproject.toml` and installed with uv into `.devenv/state/venv`.
-Docs tooling is the same set Aegir carries: `mdbook`, `mdbook-d2`,
-`mdbook-katex`, `mdbook-mermaid`, and `d2`.
+`pyproject.toml` and installed with uv into the devenv virtualenv.
+Docs tooling is `mdbook`, `mdbook-d2`, `mdbook-katex`,
+`mdbook-mermaid`, and `d2`.
 
 ```bash
 just test
-just config          # admin on :9891
-just engine          # gRPC on :50951
+just config
+just engine
 just docs-build
-just docs-serve      # http://localhost:3000
+just docs-serve
 ```
 
 Pytest is `python -m pytest` from the devenv virtualenv. Prefer
@@ -38,8 +38,8 @@ build does not pick them up. Scratch is gitignored.
 Diagrams are D2 fences. The theme opens a diagram in a new tab on
 click. Math, when a chapter needs it, is MathJax via
 `theme/mathjax.js`. The KaTeX and Mermaid preprocessors are installed
-and left disabled, for the same compatibility reasons as the Aegir
-book.
+and left disabled. Those preprocessors do not parse cleanly with
+the mdBook version this book uses.
 
 GitHub Actions publishes the book on a push to `main` that touches
 `docs/` or the workflow. The workflow builds `docs/current` and
