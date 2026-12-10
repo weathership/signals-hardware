@@ -59,13 +59,23 @@ def test_a_turn_keeps_the_transcript_and_calls_cerebras(monkeypatch) -> None:
     assert first.text == "Two racks."
     assert seen["url"] == "https://api.cerebras.ai/v1/chat/completions"
     assert seen["auth"] == "Bearer test-key"
-    roles = [row["role"] for row in seen["body"]["messages"]]
-    assert roles[:2] == ["system", "system"]
-    assert "How many racks?" in roles or any(
-        row.get("content") == "How many racks?" for row in seen["body"]["messages"]
-    )
+    assert seen["body"]["model"] == "qwen-3.8-27b"
+    assert seen["body"]["reasoning_effort"] == "low"
+    messages = seen["body"]["messages"]
+    assert [row["role"] for row in messages if row["role"] == "system"] == ["system"]
+    assert "looking at /" in messages[0]["content"]
+    assert any(row.get("content") == "How many racks?" for row in messages)
     assert second.text == "Two racks."
     assert any(row["content"] == "Two racks." for row in seen["body"]["messages"])
+
+
+def test_the_engine_reads_the_key_from_secretspec() -> None:
+    spec = open("secretspec.toml").read()
+    host = open("scripts/engine_host.sh").read()
+    assert "CEREBRAS_API_KEY" in spec
+    assert "secretspec" in host and "run --provider" in host
+    assert "Bearer" not in host
+    assert "sk-" not in host
 
 
 def test_the_ask_panel_does_not_name_the_model_host(monkeypatch) -> None:

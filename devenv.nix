@@ -171,7 +171,7 @@
   };
 
   processes.engine = {
-    exec = "python -m signals_hardware.engine";
+    exec = "bash scripts/engine_host.sh";
     env.HARDWARE_DATABASE_URL = "postgresql://127.0.0.1:5600/signals_hardware";
     after = [ "devenv:processes:hardware" ];
     restart.on = "on_failure";

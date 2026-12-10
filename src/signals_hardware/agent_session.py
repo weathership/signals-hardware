@@ -21,7 +21,7 @@ _SYSTEM = (
     "of the hardware admin. Answer from that page and from what they ask. "
     "Do not invent watts, prices, chassis, or inventory. Reply in concise markdown."
 )
-_URL = "https://api.cerebras.ai/v1/chat/completions"
+_BASE = "https://api.cerebras.ai/v1"
 _lock = threading.Lock()
 _sessions: dict[str, list[dict]] = {}
 
@@ -31,7 +31,8 @@ def _key() -> str:
 
 
 def _model() -> str:
-    return (os.environ.get("CEREBRAS_MODEL") or "llama-3.3-70b").strip() or "llama-3.3-70b"
+    # Same default the AgentRTC interactive session uses.
+    return (os.environ.get("CEREBRAS_MODEL") or "qwen-3.8-27b").strip() or "qwen-3.8-27b"
 
 
 def turn(session: str, text: str, page: str) -> Completion:
@@ -47,16 +48,23 @@ def turn(session: str, text: str, page: str) -> Completion:
         )
     with _lock:
         history = list(_sessions.get(session) or [])
-    messages = [{"role": "system", "content": _SYSTEM}]
+    system = _SYSTEM
     if page:
-        messages.append({"role": "system", "content": f"The operator is looking at {page}."})
+        system = f"{_SYSTEM} The operator is looking at {page}."
+    messages = [{"role": "system", "content": system}]
     messages.extend(history)
     messages.append({"role": "user", "content": text})
     body = json.dumps(
-        {"model": _model(), "messages": messages, "temperature": 0.2}
+        {
+            "model": _model(),
+            "messages": messages,
+            "max_tokens": 1024,
+            "temperature": 0.2,
+            "reasoning_effort": "low",
+        }
     ).encode()
     request = Request(
-        _URL,
+        f"{_BASE}/chat/completions",
         data=body,
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )
