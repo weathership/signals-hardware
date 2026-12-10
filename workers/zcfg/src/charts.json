@@ -33,7 +33,57 @@
     "population": {
       "sockets": 30,
       "dimm_slots": 336
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 3,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      }
+    ]
   },
   "1|0|1|0|0": {
     "graph": [
@@ -69,7 +119,65 @@
     "population": {
       "sockets": 35,
       "dimm_slots": 404
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      }
+    ]
   },
   "1|1|0|4|0": {
     "graph": [
@@ -105,7 +213,73 @@
     "population": {
       "sockets": 27,
       "dimm_slots": 316
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 5,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      }
+    ]
   },
   "1|1|0|4|1": {
     "graph": [
@@ -141,7 +315,73 @@
     "population": {
       "sockets": 28,
       "dimm_slots": 328
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      }
+    ]
   },
   "1|1|1|4|0": {
     "graph": [
@@ -177,7 +417,65 @@
     "population": {
       "sockets": 32,
       "dimm_slots": 384
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 4,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 3,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      }
+    ]
   },
   "1|1|1|4|1": {
     "graph": [
@@ -213,7 +511,65 @@
     "population": {
       "sockets": 33,
       "dimm_slots": 396
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 5,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 3,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      }
+    ]
   },
   "1|1|0|8|0": {
     "graph": [
@@ -249,7 +605,73 @@
     "population": {
       "sockets": 27,
       "dimm_slots": 316
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 5,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      }
+    ]
   },
   "1|1|0|8|1": {
     "graph": [
@@ -285,7 +707,65 @@
     "population": {
       "sockets": 27,
       "dimm_slots": 300
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 5,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 2,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 3,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      }
+    ]
   },
   "1|1|1|8|0": {
     "graph": [
@@ -321,7 +801,65 @@
     "population": {
       "sockets": 32,
       "dimm_slots": 384
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 4,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 3,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      }
+    ]
   },
   "1|1|1|8|1": {
     "graph": [
@@ -357,7 +895,73 @@
     "population": {
       "sockets": 32,
       "dimm_slots": 368
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 4,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 2,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      }
+    ]
   },
   "2|0|0|0|0": {
     "graph": [
@@ -393,7 +997,81 @@
     "population": {
       "sockets": 48,
       "dimm_slots": 520
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      }
+    ]
   },
   "2|0|1|0|0": {
     "graph": [
@@ -429,7 +1107,81 @@
     "population": {
       "sockets": 53,
       "dimm_slots": 588
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      }
+    ]
   },
   "2|1|0|4|0": {
     "graph": [
@@ -465,7 +1217,89 @@
     "population": {
       "sockets": 45,
       "dimm_slots": 500
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      }
+    ]
   },
   "2|1|0|4|1": {
     "graph": [
@@ -501,7 +1335,89 @@
     "population": {
       "sockets": 46,
       "dimm_slots": 512
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      }
+    ]
   },
   "2|1|1|4|0": {
     "graph": [
@@ -537,7 +1453,89 @@
     "population": {
       "sockets": 50,
       "dimm_slots": 568
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      }
+    ]
   },
   "2|1|1|4|1": {
     "graph": [
@@ -573,7 +1571,89 @@
     "population": {
       "sockets": 51,
       "dimm_slots": 580
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      }
+    ]
   },
   "2|1|0|8|0": {
     "graph": [
@@ -609,7 +1689,89 @@
     "population": {
       "sockets": 45,
       "dimm_slots": 500
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      }
+    ]
   },
   "2|1|0|8|1": {
     "graph": [
@@ -645,7 +1807,89 @@
     "population": {
       "sockets": 45,
       "dimm_slots": 484
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 2,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      }
+    ]
   },
   "2|1|1|8|0": {
     "graph": [
@@ -681,7 +1925,89 @@
     "population": {
       "sockets": 50,
       "dimm_slots": 568
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      }
+    ]
   },
   "2|1|1|8|1": {
     "graph": [
@@ -717,7 +2043,89 @@
     "population": {
       "sockets": 50,
       "dimm_slots": 552
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 2,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      }
+    ]
   },
   "3|1|0|4|0": {
     "graph": [
@@ -753,7 +2161,121 @@
     "population": {
       "sockets": 63,
       "dimm_slots": 684
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 3
+      }
+    ]
   },
   "3|1|0|4|1": {
     "graph": [
@@ -789,7 +2311,121 @@
     "population": {
       "sockets": 64,
       "dimm_slots": 696
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 3
+      }
+    ]
   },
   "3|1|1|4|0": {
     "graph": [
@@ -825,7 +2461,113 @@
     "population": {
       "sockets": 68,
       "dimm_slots": 752
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 3
+      }
+    ]
   },
   "3|1|1|4|1": {
     "graph": [
@@ -861,7 +2603,121 @@
     "population": {
       "sockets": 69,
       "dimm_slots": 764
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 3
+      }
+    ]
   },
   "3|1|0|8|0": {
     "graph": [
@@ -897,7 +2753,121 @@
     "population": {
       "sockets": 63,
       "dimm_slots": 684
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 3
+      }
+    ]
   },
   "3|1|0|8|1": {
     "graph": [
@@ -933,7 +2903,129 @@
     "population": {
       "sockets": 63,
       "dimm_slots": 668
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      }
+    ]
   },
   "3|1|1|8|0": {
     "graph": [
@@ -969,7 +3061,113 @@
     "population": {
       "sockets": 68,
       "dimm_slots": 752
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 8,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 4,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 7,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "CX10860s-E9B2",
+        "role": "gpu",
+        "quantity": 1,
+        "rack_u": 10,
+        "power_w": 15750,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 3
+      }
+    ]
   },
   "3|1|1|8|1": {
     "graph": [
@@ -1005,6 +3203,128 @@
     "population": {
       "sockets": 68,
       "dimm_slots": 736
-    }
+    },
+    "lines": [
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 1
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 1
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 1
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 6,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "mi350-composable",
+        "role": "gpu",
+        "quantity": 2,
+        "rack_u": 6,
+        "power_w": 4950,
+        "rack": 2
+      },
+      {
+        "sku": "S-02123I-001-V10",
+        "role": "storage",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 2700,
+        "rack": 2
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 2
+      },
+      {
+        "sku": "G4101-01",
+        "role": "amd-server",
+        "quantity": 9,
+        "rack_u": 4,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "utility",
+        "quantity": 2,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "CX22865g-X6",
+        "role": "worker",
+        "quantity": 1,
+        "rack_u": 2,
+        "power_w": 3000,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "gateway",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      },
+      {
+        "sku": "S1206-01",
+        "role": "master",
+        "quantity": 1,
+        "rack_u": 1,
+        "power_w": 1300,
+        "rack": 3
+      }
+    ]
   }
 }

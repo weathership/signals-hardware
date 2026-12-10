@@ -216,7 +216,12 @@ def design_path(state: dict) -> str:
         parts.append("graph-analysis")
     if state.get("post_training"):
         parts.append("post-training")
-    if state.get("summary"):
+    if state.get("lineup"):
+        parts.append("lineup")
+        at = int(state.get("lineup_at") or 0)
+        if at > 0:
+            parts.append(str(at))
+    elif state.get("summary"):
         parts.append("summary")
     elif state.get("ccu"):
         parts.append("ccu")
@@ -254,6 +259,8 @@ def _defaults() -> dict:
         "ascender": False,
         "summary": False,
         "ccu": False,
+        "lineup": False,
+        "lineup_at": 0,
         "flow": False,
         "material": "tb",
         "liqid": False,
@@ -368,7 +375,13 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["post-training"]:
         state["post_training"] = True
         parts = parts[1:]
-    if parts[:1] == ["summary"]:
+    if parts[:1] == ["lineup"]:
+        state["lineup"] = True
+        parts = parts[1:]
+        if parts and parts[0].isdigit():
+            state["lineup_at"] = int(parts[0])
+            parts = parts[1:]
+    elif parts[:1] == ["summary"]:
         state["summary"] = True
         parts = parts[1:]
     elif parts[:1] == ["ccu"]:

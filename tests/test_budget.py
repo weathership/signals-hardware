@@ -1,6 +1,15 @@
 from signals_hardware.catalog.budget import STEPS, cxl_footprint, design_path, gpu_count, gpu_footprint, parse_path, respond
 
 
+def test_the_lineup_is_a_path_on_the_configuration() -> None:
+    assert design_path({"budget": 0, "lineup": True}) == "/self-support/lineup"
+    opened = parse_path("/self-support/lineup")
+    assert opened["lineup"] is True
+    assert opened["lineup_at"] == 0
+    assert design_path({"budget": 0, "lineup": True, "lineup_at": 2}) == "/self-support/lineup/2"
+    assert parse_path("/self-support/lineup/2")["lineup_at"] == 2
+
+
 def test_unbudgeted_options_share_the_extra_racks() -> None:
     from pathlib import Path
 

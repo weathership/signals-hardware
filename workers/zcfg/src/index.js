@@ -497,7 +497,10 @@ function pathFor(state) {
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
   if (state.postTraining) parts.push("post-training");
-  if (state.summary) parts.push("summary");
+  if (state.lineup) {
+    parts.push("lineup");
+    if (Number(state.lineupAt) > 0) parts.push(String(state.lineupAt));
+  } else if (state.summary) parts.push("summary");
   else if (state.ccu) parts.push("ccu");
   if (step.index === 0) parts = ["self-support", ...parts];
   return `/${parts.join("/")}`;
@@ -506,7 +509,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupAt: 0,
     material: "tb",
   };
   if (!parts.length) return state;
@@ -594,7 +597,11 @@ function stateFromPath(pathname) {
     state.postTraining = true;
     parts.shift();
   }
-  if (parts[0] === "summary") {
+  if (parts[0] === "lineup") {
+    state.lineup = true;
+    parts.shift();
+    if (/^\d+$/.test(parts[0] || "")) state.lineupAt = Number(parts.shift());
+  } else if (parts[0] === "summary") {
     state.summary = true;
     parts.shift();
   } else if (parts[0] === "ccu") {
@@ -947,6 +954,63 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   </>);
 }
 
+const ROLE_REASON = {
+  worker: "One worker system occupies each budgeted rack.",
+  storage: "The storage seat for this configuration.",
+  utility: "Utility hosts for the base cluster.",
+  gateway: "Gateway hosts. Flow adds three.",
+  master: "HA masters are dual-socket one-node servers.",
+  gpu: "Racked GPUs. Liqid composes the PCIe server. Otherwise this is the Colfax HGX.",
+  appliance: "Tenstorrent Galaxy is not a GPU. CAI serves its model to Cloudera or Weathership.",
+};
+
+function lineupDocument(step, here, fit) {
+  const entry = clusterChart(step, fit, here) || {};
+  const lines = (entry.lines || []).map((row) => ({ ...row }));
+  const material = here.material || "tb";
+  if (here.vastAllowed && (material === "pb" || material === "2pb")) {
+    lines.push({ sku: "VAST-CERES", role: "storage", quantity: 1, rack_u: 0, power_w: 850, rack: 0 });
+  }
+  if (here.ddn && material === "2pb") {
+    lines.push({ sku: "DDN", role: "appliance", quantity: 1, rack_u: 0, power_w: 0, rack: 0 });
+  }
+  if (here.galaxyAllowed) {
+    lines.push({ sku: "TENSTORRENT-GALAXY", role: "appliance", quantity: 5, rack_u: 6, power_w: 12000, rack: 0 });
+  }
+  const at = Math.max(0, Math.min(lines.length - 1, Number(here.lineupAt) || 0));
+  const focus = lines[at];
+  const back = pathFor({ ...here, lineup: false, lineupAt: 0 });
+  const reason = focus ? (ROLE_REASON[focus.role] || "Allocated by this configuration.") : "";
+  return shell(`${step.title} lineup`, <>
+    <Brand />
+    <Text variant="heading" size="lg" as="h1">Inventory lineup</Text>
+    <Text>{step.title}. {lines.length} allocated {lines.length === 1 ? "system" : "systems"}.</Text>
+    <div className="mt-3">
+      <LinkButton href={back} variant="secondary">Back to the configuration</LinkButton>
+    </div>
+    {lines.length ? <>
+      <div className="mt-4 flex gap-2 overflow-x-auto" aria-label="Allocated hardware">
+        {lines.map((row, index) => <ChoiceLink key={`${row.sku}-${index}`} href={pathFor({ ...here, lineup: true, lineupAt: index })} on={index === at}>{row.sku}</ChoiceLink>)}
+      </div>
+      <LayerCard className="mt-4 p-4">
+        <Text as="h2" bold>{focus.sku}</Text>
+        <Text>{focus.quantity} × {focus.role}{focus.rack ? `, rack ${focus.rack}` : ""}{focus.rack_u ? `, ${focus.rack_u}U` : ""}{focus.power_w ? `, ${formatWatts(focus.power_w * focus.quantity)}` : ""}.</Text>
+        <Text as="h2" bold>Decision</Text>
+        <Text>category hardware_allocation</Text>
+        <Text>scenario {back}</Text>
+        <Text>reasoning {reason}</Text>
+        <Text>outcome {focus.sku} × {focus.quantity}</Text>
+        <Text>confidence {focus.power_w ? "The nameplate is published." : "No published supply."}</Text>
+      </LayerCard>
+      <div className="mt-4 flex gap-2">
+        <LinkButton href={pathFor({ ...here, lineup: true, lineupAt: Math.max(0, at - 1) })} variant="secondary" disabled={at === 0}>Previous</LinkButton>
+        <LinkButton href={pathFor({ ...here, lineup: true, lineupAt: Math.min(lines.length - 1, at + 1) })} variant="secondary" disabled={at >= lines.length - 1}>Next</LinkButton>
+      </div>
+      <Text>{at + 1} of {lines.length}</Text>
+    </> : <Text>This configuration has no allocated systems on the solved graph.</Text>}
+  </>);
+}
+
 function page(answer) {
   const step = budgetOf(answer.budget);
   const askedRacks = String(Math.min(3, Math.max(1, Number(answer.racks) || 1)));
@@ -1174,6 +1238,7 @@ function page(answer) {
     tradeoffs.push({ heuristic: "galaxy_step", detail: galaxyDetail(here.galaxyAllowed, true) });
   }
   if (answer.summary) return summaryDocument(step, here);
+  if (answer.lineup) return lineupDocument(step, { ...here, lineup: true, lineupAt: answer.lineupAt }, fit);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
   const shares = footprintOptions(here, step, material);
@@ -1338,6 +1403,9 @@ function page(answer) {
       <div className="md:col-span-2 lg:col-span-6">
         <Text>HVAC is {Math.round((power.watts / 1000 + rsl) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> adds {rsl} kW. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
         <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
+        <div className="mt-4">
+          <LinkButton href={pathFor({ ...here, lineup: true })} variant="primary">Inventory lineup</LinkButton>
+        </div>
       </div>
     </div>
   </>);

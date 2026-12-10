@@ -157,7 +157,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "history.pushState" in text
     assert 'url.pathname === location.pathname' in text
     assert ">zcfg<" in text
-    assert text.count("<Brand />") == 3
+    assert text.count("<Brand />") == 4
     assert "@cloudflare/kumo" in text
     assert 'data-mode="dark"' in text
     assert "max-w-lg" in text
