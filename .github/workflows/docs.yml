@@ -23,12 +23,9 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
-
 jobs:
   build:
+    name: Build documentation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -69,11 +66,16 @@ jobs:
           path: 'docs/current/book'
 
   deploy:
+    name: Deploy documentation
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    # A waiting Pages environment must not keep the next docs push from building.
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
