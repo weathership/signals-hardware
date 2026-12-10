@@ -499,7 +499,7 @@ function pathFor(state) {
   if (state.postTraining) parts.push("post-training");
   if (state.lineup) {
     parts.push("lineup");
-    if (Number(state.lineupAt) > 0) parts.push(String(state.lineupAt));
+    for (const token of canonicalTrail(state)) parts.push(token);
   } else if (state.summary) parts.push("summary");
   else if (state.ccu) parts.push("ccu");
   if (step.index === 0) parts = ["self-support", ...parts];
@@ -509,7 +509,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupAt: 0,
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
     material: "tb",
   };
   if (!parts.length) return state;
@@ -600,7 +600,8 @@ function stateFromPath(pathname) {
   if (parts[0] === "lineup") {
     state.lineup = true;
     parts.shift();
-    if (/^\d+$/.test(parts[0] || "")) state.lineupAt = Number(parts.shift());
+    state.lineupTrail = [];
+    while (parts.length && state.lineupTrail.length < 3) state.lineupTrail.push(parts.shift());
   } else if (parts[0] === "summary") {
     state.summary = true;
     parts.shift();
@@ -964,50 +965,80 @@ const ROLE_REASON = {
   appliance: "Tenstorrent Galaxy is not a GPU. CAI serves its model to Cloudera or Weathership.",
 };
 
-function lineupDocument(step, here, fit) {
-  const entry = clusterChart(step, fit, here) || {};
+function allocatedLines(state) {
+  const step = budgetOf(state.budget);
+  const fit = racksFor(step, state.racks);
+  const entry = clusterChart(step, fit, state) || {};
   const lines = (entry.lines || []).map((row) => ({ ...row }));
-  const material = here.material || "tb";
-  if (here.vastAllowed && (material === "pb" || material === "2pb")) {
+  const material = state.material || "tb";
+  if (state.vastAllowed && (material === "pb" || material === "2pb")) {
     lines.push({ sku: "VAST-CERES", role: "storage", quantity: 1, rack_u: 0, power_w: 850, rack: 0 });
   }
-  if (here.ddn && material === "2pb") {
+  if (state.ddn && material === "2pb") {
     lines.push({ sku: "DDN", role: "appliance", quantity: 1, rack_u: 0, power_w: 0, rack: 0 });
   }
-  if (here.galaxyAllowed) {
+  if (state.galaxyAllowed && Number(state.racks) >= 2 && state.cai && (state.base || state.weathership)) {
     lines.push({ sku: "TENSTORRENT-GALAXY", role: "appliance", quantity: 5, rack_u: 6, power_w: 12000, rack: 0 });
   }
-  const at = Math.max(0, Math.min(lines.length - 1, Number(here.lineupAt) || 0));
-  const focus = lines[at];
-  const back = pathFor({ ...here, lineup: false, lineupAt: 0 });
-  const reason = focus ? (ROLE_REASON[focus.role] || "Allocated by this configuration.") : "";
+  return lines;
+}
+
+function canonicalTrail(state) {
+  const lines = allocatedLines(state);
+  const roles = new Set(lines.map((row) => row.role));
+  const trail = state.lineupTrail || [];
+  const out = [];
+  if (!trail[0] || !roles.has(trail[0])) return out;
+  out.push(trail[0]);
+  if (!trail[1] || !lines.some((row) => row.role === trail[0] && row.sku === trail[1])) return out;
+  out.push(trail[1]);
+  const host = lines.find((row) => row.role === trail[0] && row.sku === trail[1]);
+  if (trail[2] && lines.some((row) => row.sku === trail[2] && row.rack && row.rack === host.rack && row.sku !== host.sku)) out.push(trail[2]);
+  return out;
+}
+
+function lineupDocument(step, here, fit) {
+  const lines = allocatedLines(here);
+  const trail = canonicalTrail(here);
+  const roles = [...new Set(lines.map((row) => row.role))];
+  const role = trail[0];
+  const focus = lines.find((row) => row.role === role && row.sku === trail[1]);
+  const neighbor = trail[2] ? lines.find((row) => row.sku === trail[2]) : null;
+  const back = pathFor({ ...here, lineup: false, lineupTrail: [] });
+  const panel = { width: "min(85vw, 24rem)", flex: "0 0 auto" };
+  const open = (next) => pathFor({ ...here, lineup: true, lineupTrail: next });
   return shell(`${step.title} lineup`, <>
     <Brand />
-    <Text variant="heading" size="lg" as="h1">Inventory lineup</Text>
-    <Text>{step.title}. {lines.length} allocated {lines.length === 1 ? "system" : "systems"}.</Text>
     <div className="mt-3">
-      <LinkButton href={back} variant="secondary">Back to the configuration</LinkButton>
+      <Link href={back}>Configuration</Link>
     </div>
-    {lines.length ? <>
-      <div className="mt-4 flex gap-2 overflow-x-auto" aria-label="Allocated hardware">
-        {lines.map((row, index) => <ChoiceLink key={`${row.sku}-${index}`} href={pathFor({ ...here, lineup: true, lineupAt: index })} on={index === at}>{row.sku}</ChoiceLink>)}
-      </div>
-      <LayerCard className="mt-4 p-4">
+    <div className="mt-4 flex items-start gap-3 overflow-x-auto pb-2" aria-label="Lineup">
+      <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{step.title}</Text>
+        <Text>The hardware this configuration allocates. Follow a role.</Text>
+        {roles.map((name) => <Text key={name}><Link href={open([name])}>{name}</Link> · {lines.filter((row) => row.role === name).length}</Text>)}
+      </LayerCard>
+      {role ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{role}</Text>
+        <Text>{ROLE_REASON[role] || "Allocated by this configuration."}</Text>
+        {lines.filter((row) => row.role === role).map((row) => <Text key={`${row.sku}-${row.rack}`}><Link href={open([role, row.sku])}>{row.sku}</Link> × {row.quantity}</Text>)}
+      </LayerCard> : null}
+      {focus ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{focus.sku}</Text>
         <Text>{focus.quantity} × {focus.role}{focus.rack ? `, rack ${focus.rack}` : ""}{focus.rack_u ? `, ${focus.rack_u}U` : ""}{focus.power_w ? `, ${formatWatts(focus.power_w * focus.quantity)}` : ""}.</Text>
-        <Text as="h2" bold>Decision</Text>
         <Text>category hardware_allocation</Text>
         <Text>scenario {back}</Text>
-        <Text>reasoning {reason}</Text>
+        <Text>reasoning {ROLE_REASON[focus.role] || "Allocated by this configuration."}</Text>
         <Text>outcome {focus.sku} × {focus.quantity}</Text>
-        <Text>confidence {focus.power_w ? "The nameplate is published." : "No published supply."}</Text>
-      </LayerCard>
-      <div className="mt-4 flex gap-2">
-        <LinkButton href={pathFor({ ...here, lineup: true, lineupAt: Math.max(0, at - 1) })} variant="secondary" disabled={at === 0}>Previous</LinkButton>
-        <LinkButton href={pathFor({ ...here, lineup: true, lineupAt: Math.min(lines.length - 1, at + 1) })} variant="secondary" disabled={at >= lines.length - 1}>Next</LinkButton>
-      </div>
-      <Text>{at + 1} of {lines.length}</Text>
-    </> : <Text>This configuration has no allocated systems on the solved graph.</Text>}
+        <Text>{focus.power_w ? "The nameplate is published." : "No published supply."}</Text>
+        {lines.filter((row) => row.rack && row.rack === focus.rack && row.sku !== focus.sku).map((row) => <Text key={`${row.sku}-${row.role}`}><Link href={open([role, focus.sku, row.sku])}>{row.sku}</Link> shares rack {row.rack}</Text>)}
+      </LayerCard> : null}
+      {neighbor ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{neighbor.sku}</Text>
+        <Text>{neighbor.quantity} × {neighbor.role}{neighbor.rack_u ? `, ${neighbor.rack_u}U` : ""}{neighbor.power_w ? `, ${formatWatts(neighbor.power_w * neighbor.quantity)}` : ""}.</Text>
+        <Text>reasoning {ROLE_REASON[neighbor.role] || "Allocated by this configuration."}</Text>
+      </LayerCard> : null}
+    </div>
   </>);
 }
 
@@ -1238,7 +1269,7 @@ function page(answer) {
     tradeoffs.push({ heuristic: "galaxy_step", detail: galaxyDetail(here.galaxyAllowed, true) });
   }
   if (answer.summary) return summaryDocument(step, here);
-  if (answer.lineup) return lineupDocument(step, { ...here, lineup: true, lineupAt: answer.lineupAt }, fit);
+  if (answer.lineup) return lineupDocument(step, { ...here, lineup: true, lineupTrail: answer.lineupTrail || [] }, fit);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
   const shares = footprintOptions(here, step, material);

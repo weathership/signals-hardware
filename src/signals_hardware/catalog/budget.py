@@ -218,9 +218,7 @@ def design_path(state: dict) -> str:
         parts.append("post-training")
     if state.get("lineup"):
         parts.append("lineup")
-        at = int(state.get("lineup_at") or 0)
-        if at > 0:
-            parts.append(str(at))
+        parts += [str(token) for token in (state.get("lineup_trail") or [])]
     elif state.get("summary"):
         parts.append("summary")
     elif state.get("ccu"):
@@ -260,7 +258,7 @@ def _defaults() -> dict:
         "summary": False,
         "ccu": False,
         "lineup": False,
-        "lineup_at": 0,
+        "lineup_trail": [],
         "flow": False,
         "material": "tb",
         "liqid": False,
@@ -378,9 +376,11 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["lineup"]:
         state["lineup"] = True
         parts = parts[1:]
-        if parts and parts[0].isdigit():
-            state["lineup_at"] = int(parts[0])
+        trail = []
+        while parts and len(trail) < 3 and parts[0] not in {"summary", "ccu"}:
+            trail.append(parts[0])
             parts = parts[1:]
+        state["lineup_trail"] = trail
     elif parts[:1] == ["summary"]:
         state["summary"] = True
         parts = parts[1:]
