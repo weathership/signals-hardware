@@ -30,6 +30,11 @@ def mentions(thought: dict, facility: str) -> bool:
     return needle in " ".join(parts).casefold()
 
 
+# Gaius is running on this machine. Its traces do not name the town, so
+# this peer sites them at the facility that is here.
+SITED_FACILITY = "Buena Vista"
+
+
 def gaius_target(peers: list[tuple[str, str]]) -> str:
     for project, target in peers:
         if (project or "").strip().casefold() == "gaius" and (target or "").strip():
@@ -50,9 +55,13 @@ def _thought_dict(thought) -> dict:
     }
 
 
-def public_trace(thought: dict) -> dict:
-    """The fields the details sidebar shows. No note path."""
-    return {
+def public_trace(thought: dict, place: dict | None = None) -> dict:
+    """The fields the details sidebar shows. No note path.
+
+    ``place`` is this peer's geography for the trace. Gaius does not
+    send coordinates.
+    """
+    row = {
         "id": thought.get("id") or "",
         "at_ms": int(thought.get("at_ms") or 0),
         "kind": thought.get("kind") or "",
@@ -61,10 +70,38 @@ def public_trace(thought: dict) -> dict:
         "excerpt": thought.get("excerpt") or "",
         "salience": float(thought.get("salience") or 0),
     }
+    if place:
+        row["facility"] = place.get("name") or ""
+        row["latitude"] = place.get("latitude")
+        row["longitude"] = place.get("longitude")
+    return row
 
 
-def fill_thoughts(request, response, *, peers: list[tuple[str, str]], fetch) -> None:
-    """Copy Gaius thoughts that name ``request.query`` onto the response."""
+def peer_is_here(target: str, advertise_host: str) -> bool:
+    """True when that peer is this machine. The contract uses the advertise host."""
+    host = target.rsplit(":", 1)[0].strip().casefold()
+    here = (advertise_host or "").strip().casefold()
+    if not host:
+        return False
+    if host in {"127.0.0.1", "localhost", "::1"}:
+        return True
+    return bool(here) and host == here
+
+
+def fill_thoughts(
+    request,
+    response,
+    *,
+    peers: list[tuple[str, str]],
+    fetch,
+    advertise_host: str = "",
+) -> None:
+    """Copy Gaius thoughts for ``request.query``.
+
+    A trace that names the facility matches anywhere. Traces from the
+    Gaius process on this machine match the facility sited here, and
+    the caller adds that facility's coordinates.
+    """
     facility = (request.query or "").strip()
     hint = response.thoughts_hint
     hint.project = "gaius"
@@ -81,7 +118,9 @@ def fill_thoughts(request, response, *, peers: list[tuple[str, str]], fetch) -> 
         hint.note = "Gaius did not return traces."
         return
     rows = [_thought_dict(thought) for thought in remote.thoughts_hint.thoughts]
-    kept = [row for row in rows if mentions(row, facility)]
+    here = peer_is_here(target, advertise_host)
+    sited = facility.casefold() == SITED_FACILITY.casefold() and here
+    kept = rows if sited else [row for row in rows if mentions(row, facility)]
     hint.total_in_window = len(kept)
     hint.note = "" if kept else "No agent traces for this facility."
     for row in kept:
@@ -119,11 +158,33 @@ def traces_for(facility: str, *, local_target: str) -> dict:
     except Exception:
         return {"facility": facility, "traces": [], "note": "The engine did not answer."}
     hint = response.thoughts_hint
-    return {
-        "facility": facility,
-        "traces": [public_trace(_thought_dict(thought)) for thought in hint.thoughts],
-        "note": hint.note or "",
-    }
+    place = _place(facility) if hint.thoughts else None
+    traces = [public_trace(_thought_dict(thought), place) for thought in hint.thoughts]
+    payload = {"facility": facility, "traces": traces, "note": hint.note or ""}
+    if place:
+        payload["latitude"] = place.get("latitude")
+        payload["longitude"] = place.get("longitude")
+    return payload
+
+
+def _place(facility: str) -> dict | None:
+    """Coordinates from the facility row. Missing coordinates stay absent."""
+    try:
+        from signals_hardware.client import HardwareClient
+
+        rows = HardwareClient().list_facilities()
+    except Exception:
+        return None
+    for row in rows:
+        if (row.get("name") or "").casefold() == facility.casefold():
+            if row.get("latitude") is None or row.get("longitude") is None:
+                return None
+            return {
+                "name": row["name"],
+                "latitude": row["latitude"],
+                "longitude": row["longitude"],
+            }
+    return None
 
 
 def bind_thoughts(identity: PeerIdentity, contract_path):
@@ -133,7 +194,13 @@ def bind_thoughts(identity: PeerIdentity, contract_path):
         if int(request.kind or 0) != int(engine_pb2.SERVER_QUERY_KIND_THOUGHTS):
             return
         peers = list(configured_peers(identity, contract_path))
-        fill_thoughts(request, response, peers=peers, fetch=ask_gaius)
+        fill_thoughts(
+            request,
+            response,
+            peers=peers,
+            fetch=ask_gaius,
+            advertise_host=identity.advertise_host or "",
+        )
 
     return fill
 

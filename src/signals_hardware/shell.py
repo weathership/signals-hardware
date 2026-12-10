@@ -576,8 +576,12 @@ _ASK = """<script>
       .then(function (payload) {
         if (!payload) { $("details-note").textContent = "The engine did not answer."; return; }
         var traces = payload.traces || [];
+        var where = "";
+        if (payload.latitude != null && payload.longitude != null) {
+          where = " · " + Number(payload.latitude).toFixed(4) + ", " + Number(payload.longitude).toFixed(4);
+        }
         $("details-note").textContent = traces.length
-          ? traces.length + (traces.length === 1 ? " trace" : " traces")
+          ? traces.length + (traces.length === 1 ? " trace" : " traces") + where
           : (payload.note || "No agent traces for this facility.");
         traces.forEach(function (trace) {
           var item = document.createElement("li");

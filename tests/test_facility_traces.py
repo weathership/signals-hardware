@@ -72,6 +72,33 @@ def test_only_the_named_facility_keeps_its_traces() -> None:
     assert not mentions(elko, "Buena Vista")
 
 
+def test_gaius_on_this_machine_is_sited_at_buena_vista() -> None:
+    remote = _Remote([
+        _Thought(id="1", title="Durable execution as AI infrastructure", summary="Temporal.", kind="pattern"),
+    ])
+    response = _Response()
+    fill_thoughts(
+        _Request("Buena Vista"),
+        response,
+        peers=[("gaius", "192.0.2.8:50051")],
+        fetch=lambda target: remote,
+        advertise_host="192.0.2.8",
+    )
+    assert [row.title for row in response.thoughts_hint.thoughts.rows] == [
+        "Durable execution as AI infrastructure"
+    ]
+    elsewhere = _Response()
+    fill_thoughts(
+        _Request("Elko"),
+        elsewhere,
+        peers=[("gaius", "192.0.2.8:50051")],
+        fetch=lambda target: remote,
+        advertise_host="192.0.2.8",
+    )
+    assert elsewhere.thoughts_hint.thoughts.rows == []
+    assert elsewhere.thoughts_hint.note == "No agent traces for this facility."
+
+
 def test_the_engine_asks_gaius_and_drops_other_sites() -> None:
     remote = _Remote([
         _Thought(id="1", title="Buena Vista ring", summary="Drive time.", kind="observation"),
