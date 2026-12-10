@@ -8,6 +8,7 @@ import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
 import chassis from "./chassis.json" with { type: "json" };
+import software from "./software.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -995,6 +996,14 @@ function canonicalTrail(state) {
   const trail = state.lineupTrail || [];
   if (!["software", "hardware", "resources"].includes(trail[0])) return [];
   const out = [trail[0]];
+  if (trail[0] === "software") {
+    const picked = softwareSelected(state);
+    const groups = new Set(picked.map((row) => row.group));
+    if (!trail[1] || !groups.has(trail[1])) return out;
+    out.push(trail[1]);
+    if (trail[2] && picked.some((row) => row.group === trail[1] && row.id === trail[2])) out.push(trail[2]);
+    return out;
+  }
   if (trail[0] !== "hardware") return out;
   const lines = allocatedLines(state);
   const racks = new Set(lines.map((row) => String(row.rack || "allowance")));
@@ -1009,16 +1018,13 @@ function canonicalTrail(state) {
   return out;
 }
 
-function softwarePicks(here) {
-  const picks = [];
-  if (here.weathership) picks.push("Weathership");
-  for (const [slug, label] of CLOUDERA) if (here[slug]) picks.push(label);
-  if (here.rlc) {
-    const edition = RLC.find((row) => row[0] === here.rlc);
-    if (edition) picks.push(edition[1]);
-  }
-  for (const [slug, label] of CIQ) if (here[slug]) picks.push(label);
-  return picks;
+function softwareSelected(here) {
+  const ids = [];
+  if (here.weathership) ids.push("weathership");
+  for (const [slug] of CLOUDERA) if (here[slug]) ids.push(slug);
+  if (here.rlc) ids.push(here.rlc);
+  for (const [slug] of CIQ) if (here[slug]) ids.push(slug);
+  return ids.map((id) => ({ id, ...software.products[id] })).filter((row) => row.label);
 }
 
 function lineupDocument(step, here, fit) {
@@ -1044,7 +1050,12 @@ function lineupDocument(step, here, fit) {
   const parts = server ? ((chassis[server.sku] && chassis[server.sku].parts) || []) : [];
   const part = parts.find((row) => row.id === trail[3]);
   const sheet = server ? chassis[server.sku] : null;
-  const software = softwarePicks(here);
+  const picked = softwareSelected(here);
+  const softwareGroups = software.groups
+    .map((group) => ({ ...group, products: picked.filter((row) => row.group === group.id) }))
+    .filter((group) => group.products.length);
+  const softwareGroup = softwareGroups.find((group) => group.id === trail[1]);
+  const softwareProduct = softwareGroup && softwareGroup.products.find((row) => row.id === trail[2]);
   return shell(`${step.title} lineup`, <>
     <div data-lineup aria-label="Lineup">
       <LayerCard className="p-4" style={panel}>
@@ -1060,10 +1071,34 @@ function lineupDocument(step, here, fit) {
       </LayerCard>
       {layer === "software" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Selected products</Text>
-        <Text>These stay off the hardware bill.</Text>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {software.length ? software.map((name) => <Badge key={name}>{name}</Badge>) : <Text>No software products are selected.</Text>}
+        <Text>Prices stay off the hardware bill.</Text>
+        <div className="mt-3 flex flex-col gap-4">
+          {softwareGroups.length ? softwareGroups.map((group) => <div key={group.id}>
+            <Text bold>{group.label}</Text>
+            <Text>{group.products.map((row) => row.label).join(", ")}</Text>
+            <div className="mt-2">
+              <LinkButton href={open(["software", group.id])} variant={softwareGroup && softwareGroup.id === group.id ? "primary" : "secondary"}>Details</LinkButton>
+            </div>
+          </div>) : <Text>No software products are selected.</Text>}
         </div>
+      </LayerCard> : null}
+      {softwareGroup ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{softwareGroup.label}</Text>
+        <div className="mt-3 flex flex-col gap-4">
+          {softwareGroup.products.map((row) => <div key={row.id}>
+            <Text bold>{row.label}</Text>
+            <Text>{row.value}</Text>
+            <div className="mt-2">
+              <LinkButton href={open(["software", softwareGroup.id, row.id])} variant={softwareProduct && softwareProduct.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
+            </div>
+          </div>)}
+        </div>
+      </LayerCard> : null}
+      {softwareProduct ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{softwareProduct.label}</Text>
+        <Text>{softwareProduct.note}</Text>
+        <Text>Not on the hardware bill.</Text>
+        {String(softwareProduct.url || "").startsWith("http") ? <div className="mt-3"><Link href={softwareProduct.url} target="_blank" rel="noopener noreferrer">{softwareProduct.label} product page</Link></div> : null}
       </LayerCard> : null}
       {layer === "hardware" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Racks</Text>

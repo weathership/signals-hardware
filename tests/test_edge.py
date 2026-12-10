@@ -110,6 +110,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "data-lineup" in text
     assert "The placement uses this spec." in text
     assert "chassis.json" in text
+    assert "software.json" in text
+    assert "Not on the hardware bill." in text
     assert "scroll-snap-stop:always" in text
     assert "navigator.clipboard.writeText" in text
     assert "Copy to clipboard" in text

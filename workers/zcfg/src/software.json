@@ -1,0 +1,131 @@
+{
+  "groups": [
+    {"id": "weathership", "label": "Weathership"},
+    {"id": "cloudera", "label": "Cloudera"},
+    {"id": "operators", "label": "Operators"},
+    {"id": "os", "label": "Operating system"},
+    {"id": "orchestration", "label": "Orchestration"},
+    {"id": "automation", "label": "Automation"}
+  ],
+  "products": {
+    "weathership": {
+      "group": "weathership",
+      "label": "Weathership",
+      "value": "Support at every stop. Not a Cloudera subscription.",
+      "note": "Support toggle at every stop. Not a Cloudera subscription and not on the hardware bill.",
+      "url": "https://www.cloudera.com/products/pricing.html"
+    },
+    "awc": {
+      "group": "cloudera",
+      "label": "AWC",
+      "value": "Opens at one million. Does not require CDP Base.",
+      "note": "Opens at the one million supported stop. On-premises rate is not published.",
+      "url": "https://www.cloudera.com/products/pricing.html"
+    },
+    "base": {
+      "group": "cloudera",
+      "label": "CDP Base",
+      "value": "Opens at one million. The user selects it.",
+      "note": "Opens at the one million supported stop. The user selects it. AWC does not require it. On-premises rate is not published.",
+      "url": "https://www.cloudera.com/products/pricing.html"
+    },
+    "cai": {
+      "group": "cloudera",
+      "label": "CAI",
+      "value": "Inference gateway. Requires CDP Base.",
+      "note": "Toggles when inference is available. Requires CDP Base. On-premises rate is not published.",
+      "url": "https://www.cloudera.com/products/enterprise-ai/ai.html"
+    },
+    "efm": {
+      "group": "cloudera",
+      "label": "EFM",
+      "value": "Edge Management. Opens above two million and requires CDP Base.",
+      "note": "Edge Management application. Opens above two million and requires CDP Base. On-premises rate is not published.",
+      "url": "https://www.cloudera.com/products/data-in-motion/edge-management.html"
+    },
+    "cfm": {
+      "group": "operators",
+      "label": "CFM",
+      "value": "Flow Management. Opens at three million. Does not require CDP Base.",
+      "note": "Flow Management Operator for Kubernetes. Opens at three million and does not require CDP Base. On-premises rate is not published.",
+      "url": "https://docs.cloudera.com/cfm-operator/3.4/index.html"
+    },
+    "csa": {
+      "group": "operators",
+      "label": "CSA",
+      "value": "Streaming Analytics. Opens at five million. Does not require CDP Base.",
+      "note": "Streaming Analytics Operator for Kubernetes. Opens at five million and does not require CDP Base. On-premises rate is not published.",
+      "url": "https://docs.cloudera.com/csa-operator/1.6/index.html"
+    },
+    "csm": {
+      "group": "operators",
+      "label": "CSM",
+      "value": "Streams Messaging. Opens at eight million. Does not require CDP Base.",
+      "note": "Streams Messaging Operator for Kubernetes. Opens at eight million and does not require CDP Base. On-premises rate is not published.",
+      "url": "https://docs.cloudera.com/csm-operator/1.7/index.html"
+    },
+    "plus": {
+      "group": "os",
+      "label": "RLC+",
+      "value": "Free.",
+      "note": "RLC+ is free. The support tier and the node count are not on this bill.",
+      "url": "https://ciq.com/pricing"
+    },
+    "pro": {
+      "group": "os",
+      "label": "RLC Pro",
+      "value": "$350, $600, or $825 per node per year.",
+      "note": "RLC Pro lists at $350, $600, or $825 per node per year. The support tier and the node count are not on this bill.",
+      "url": "https://ciq.com/pricing"
+    },
+    "ai": {
+      "group": "os",
+      "label": "RLC Pro AI",
+      "value": "$775 or $1,000 per node per year.",
+      "note": "RLC Pro AI lists at $775 or $1,000 per node per year. The support tier and the node count are not on this bill.",
+      "url": "https://ciq.com/pricing"
+    },
+    "hardened": {
+      "group": "os",
+      "label": "RLC Pro Hardened",
+      "value": "$775 or $1,000 per node per year.",
+      "note": "RLC Pro Hardened lists at $775 or $1,000 per node per year. The support tier and the node count are not on this bill.",
+      "url": "https://ciq.com/pricing"
+    },
+    "fuzzball": {
+      "group": "orchestration",
+      "label": "Fuzzball",
+      "value": "Orchestration. Available at every stop.",
+      "note": "Orchestration layer. Available at every stop. Price is not published.",
+      "url": "https://ciq.com/products/fuzzball"
+    },
+    "stratum": {
+      "group": "orchestration",
+      "label": "Stratum Pro",
+      "value": "Orchestration. Available at every stop.",
+      "note": "Orchestration layer. Available at every stop. Price is not published.",
+      "url": "https://ciq.com/products/stratum-pro"
+    },
+    "apptainer": {
+      "group": "orchestration",
+      "label": "Apptainer Pro",
+      "value": "Orchestration. Available at every stop.",
+      "note": "Orchestration layer. Available at every stop. Price is not published.",
+      "url": "https://ciq.com/products/apptainer-pro"
+    },
+    "warewulf": {
+      "group": "automation",
+      "label": "Warewulf Pro",
+      "value": "Automation. Available at every stop.",
+      "note": "Automation layer. Available at every stop. Price is not published.",
+      "url": "https://ciq.com/products/warewulfpro"
+    },
+    "ascender": {
+      "group": "automation",
+      "label": "Ascender Pro",
+      "value": "Automation. Available at every stop.",
+      "note": "Automation layer. Available at every stop. Price is not published.",
+      "url": "https://ciq.com/products/ascender-pro"
+    }
+  }
+}
