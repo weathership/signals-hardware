@@ -181,6 +181,30 @@ def test_a_megawatt_of_workers_is_refused() -> None:
     assert "over the 1 MW target" in bill["summary"]
 
 
+def test_galaxy_is_an_appliance_behind_the_cai_gateway() -> None:
+    shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
+    blocked = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "tenstorrent": True, "weathership": True})
+    assert blocked["feasible"] is True
+    assert all(row["sku"] != "TENSTORRENT-GALAXY" for row in blocked["lines"])
+    served = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "tenstorrent": True, "cai": True, "base": True})
+    assert served["feasible"] is True
+    galaxy = [row for row in served["lines"] if row["sku"] == "TENSTORRENT-GALAXY"]
+    assert sum(row["quantity"] for row in galaxy) == 5
+    assert all(row["role"] == "appliance" for row in galaxy)
+    gpu = next(row for row in served["power_graph"] if row["label"] == "GPU")
+    supply = next(row for row in served["power_graph"] if row["label"] == "Supply")
+    assert gpu["watts"] == 15750
+    assert supply["watts"] >= 5 * 12_000
+    pooled = compose(
+        shelf,
+        {"racks": 2, "inference": True, "gpu_units": 4, "liqid": True, "gpus": 4, "tenstorrent": True, "cai": True, "weathership": True, "base": True},
+    )
+    roles = {row["sku"] for row in pooled["lines"] if row["role"] == "gpu"}
+    assert "mi350-composable" in roles
+    assert "CX10860s-E9B2" not in roles
+    assert sum(row["quantity"] for row in pooled["lines"] if row["sku"] == "TENSTORRENT-GALAXY") == 5
+
+
 def test_the_phone_chart_is_the_one_rack_solution() -> None:
     import json
     from pathlib import Path

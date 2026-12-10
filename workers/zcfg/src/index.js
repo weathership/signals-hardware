@@ -432,7 +432,7 @@ function pathFor(state) {
   }
   if (step.inference && step.millions >= 1) {
     if (state.cerebrasAllowed) parts.push("cerebras");
-    if (state.galaxyAllowed) parts.push("tenstorrent");
+    if (state.galaxyAllowed && Number(state.racks) >= 2 && state.cai && (state.base || state.weathership)) parts.push("tenstorrent");
   }
   if (state.workstationAllowed) parts.push("workstation");
   if (MASSED.some((row) => row[0] === state.massed)) parts.push("massed", state.massed);
@@ -509,6 +509,7 @@ function stateFromPath(pathname) {
     parts.shift();
   }
   if (parts[0] === "tenstorrent") {
+    if (Number(state.racks) < 2 || !(state.cai && (state.base || state.weathership))) return state;
     state.galaxyAllowed = true;
     parts.shift();
   }
@@ -910,7 +911,7 @@ function page(answer) {
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
     workstationAllowed: Boolean(answer.workstationAllowed),
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
-    galaxyAllowed: Boolean(answer.galaxyAllowed),
+    galaxyAllowed: Boolean(answer.galaxyAllowed) && Number(fit.racks) >= 2 && Boolean(answer.cai) && (Boolean(answer.base) || Boolean(answer.weathership)),
     massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
     rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
     weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base)),
@@ -1236,7 +1237,7 @@ function page(answer) {
           <Text as="h2" bold>Extensions</Text>
           <div className="flex flex-wrap gap-2">
             <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
-            <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on}>{galaxyChoice.label}</ChoiceLink>
+            <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on} disabled={!(Number(here.racks) >= 2 && here.cai && (here.base || here.weathership))} title={Number(here.racks) >= 2 && here.cai && (here.base || here.weathership) ? undefined : "CAI is the inference gateway. Five Galaxies need two racks. The model is served to Cloudera or Weathership."}>{galaxyChoice.label}</ChoiceLink>
           </div>
         </> : null}
         <div className="mt-3">

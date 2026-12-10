@@ -434,6 +434,52 @@ def _gaps(layout: dict, has_master: bool) -> list[str]:
     ]
 
 
+def _galaxy_ready(request: dict) -> bool:
+    """CAI is the inference gateway. The model it serves goes to Cloudera or Weathership.
+
+    Tenstorrent is not a GPU. It is placeable only when that gateway is selected
+    and at least one of those two consumers is selected.
+    """
+    if not request.get("inference") or not request.get("tenstorrent"):
+        return False
+    if not request.get("cai"):
+        return False
+    return bool(request.get("base") or request.get("weathership"))
+
+
+def _gpu_need(request: dict, gpu_units: int) -> int:
+    """Liqid sizes the composed server. Otherwise the budget's GPU count is the floor."""
+    if request.get("liqid"):
+        try:
+            stop = int(request.get("gpus") or 0)
+        except (TypeError, ValueError):
+            stop = 0
+        if stop > 0:
+            return stop
+    return gpu_units
+
+
+def _gpu_constraints(model, placeable, qty_var, request: dict, gpu_units: int) -> None:
+    """Racked GPUs are real without Liqid. Liqid composes PCIe GPUs into one inference server.
+
+    The Colfax HGX is a GPU server Liqid does not compose. The composable MI350
+    is that composition. The two are not substitutes.
+    """
+    composable = [index for index, item in enumerate(placeable) if item.sku == "mi350-composable"]
+    racked = [index for index, item in enumerate(placeable) if item.role == "gpu" and item.sku != "mi350-composable"]
+    need = _gpu_need(request, gpu_units)
+    if request.get("liqid"):
+        model.add(sum(qty_var[index] for index in composable) >= 1)
+        model.add(sum(qty_var[index] * (placeable[index].devices or 0) for index in composable) >= need)
+        return
+    model.add(sum(qty_var[index] for index in composable) == 0)
+    known = [(index, placeable[index]) for index in racked if placeable[index].devices]
+    if need and known:
+        model.add(sum(qty_var[index] * item.devices for index, item in known) >= need)
+    elif racked:
+        model.add(sum(qty_var[index] for index in racked) >= 1)
+
+
 def _gpu_needed(request: dict) -> int:
     if not request.get("inference"):
         return 0
@@ -546,6 +592,38 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             refused,
             gaps,
         )
+    if inference and request.get("liqid") and not any(item.sku == "mi350-composable" for item in placeable):
+        return _infeasible(
+            "Liqid composes racked PCIe GPUs into an inference server. The shelf has no composable server.",
+            racks,
+            refused,
+            gaps,
+        )
+    if _galaxy_ready(request):
+        from signals_hardware.catalog.extensions import GALAXY_MAX_KW, GALAXY_U, galaxy_units
+
+        placeable.append(
+            Candidate(
+                entity_id="tenstorrent:TENSTORRENT-GALAXY",
+                vendor="tenstorrent",
+                sku="TENSTORRENT-GALAXY",
+                name="Tenstorrent Galaxy",
+                role="appliance",
+                rack_u=GALAXY_U,
+                power_w=int(GALAXY_MAX_KW * 1000),
+                price_cents=None,
+                devices=0,
+                hosts=1,
+            )
+        )
+        bound_u += galaxy_units() * GALAXY_U
+        if bound_u > racks * RACK_U:
+            return _infeasible(
+                f"Five Galaxy systems are {galaxy_units() * GALAXY_U}U. They do not fit with this cluster in {racks} racks.",
+                racks,
+                refused,
+                gaps,
+            )
 
     model = cp_model.CpModel()
     qty_var = []
@@ -556,12 +634,10 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         upper = (racks * RACK_U) // item.rack_u
         if not inference and item.role == "gpu":
             upper = 0
-        elif item.role == "gpu":
-            # Liqid selects the composable MI350. Otherwise the Colfax HGX sheet is the GPU.
-            if request.get("liqid") and item.sku.startswith("CX10860"):
-                upper = 0
-            if not request.get("liqid") and item.sku == "mi350-composable":
-                upper = 0
+        elif item.role == "gpu" and item.sku == "mi350-composable" and not request.get("liqid"):
+            # Liqid composes racked PCIe GPUs into an inference server. Without it, that server is absent.
+            # A Colfax GPU server such as the HGX stays placeable either way.
+            upper = 0
         qty = model.new_int_var(0, upper, f"q{index}")
         bins = [model.new_int_var(0, upper, f"b{index}_{rack}") for rack in range(racks)]
         model.add(sum(bins) == qty)
@@ -597,14 +673,17 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         if 2 <= racks <= layout["master"]:
             for rack in range(racks):
                 model.add(sum(bin_var[index][rack] for index, item in enumerate(placeable) if item.role == "master") >= 1)
-    if layout["gpu"]:
-        model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") >= 1)
-    if inference and gpu_units:
-        known = [(index, item) for index, item in enumerate(placeable) if item.role == "gpu" and item.devices]
-        if known:
-            model.add(sum(qty_var[index] * item.devices for index, item in known) >= gpu_units)
     if not inference:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") == 0)
+    else:
+        _gpu_constraints(model, placeable, qty_var, request, gpu_units)
+    if _galaxy_ready(request):
+        galaxy = [index for index, item in enumerate(placeable) if item.sku == "TENSTORRENT-GALAXY"]
+        if len(galaxy) != 1:
+            return _infeasible("The shelf has no Tenstorrent Galaxy.", racks, refused, gaps)
+        from signals_hardware.catalog.extensions import galaxy_units
+
+        model.add(qty_var[galaxy[0]] == galaxy_units())
     # One worker system in every rack when the deployment has a system per rack.
     # A GPU does not satisfy the seat. Extra worker systems are not purchased.
     if layout["worker"] >= racks:

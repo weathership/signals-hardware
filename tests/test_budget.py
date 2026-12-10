@@ -76,8 +76,12 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 5, "material": "pb", "ddn": True, "vast_allowed": True}) == "/5m/store/pb/vast"
     assert parse_path("/self-support/vast") is None
     assert parse_path("/5m/vast") is None
-    assert design_path({"budget": 2, "cerebras_allowed": True, "galaxy_allowed": True}) == "/1m/inf/cerebras/tenstorrent"
-    assert parse_path("/1m/inf/cerebras/tenstorrent")["galaxy_allowed"] is True
+    assert design_path({"budget": 2, "cerebras_allowed": True, "galaxy_allowed": True}) == "/1m/inf/cerebras"
+    assert design_path({"budget": 2, "base": True, "cai": True, "weathership": True, "galaxy_allowed": True}) == "/1m/inf/weathership/base/cai"
+    assert design_path({"budget": 2, "racks": 2, "base": True, "cai": True, "galaxy_allowed": True}) == "/1m/inf/base/cai/racks/2/tenstorrent"
+    assert parse_path("/1m/inf/base/cai/racks/2/tenstorrent")["galaxy_allowed"] is True
+    assert parse_path("/1m/inf/base/cai/tenstorrent") is None
+    assert parse_path("/1m/inf/cerebras/tenstorrent") is None
     assert parse_path("/1m/inf/tenstorrent/cerebras") is None
     assert design_path({"budget": 0, "galaxy_allowed": True}) == "/self-support"
     assert parse_path("/self-support/tenstorrent") is None

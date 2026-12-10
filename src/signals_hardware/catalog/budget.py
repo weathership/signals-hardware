@@ -195,7 +195,13 @@ def design_path(state: dict) -> str:
     if step.inference and step.millions >= 1:
         if state.get("cerebras_allowed"):
             parts.append("cerebras")
-        if state.get("galaxy_allowed"):
+        racks_now = int(state.get("racks") or 1)
+        if (
+            state.get("galaxy_allowed")
+            and racks_now >= 2
+            and bool(state.get("cai"))
+            and (bool(state.get("base")) or bool(state.get("weathership")))
+        ):
             parts.append("tenstorrent")
     if state.get("workstation_allowed"):
         parts.append("workstation")
@@ -336,6 +342,8 @@ def parse_path(path: str) -> dict | None:
         state["cerebras_allowed"] = True
         parts = parts[1:]
     if parts[:1] == ["tenstorrent"]:
+        if int(state.get("racks") or 1) < 2 or not (state.get("cai") and (state.get("base") or state.get("weathership"))):
+            return None
         state["galaxy_allowed"] = True
         parts = parts[1:]
     if parts[:1] == ["workstation"]:
