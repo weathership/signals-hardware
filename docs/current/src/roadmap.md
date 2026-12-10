@@ -7,22 +7,29 @@ let the serving engine choose the store.
 
 signals-protocol stays the only shared wire. A new package lands
 there first, additive within a version, and this peer adopts it by
-pin. The service name is a capability. Solr, HugeGraph, and HelixDB
-are backends. They do not appear in the RPC path.
+pin. The service name is a capability. Solr and HugeGraph are
+backends behind that capability. Helix and Semantica are lattice
+peers: their remote REST interfaces are mapped into the gRPC
+implementation, and they are used only when the federated lattice
+announces them. None of those product names appear in the RPC path.
 
 ```d2
 direction: right
 
 admin: Admin map\nslider and switches
 protocol: signals-protocol\nspatial and graph
+lattice: Federated lattice
 solr: Solr\nspatial search
 huge: HugeGraph\nPD graph proto
-helix: HelixDB\nFoundry
+helix: Helix peer\nREST behind gRPC
+semantica: Semantica peer\nREST behind gRPC
 
 admin -> protocol: polygons and the question
-protocol -> solr: one backend
-protocol -> huge: one backend
-protocol -> helix: one backend
+protocol -> lattice
+lattice -> solr
+lattice -> huge
+lattice -> helix: only when announced
+lattice -> semantica: only when announced
 ```
 
 ## Solr spatial search
@@ -62,26 +69,50 @@ one definition in signals-protocol. A HugeGraph PD process is one
 backend that can answer them. A peer that has no HugeGraph cluster
 still implements the same service.
 
-## HelixDB is one alternative
+## Helix only when the lattice announces it
 
-Helix Foundry, checked out at `~/local/src/oss/helix-foundry`, is one
-way to answer the same contract without Solr and without HugeGraph.
-Foundry drafts an ontology over a company's databases and documents
-and loads that ontology into HelixDB as one graph. Queries are
-`POST /v2/query` on the tenant gateway. The foundry graph proxy on
-the worker is a loopback in front of that gateway. It is not the
+Helix Foundry, checked out at `~/local/src/oss/helix-foundry`, is used
+only when that peer is available over signals-protocol on the
+federated lattice. The hardware admin does not call the Helix REST
+URL. Foundry drafts an ontology and loads it into HelixDB. The remote
+interface is `POST /v2/query` on the tenant gateway. That REST call is
+mapped into the gRPC implementation: an RPC on the graph capability
+is served by the Helix peer, and the peer performs the gateway
+request. If the peer is not announced, the RPC is not offered.
+
+The foundry graph proxy on the worker is a loopback in front of that
+gateway. It stays inside the Helix process. It is not a second
 federation face.
 
-HelixDB is a graph of entities and the relationships the ontology
-names. It is not a spatial index and it is not a HugeGraph store.
-Under the protocol it is one more engine that can serve the graph
-capability. Spatial containment of a drive-time polygon stays a
-spatial question. A Helix deployment can hold the facilities, the
-plants, and the links between them. The polygon test is still
-answered by whichever backend registered the spatial capability,
-which may be Solr, or another spatial service later.
+HelixDB holds entities and the relationships the ontology names. It
+is not a spatial index and it is not a HugeGraph store. The polygon
+test stays with the spatial capability. A Helix peer can hold the
+facilities, the plants, and the links between them once it is on the
+lattice.
 
-Other stores can register the same way. The protocol is the
-abstraction over Solr, HugeGraph, HelixDB, and the ones that follow.
-This peer keeps drawing the rings it draws now until that package
-exists and a backend is pinned.
+## Semantica, the same way Metabase was brought in
+
+Semantica, checked out at `~/local/src/oss/semantica`, joins the
+lattice by the same pattern as Metabase at
+`~/local/src/agpl/metabase`. Metabase keeps its own REST API.
+`mbengine` registers two gRPC services on the lattice port: the
+native `metabase.engine.MetabaseEngine`, and the shared
+`zndx.engine.v1.Engine`. The federation capability is `dashboard`,
+not the product name. A native RPC that needs Metabase calls that
+REST API. `ProjectWarehouse` syncs a database and writes field
+metadata through `/api/database` and `/api/field`. Liveness is
+`GET /api/health`.
+
+Semantica's remote interface is its FastAPI server. The stable
+routes are `GET /api/info`, `GET /health`, and `POST /build`, plus
+the explorer routes under `/api/graph`, `/api/ontology`,
+`/api/sparql`, and `/api/provenance`. Those routes are mapped into
+the gRPC implementation the same way: one native engine service whose
+methods call the REST API, and the shared `Engine` registered beside
+it. The capability name is the ability. Peers depend on that
+ability. They do not dial Semantica's HTTP port, and they do not see
+the service when the peer is absent from the lattice.
+
+Solr, HugeGraph, Helix, and Semantica are all reached through
+signals-protocol. This peer keeps the in-memory ring test until that
+package exists and a peer is announced.
