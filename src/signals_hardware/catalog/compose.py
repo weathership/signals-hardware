@@ -100,7 +100,13 @@ class Candidate:
 
     @property
     def utility(self) -> int:
-        """Published compute, net of machines to maintain and rack units."""
+        """Published compute, net of machines to maintain and rack units.
+
+        A GPU system does not collect that score. Extra accelerators would
+        otherwise fill the rack after the device count is already met.
+        """
+        if self.role == "gpu":
+            return 0
         return (
             self.sockets * SOCKET_WEIGHT
             + self.dimm_slots * DIMM_WEIGHT
@@ -550,6 +556,12 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         upper = (racks * RACK_U) // item.rack_u
         if not inference and item.role == "gpu":
             upper = 0
+        elif item.role == "gpu":
+            # Liqid selects the composable MI350. Otherwise the Colfax HGX sheet is the GPU.
+            if request.get("liqid") and item.sku.startswith("CX10860"):
+                upper = 0
+            if not request.get("liqid") and item.sku == "mi350-composable":
+                upper = 0
         qty = model.new_int_var(0, upper, f"q{index}")
         bins = [model.new_int_var(0, upper, f"b{index}_{rack}") for rack in range(racks)]
         model.add(sum(bins) == qty)

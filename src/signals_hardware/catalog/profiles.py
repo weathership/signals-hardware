@@ -361,7 +361,21 @@ def static_hgx_profile() -> snap.HardwareProfile:
     board = _component(
         "gpu",
         "NVIDIA HGX B200 8-GPU baseboard, Blackwell, 180 GB HBM3e per GPU",
-        [_money("colfax", "CX10860s-E9B2", COLFAX_B200, "static", None)],
+        [_money(
+            "colfax",
+            "CX10860s-E9B2",
+            COLFAX_B200,
+            "static",
+            None,
+            (
+                ("form", "10U Rackmount"),
+                ("cpu", "2x AMD EPYC 9005"),
+                ("memory", "24 DIMM sockets"),
+                ("drives", '8x 2.5" hot-swap NVMe + 2x 2.5" hot-swap SATA'),
+                ("gpus", "8"),
+                ("power", "6x 5250W Redundant (3+3) Power Supplies"),
+            ),
+        )],
         accelerator(kind="gpu", product="NVIDIA B200", architecture="Blackwell", banks=(("HBM3e", 180, None),), source=COLFAX_B200),
     )
     profile = snap.HardwareProfile(

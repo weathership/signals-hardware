@@ -313,7 +313,8 @@ function clusterChart(step, fit, here) {
   const racks = Number(fit.racks);
   const gpu = step.inference ? gpuCount(step) : 0;
   const flow = step.millions > 0 && Boolean(here.flow);
-  return charts[`${racks}|${step.inference ? 1 : 0}|${flow ? 1 : 0}|${gpu}`] || null;
+  const liqid = step.inference && here.liqid ? 1 : 0;
+  return charts[`${racks}|${step.inference ? 1 : 0}|${flow ? 1 : 0}|${gpu}|${liqid}`] || null;
 }
 
 function envelopePower(here, step, fit) {

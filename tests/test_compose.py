@@ -189,17 +189,17 @@ def test_the_phone_chart_is_the_one_rack_solution() -> None:
 
     charts = json.loads(Path("workers/zcfg/src/charts.json").read_text())
     bill = optimize({"racks": 1}, load_shelf())
-    assert charts["1|0|0|0"] == bill["power_graph"]
-    assert charts["1|0|0|0"][3]["label"] == "Supply"
-    assert charts["1|0|0|0"][3]["watts"] == 37500
-    assert charts["1|0|0|0"][3]["published"] is True
+    assert charts["1|0|0|0|0"] == bill["power_graph"]
+    assert charts["1|0|0|0|0"][3]["label"] == "Supply"
+    assert charts["1|0|0|0|0"][3]["watts"] == 37500
+    assert charts["1|0|0|0|0"][3]["published"] is True
 
 
 def test_the_liqid_stop_is_an_estimated_gpu_on_the_chart() -> None:
     from signals_hardware.catalog.compose import optimize
 
     shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
-    plain = optimize( {"racks": 2, "inference": True, "gpu_units": 4}, shelf)
+    plain = optimize({"racks": 2, "inference": True, "gpu_units": 4, "liqid": True}, shelf)
     sized = optimize({"racks": 2, "inference": True, "gpu_units": 4, "liqid": True, "gpus": 4}, shelf)
     assert plain["published_power_w"] == sized["published_power_w"]
     gpu = next(row for row in sized["power_graph"] if row["label"] == "GPU")
@@ -251,11 +251,18 @@ def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     assert all(hosts > 0 for hosts in inference["rack_workers"])
     gpu = [row for row in inference["lines"] if row["role"] == "gpu"]
     assert sum(row["quantity"] for row in gpu) == 1
-    assert gpu[0]["sku"] == "mi350-composable"
+    assert gpu[0]["sku"] == "CX10860s-E9B2"
+    assert gpu[0]["rack_u"] == 10
+    assert gpu[0]["power_w"] == 15750
+    assert gpu[0]["devices"] == 8
+    pooled = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "flow": True, "liqid": True})
+    pooled_gpu = [row for row in pooled["lines"] if row["role"] == "gpu"]
+    assert pooled_gpu[0]["sku"] == "mi350-composable"
+    assert pooled["published_cents"] == 2 * 925_650 + liqid_msrp_cents(4)
     assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "utility") == 2
     assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "gateway") == 4
     assert sum(row["quantity"] for row in inference["lines"] if row["role"] == "worker") == 2
-    assert inference["published_cents"] == 2 * 925_650 + liqid_msrp_cents(4)
+    assert inference["published_cents"] == 2 * 925_650
     assert "inside those racks" in inference["summary"]
     assert inference["published_rack_u"] <= 2 * 42
     assert inference["residual_u"] == 2 * 42 - inference["published_rack_u"]
@@ -267,7 +274,7 @@ def test_one_rack_holds_the_base_and_rejects_a_gpu_that_does_not_fit() -> None:
     fitted = compose(shelf, {"racks": 1, "inference": True, "gpu_units": 4})
     assert fitted["feasible"] is True
     assert fitted["published_rack_u"] <= 42
-    assert fitted["inference_u"] == 6
+    assert fitted["inference_u"] == 10
     assert sum(row["quantity"] for row in fitted["lines"] if row["role"] == "master") == 3
     crowded = _shelf(
         _node("colfax", "worker-a", rack_u=10, power_w=1000, price=100),
