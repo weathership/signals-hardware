@@ -21,7 +21,11 @@ _INSTRUCTIONS = (
     "a facility at an airport that lookup returned, and archive a live facility "
     "by its name. create_facility takes an airport identifier and no coordinates. "
     "archive_facility takes the facility's display name. The record stays. "
-    "Do not invent a latitude or a longitude."
+    "Do not invent a latitude or a longitude. "
+    "list_lattice names the peers that are answering, the capabilities they "
+    "serve, and the agents they host. ask_capability and ask_agent take only "
+    "a project, a capability or agent, and the question. Use them when the "
+    "facility tools do not cover the question."
 )
 _TOOLS = (
     {
@@ -96,6 +100,57 @@ _TOOLS = (
             "additionalProperties": False,
         },
     },
+    {
+        "name": "list_lattice",
+        "description": (
+            "List lattice peers that are answering now. Each peer has the "
+            "model capabilities it serves and the agents it hosts, with the "
+            "note and behaviours those agents advertise. Use this to see "
+            "where a question can be answered when the facility tools do not "
+            "cover it."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ask_capability",
+        "description": (
+            "Ask one peer to answer a prompt with a capability list_lattice "
+            "returned for that project. Pass the project, the capability name, "
+            "and the prompt. A project or capability that was not listed is rejected."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": "Peer project from list_lattice."},
+                "capability": {"type": "string", "description": "Capability that project serves."},
+                "prompt": {"type": "string", "description": "The question to send."},
+            },
+            "required": ["project", "capability", "prompt"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ask_agent",
+        "description": (
+            "Run an agent list_lattice returned. Pass the project, the agent "
+            "name, and the instruction. The agent uses its own tools and "
+            "memory. A project or agent that was not listed is rejected."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": "Peer project from list_lattice."},
+                "agent": {"type": "string", "description": "Agent name that project hosts."},
+                "instruction": {"type": "string", "description": "The task for that agent."},
+            },
+            "required": ["project", "agent", "instruction"],
+            "additionalProperties": False,
+        },
+    },
 )
 
 
@@ -128,13 +183,15 @@ def _tool_error(message: str) -> dict:
 class FacilityMcp:
     """One MCP session table. Airport options stay on the server."""
 
-    def __init__(self, lookup=None, store=None) -> None:
+    def __init__(self, lookup=None, store=None, discover=None) -> None:
         self._lookup = lookup
         self._store = store
+        self._discover = discover
         self._lock = threading.Lock()
         self._offers: dict[str, list[dict]] = {}
         self._created: dict[str, dict] = {}
         self._archived: dict[str, dict] = {}
+        self._lattice: dict[str, dict] = {}
 
     def handle(self, message: dict, *, session: str = "") -> dict | None:
         if not isinstance(message, dict):
@@ -196,6 +253,12 @@ class FacilityMcp:
                 payload = self._create_facility(session, arguments)
             elif name == "archive_facility":
                 payload = self._archive_facility(session, arguments)
+            elif name == "list_lattice":
+                payload = self._list_lattice(session)
+            elif name == "ask_capability":
+                payload = self._ask_capability(session, arguments)
+            elif name == "ask_agent":
+                payload = self._ask_agent(session, arguments)
             else:
                 return _tool_error(f"Unknown tool {name}.")
         except FacilityToolError as exc:
@@ -305,6 +368,57 @@ class FacilityMcp:
         with self._lock:
             self._archived[session or "stdio"] = record
         return {"archived": True, "name": archived["name"], "kept": True}
+
+    def _list_lattice(self, session: str) -> dict:
+        from signals_hardware.lattice_agents import public_directory
+
+        return public_directory(self._lattice_for(session, refresh=True))
+
+    def _ask_capability(self, session: str, arguments: dict) -> dict:
+        from signals_hardware.lattice_agents import LatticeError, ask_capability
+
+        try:
+            text = ask_capability(
+                self._lattice_for(session, refresh=False),
+                str(arguments.get("project") or ""),
+                str(arguments.get("capability") or ""),
+                str(arguments.get("prompt") or ""),
+            )
+        except LatticeError as exc:
+            raise FacilityToolError(str(exc)) from exc
+        return {"project": arguments.get("project"), "capability": arguments.get("capability"), "text": text}
+
+    def _ask_agent(self, session: str, arguments: dict) -> dict:
+        from signals_hardware.lattice_agents import LatticeError, ask_agent
+
+        try:
+            text = ask_agent(
+                self._lattice_for(session, refresh=False),
+                str(arguments.get("project") or ""),
+                str(arguments.get("agent") or ""),
+                str(arguments.get("instruction") or ""),
+            )
+        except LatticeError as exc:
+            raise FacilityToolError(str(exc)) from exc
+        return {"project": arguments.get("project"), "agent": arguments.get("agent"), "text": text}
+
+    def _lattice_for(self, session: str, *, refresh: bool) -> dict:
+        key = session or "stdio"
+        with self._lock:
+            cached = self._lattice.get(key)
+        if cached is not None and not refresh:
+            return cached
+        found = self._load_lattice()
+        with self._lock:
+            self._lattice[key] = found
+        return found
+
+    def _load_lattice(self) -> dict:
+        from signals_hardware.lattice_agents import discover, live_peers
+
+        if self._discover is not None:
+            return self._discover()
+        return discover(live_peers())
 
     def _publish(self, option: dict) -> dict:
         from signals_hardware.facilities import facility_entity, publish

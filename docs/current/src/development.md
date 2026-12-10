@@ -27,7 +27,10 @@ airport list for a session stays in the server, so a later turn can
 create from an identifier the lookup already returned. The create
 tool does not accept coordinates. Archive keeps the row and writes a
 placement. Facility tiles include only live rows, and those tiles are
-not cached, so an archive leaves the zoom the map opens on.
+not cached, so an archive leaves the zoom the map opens on. Ask
+can also list the peers that are answering and call a capability or
+an agent they advertise. The project name is the handle. The dial
+address stays on the engine.
 
 ## This book
 

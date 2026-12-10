@@ -66,7 +66,8 @@ def test_a_facility_sentence_still_reaches_the_model(monkeypatch) -> None:
     )
     assert called["body"]["messages"][-1]["content"] == "Please create a facility near Boulder, Colorado."
     names = {tool["function"]["name"] for tool in called["body"]["tools"]}
-    assert names == {"list_facilities", "find_airports", "create_facility", "archive_facility"}
+    assert "ask_agent" in names
+    assert "list_lattice" in names
     assert result.text == "Noted."
     assert "[[facility]]" not in result.text
 

@@ -57,7 +57,15 @@ def test_the_tool_list_describes_actions_without_a_phrase_list() -> None:
     mcp, _store = _mcp()
     listed = mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     tools = {tool["name"]: tool for tool in listed["result"]["tools"]}
-    assert set(tools) == {"list_facilities", "find_airports", "create_facility", "archive_facility"}
+    assert set(tools) == {
+        "list_facilities",
+        "find_airports",
+        "create_facility",
+        "archive_facility",
+        "list_lattice",
+        "ask_capability",
+        "ask_agent",
+    }
     create = tools["create_facility"]["inputSchema"]["properties"]
     assert set(create) == {"ident"}
     assert "latitude" not in create
