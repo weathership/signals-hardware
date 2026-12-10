@@ -12,7 +12,8 @@ def test_the_sidebars_dock_and_render_markdown() -> None:
     assert "function renderRich" in page
     assert "scrollIntoView" not in page
     assert 'id="ask-send"' in page
-    assert "event.shiftKey" in page
+    assert "event.metaKey" in page
+    assert "event.ctrlKey" in page
     assert "visualViewport" in page
     assert "preventScroll" in page
     assert "pointer: coarse" in page

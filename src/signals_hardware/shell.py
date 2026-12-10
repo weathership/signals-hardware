@@ -632,7 +632,7 @@ _ASK = """<script>
     panel.hidden = !on;
     if (btn) { btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
     var ctx = $("ask-context");
-    if (ctx) ctx.textContent = "Looking at " + location.pathname + (coarse ? "" : " · Enter to send");
+    if (ctx) ctx.textContent = "Looking at " + location.pathname + " · ⌘ Enter to send";
     if (on) {
       var waffle = $("waffle-rail");
       if (waffle) waffle.hidden = true;
@@ -824,12 +824,10 @@ _ASK = """<script>
   var form = $("ask-form");
   var input = $("ask-input");
   if (input) input.addEventListener("keydown", function (event) {
-    if (coarse) return;
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      if (form.requestSubmit) form.requestSubmit();
-      else form.dispatchEvent(new Event("submit", {cancelable: true}));
-    }
+    if (event.key !== "Enter" || (!event.metaKey && !event.ctrlKey)) return;
+    event.preventDefault();
+    if (form.requestSubmit) form.requestSubmit();
+    else form.dispatchEvent(new Event("submit", {cancelable: true}));
   });
   if (input) input.addEventListener("focus", function () {
     pinViewport();
