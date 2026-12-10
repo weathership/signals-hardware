@@ -6,8 +6,8 @@ def test_the_lineup_is_a_path_on_the_configuration() -> None:
     opened = parse_path("/self-support/lineup")
     assert opened["lineup"] is True
     assert opened["lineup_trail"] == []
-    assert design_path({"budget": 0, "lineup": True, "lineup_trail": ["hardware", "1"]}) == "/self-support/lineup/hardware/1"
-    assert parse_path("/self-support/lineup/hardware/1")["lineup_trail"] == ["hardware", "1"]
+    assert design_path({"budget": 0, "lineup": True, "lineup_trail": ["hardware", "1", "worker~CX22865g-X6", "power"]}) == "/self-support/lineup/hardware/1/worker~CX22865g-X6/power"
+    assert parse_path("/self-support/lineup/hardware/1/worker~CX22865g-X6/power")["lineup_trail"] == ["hardware", "1", "worker~CX22865g-X6", "power"]
 
 
 def test_unbudgeted_options_share_the_extra_racks() -> None:

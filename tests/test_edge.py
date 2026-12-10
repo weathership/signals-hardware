@@ -108,6 +108,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert 'data-selection={projection}' in text
     assert "scroll-snap-type:x mandatory" in text
     assert "data-lineup" in text
+    assert "The placement uses this spec." in text
+    assert "chassis.json" in text
     assert "scroll-snap-stop:always" in text
     assert "navigator.clipboard.writeText" in text
     assert "Copy to clipboard" in text

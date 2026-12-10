@@ -377,7 +377,7 @@ def parse_path(path: str) -> dict | None:
         state["lineup"] = True
         parts = parts[1:]
         trail = []
-        while parts and len(trail) < 3 and parts[0] not in {"summary", "ccu"}:
+        while parts and len(trail) < 4 and parts[0] not in {"summary", "ccu"}:
             trail.append(parts[0])
             parts = parts[1:]
         state["lineup_trail"] = trail

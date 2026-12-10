@@ -7,6 +7,7 @@ import { Badge, ClipboardText, LayerCard, Link, LinkButton, Meter, Text } from "
 import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
+import chassis from "./chassis.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -608,7 +609,7 @@ function stateFromPath(pathname) {
     state.lineup = true;
     parts.shift();
     state.lineupTrail = [];
-    while (parts.length && state.lineupTrail.length < 3) state.lineupTrail.push(parts.shift());
+    while (parts.length && state.lineupTrail.length < 4) state.lineupTrail.push(parts.shift());
   } else if (parts[0] === "summary") {
     state.summary = true;
     parts.shift();
@@ -995,8 +996,16 @@ function canonicalTrail(state) {
   if (!["software", "hardware", "resources"].includes(trail[0])) return [];
   const out = [trail[0]];
   if (trail[0] !== "hardware") return out;
-  const racks = new Set(allocatedLines(state).map((row) => String(row.rack || "allowance")));
-  if (trail[1] && racks.has(String(trail[1]))) out.push(String(trail[1]));
+  const lines = allocatedLines(state);
+  const racks = new Set(lines.map((row) => String(row.rack || "allowance")));
+  if (!trail[1] || !racks.has(String(trail[1]))) return out;
+  out.push(String(trail[1]));
+  const pieces = String(trail[2] || "").split("~");
+  const line = lines.find((row) => String(row.rack || "allowance") === String(trail[1]) && `${row.role}~${row.sku}` === trail[2]);
+  if (!line || pieces.length !== 2) return out;
+  out.push(trail[2]);
+  const parts = (chassis[line.sku] && chassis[line.sku].parts) || [];
+  if (trail[3] && parts.some((part) => part.id === trail[3])) out.push(trail[3]);
   return out;
 }
 
@@ -1030,6 +1039,11 @@ function lineupDocument(step, here, fit) {
     return { count: rows.reduce((sum, row) => sum + row.quantity, 0), units, watts };
   };
   const chosen = rackKey ? inRack(rackKey) : [];
+  const serverKey = trail[2];
+  const server = chosen.find((row) => `${row.role}~${row.sku}` === serverKey);
+  const parts = server ? ((chassis[server.sku] && chassis[server.sku].parts) || []) : [];
+  const part = parts.find((row) => row.id === trail[3]);
+  const sheet = server ? chassis[server.sku] : null;
   const software = softwarePicks(here);
   return shell(`${step.title} lineup`, <>
     <div data-lineup aria-label="Lineup">
@@ -1064,7 +1078,22 @@ function lineupDocument(step, here, fit) {
       </LayerCard> : null}
       {layer === "hardware" && rackKey ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{rackKey === "allowance" ? "Allowance" : `Rack ${rackKey}`}</Text>
-        {chosen.map((row) => <Text key={`${row.sku}-${row.role}`}>{row.quantity} × {row.sku} <Badge>{row.role}</Badge>{row.rack_u ? ` · ${row.rack_u}U` : ""}{row.power_w ? ` · ${formatWatts(row.power_w * row.quantity)}` : ""}. {ROLE_REASON[row.role] || "Deployed in this enclosure."}</Text>)}
+        <div className="mt-3 flex flex-col gap-2">
+          {chosen.map((row) => <LinkButton key={`${row.role}~${row.sku}`} href={open(["hardware", rackKey, `${row.role}~${row.sku}`])} variant={serverKey === `${row.role}~${row.sku}` ? "primary" : "secondary"}>{row.quantity} × {row.sku}</LinkButton>)}
+        </div>
+      </LayerCard> : null}
+      {server ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{server.sku}</Text>
+        <Text><Badge>{server.role}</Badge> {server.quantity} in this enclosure.</Text>
+        <div className="mt-3 flex flex-col gap-2">
+          {parts.map((row) => <LinkButton key={row.id} href={open(["hardware", rackKey, serverKey, row.id])} variant={part && part.id === row.id ? "primary" : "secondary"}>{row.label}</LinkButton>)}
+        </div>
+      </LayerCard> : null}
+      {part ? <LayerCard className="p-4" style={panel}>
+        <Text as="h2" bold>{part.label}</Text>
+        <Text>{part.spec}</Text>
+        {part.used ? <Text>The placement uses this spec.</Text> : null}
+        {sheet && String(sheet.url || "").startsWith("http") ? <div className="mt-3"><Link href={sheet.url} target="_blank" rel="noopener noreferrer">{({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheet.vendor] || sheet.vendor} product page</Link></div> : null}
       </LayerCard> : null}
       {layer === "resources" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Resources</Text>

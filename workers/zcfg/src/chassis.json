@@ -1,0 +1,686 @@
+{
+  "CX22865g-X6": {
+    "vendor": "colfax",
+    "url": "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 4 nodes",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "2x Intel Xeon 6 per node, LGA 4710, 6700 or 6500 series",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 270 W, or 350 W with the published thermal limit",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "16 DDR5 DIMM sockets per node, 8-channel, RDIMM 6400 MT/s, MRDIMM 8000 MT/s",
+        "used": true
+      },
+      {
+        "id": "expansion",
+        "label": "Expansion",
+        "spec": "1x PCIe Gen5 x16 low profile and 1x OCP 3.0 Gen5 x16 per node",
+        "used": false
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "3000 W redundant",
+        "used": true
+      },
+      {
+        "id": "configuration",
+        "label": "configuration",
+        "spec": "The node list is on the configuration tab and does not open. Core counts, DIMM sizes, and drive sizes are not published there.",
+        "used": false
+      }
+    ]
+  },
+  "M-02413I-001-V10": {
+    "vendor": "icc",
+    "url": "https://www.icc-usa.com/products/m-02413i-001-v10",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 4 nodes",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "1x Intel Xeon 6 per node, LGA 4710",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 350 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "16 DDR5 DIMM slots per node, up to 6400 MT/s",
+        "used": true
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "12 drive bays, 6 NVMe, 2 M.2",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "2400 W redundant",
+        "used": true
+      }
+    ]
+  },
+  "M-02414A-001-V10": {
+    "vendor": "icc",
+    "url": "https://www.icc-usa.com/products/m-02414a-001-v10",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 4 nodes",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "1x AMD EPYC 9005 per node, SP5",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 400 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "12 DDR5 DIMM sockets per node, LR-DIMM or RDIMM, up to 6400 MT/s",
+        "used": true
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "12 bays on the chassis, 3 NVMe, 2 M.2. The title says 3 bays on a 4-node system.",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "2700 W redundant",
+        "used": true
+      }
+    ]
+  },
+  "CX21460s-NVMe4-E9": {
+    "vendor": "colfax",
+    "url": "https://www.colfax-intl.com/Servers/cx21460s-nvme4-e9",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 4 nodes",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "1x AMD EPYC 9004/9005 per node, SP5",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 290 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "12 DDR5 DIMM sockets per node",
+        "used": true
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "6x 2.5 inch NVMe per node, 2x M.2 per node",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "2200 W redundant",
+        "used": true
+      },
+      {
+        "id": "cpu_cores",
+        "label": "Core menu",
+        "spec": "Configuration menu, Genoa: 16, 24, 32, 48, 64, 84",
+        "used": false
+      },
+      {
+        "id": "memory_modules",
+        "label": "Memory modules",
+        "spec": "16, 32, 64, 96, or 128 GB at 5600 MT/s. Twelve sockets.",
+        "used": false
+      },
+      {
+        "id": "drive_menu",
+        "label": "Drive menu",
+        "spec": "Six NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480 or 960 GB.",
+        "used": false
+      }
+    ]
+  },
+  "S-02124A-002-V10": {
+    "vendor": "icc",
+    "url": "https://www.icc-usa.com/products/s-02124a-002-v10",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 1 node",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "2x AMD EPYC 9005, SP5",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 360 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "24 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s",
+        "used": true
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "24 bays, 16 NVMe, 8 SATA/SAS, 2 M.2",
+        "used": true
+      },
+      {
+        "id": "network",
+        "label": "Network",
+        "spec": "2x RJ45 1GbE",
+        "used": false
+      },
+      {
+        "id": "expansion",
+        "label": "Expansion",
+        "spec": "2 full-height x16 and 2 full-height x8",
+        "used": false
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "1600 W redundant",
+        "used": true
+      }
+    ]
+  },
+  "CX2275s-NVMe4-S24-E9": {
+    "vendor": "colfax",
+    "url": "https://www.colfax-intl.com/Servers/cx2275s-nvme4-s24-e9",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 1 node",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "2x AMD EPYC 9005, SP5",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 500 W. Air cooling above 400 W only under the published conditions.",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "24 DDR5 DIMM sockets",
+        "used": true
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "24x 2.5 inch NVMe, 2x M.2",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "1+1 redundant, 1200 W to 2600 W",
+        "used": true
+      },
+      {
+        "id": "cpu_cores",
+        "label": "Core menu",
+        "spec": "Configuration menu, Turin: 8, 16, 24, 32, 36, 48, 64, 72, 96, 128, 144, 160, 192",
+        "used": false
+      },
+      {
+        "id": "memory_modules",
+        "label": "Memory modules",
+        "spec": "16, 32, 64, or 128 GB at 6400 MT/s. Twelve sockets on each CPU.",
+        "used": false
+      },
+      {
+        "id": "drive_menu",
+        "label": "Drive menu",
+        "spec": "Twenty-four NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480, 960, 1920, or 3840 GB.",
+        "used": false
+      }
+    ]
+  },
+  "S-02123I-001-V10": {
+    "vendor": "icc",
+    "url": "https://www.icc-usa.com/products/s-02123i-001-v10",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 1 node",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "2x Intel Xeon 6, LGA 4710",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 350 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "32 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s",
+        "used": true
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "24 bays and 26 NVMe, both as printed, plus 2 M.2",
+        "used": true
+      },
+      {
+        "id": "expansion",
+        "label": "Expansion",
+        "spec": "3 full-height x16",
+        "used": false
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "2700 W redundant",
+        "used": true
+      }
+    ]
+  },
+  "S-02115A-001-V10": {
+    "vendor": "icc",
+    "url": "https://www.icc-usa.com/products/s-02115a-001-v10",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "2U, 1 node",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "1x AMD EPYC 9005, SP5",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 500 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "24 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 4400 MT/s",
+        "used": true
+      },
+      {
+        "id": "system_gb",
+        "label": "System memory",
+        "spec": "256",
+        "used": false
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "24 bays, 24 NVMe, 2 M.2",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "2000 W redundant",
+        "used": true
+      }
+    ]
+  },
+  "G4101-01": {
+    "vendor": "icc",
+    "url": "https://www.icc-usa.com/products/g4101-01",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "4U, 1 node",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "1x AMD EPYC 9005, SP5",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 500 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "12 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s",
+        "used": true
+      },
+      {
+        "id": "system_gb",
+        "label": "System memory",
+        "spec": "256",
+        "used": false
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "12 bays, 12 NVMe, 12 SATA/SAS, 2 M.2",
+        "used": true
+      },
+      {
+        "id": "expansion",
+        "label": "Expansion",
+        "spec": "6 full-height x16 slots",
+        "used": false
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "3000 W redundant",
+        "used": true
+      }
+    ]
+  },
+  "CX1150s-S4-X6": {
+    "vendor": "colfax",
+    "url": "https://www.colfax-intl.com/Servers/CX1150s-S4-X6",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "1U, 1 node",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "1x Intel Xeon 6, LGA 4710, 6700E, 6700P, or 6500P",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 350 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "8 DDR5 DIMM sockets, 8-channel, RDIMM up to 6400 MT/s",
+        "used": true
+      },
+      {
+        "id": "expansion",
+        "label": "Expansion",
+        "spec": "2x PCIe 5.0 x16 FHFL and 1x PCIe 5.0 x8 low profile",
+        "used": false
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "4x 3.5 inch hot-swap SATA",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "860 W redundant",
+        "used": true
+      },
+      {
+        "id": "role",
+        "label": "Role",
+        "spec": "Not an HA master. No master platform publishes cores and memory.",
+        "used": false
+      },
+      {
+        "id": "cpu_cores",
+        "label": "Core menu",
+        "spec": "Configuration menu, Xeon 6: 16, 24, 32, 48, 64, 80, 96, 112, 128, 144",
+        "used": false
+      },
+      {
+        "id": "memory_modules",
+        "label": "Memory modules",
+        "spec": "16, 32, 64, 96, or 128 GB at 6400 MT/s. Eight sockets.",
+        "used": false
+      },
+      {
+        "id": "drive_menu",
+        "label": "Drive menu",
+        "spec": "Two M.2 bays: 480, 960, 1920, or 3840 GB. Four SATA bays: 8, 10, 12, 16, 20, or 24 TB.",
+        "used": false
+      }
+    ]
+  },
+  "S1206-01": {
+    "vendor": "icc",
+    "url": "https://www.icc-usa.com/products/s1206-01",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "1U, 1 node",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "2x AMD EPYC 9005, SP5",
+        "used": true
+      },
+      {
+        "id": "tdp",
+        "label": "TDP",
+        "spec": "Up to 360 W",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "24 DDR5 DIMM sockets, LR-DIMM or RDIMM, up to 6400 MT/s",
+        "used": true
+      },
+      {
+        "id": "system_gb",
+        "label": "System memory",
+        "spec": "256",
+        "used": false
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "12 bays, 12 NVMe, 2 M.2",
+        "used": true
+      },
+      {
+        "id": "network",
+        "label": "Network",
+        "spec": "2x 1GbE",
+        "used": false
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "1300 W redundant",
+        "used": true
+      }
+    ]
+  },
+  "CX10860s-E9B2": {
+    "vendor": "colfax",
+    "url": "https://www.colfax-intl.com/Servers/CX10860s-E9B2",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "10U Rackmount",
+        "used": true
+      },
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "spec": "2x AMD EPYC 9005",
+        "used": true
+      },
+      {
+        "id": "memory",
+        "label": "Memory",
+        "spec": "24 DIMM sockets",
+        "used": true
+      },
+      {
+        "id": "drives",
+        "label": "Drives",
+        "spec": "8x 2.5\" hot-swap NVMe + 2x 2.5\" hot-swap SATA",
+        "used": true
+      },
+      {
+        "id": "gpus",
+        "label": "GPUs",
+        "spec": "8",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "6x 5250W Redundant (3+3) Power Supplies",
+        "used": true
+      }
+    ]
+  },
+  "mi350-composable": {
+    "vendor": "liqid",
+    "url": "https://www.liqid.com/products/ultrastack-amd-mi350p",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "6U for the 4-GPU card",
+        "used": true
+      },
+      {
+        "id": "gpus",
+        "label": "GPUs",
+        "spec": "4 AMD Instinct MI350P, 144 GB HBM3E",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "4950 W, the size-card estimate for 4 GPUs",
+        "used": true
+      },
+      {
+        "id": "fabric",
+        "label": "Fabric",
+        "spec": "Liqid HBA, EX-Series chassis, and Matrix software",
+        "used": false
+      }
+    ]
+  },
+  "VAST-CERES": {
+    "vendor": "vast",
+    "url": "https://docs.vastdata.com/reference/docs/dbox-df-3015v2df-3060v2-ceres-datasheet.md",
+    "parts": [
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "850 W enclosure maximum",
+        "used": true
+      }
+    ]
+  },
+  "TENSTORRENT-GALAXY": {
+    "vendor": "tenstorrent",
+    "url": "https://tenstorrent.com/hardware/galaxy",
+    "parts": [
+      {
+        "id": "form",
+        "label": "Form",
+        "spec": "6U",
+        "used": true
+      },
+      {
+        "id": "power",
+        "label": "Power",
+        "spec": "12 kW maximum draw",
+        "used": true
+      }
+    ]
+  }
+}
