@@ -31,7 +31,13 @@ const NAV = `(function () {
     document.title = doc.title;
     if (push) history.pushState(null, "", url.pathname);
     window.scrollTo(0, y);
+    snapLineup();
     askEngine();
+  }
+  function snapLineup() {
+    var row = document.querySelector("[data-lineup]");
+    if (!row || !row.lastElementChild) return;
+    row.scrollLeft = row.lastElementChild.offsetLeft;
   }
   function formatChartWatts(watts) {
     if (watts >= 1000 && watts % 1000 === 0) return (watts / 1000) + " kW";
@@ -121,6 +127,7 @@ const NAV = `(function () {
   window.addEventListener("popstate", function () {
     go(new URL(location.href), false);
   });
+  snapLineup();
   askEngine();
 })();`;
 
@@ -131,7 +138,7 @@ function shell(title, node) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="/kumo.css">
-<style>[data-selection]{display:block;width:100%;max-width:100%;min-width:0}[data-selection] > div{display:flex !important;height:auto !important;min-height:0 !important;width:100% !important;max-width:100% !important;align-items:flex-start !important;overflow:visible !important;white-space:normal !important;font-family:inherit;background:transparent;box-shadow:none}[data-selection] .truncate{min-width:0 !important;flex:1 1 auto !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word;line-height:1.5}[data-selection] button{flex:0 0 auto !important}</style>
+<style>[data-selection]{display:block;width:100%;max-width:100%;min-width:0}[data-selection] > div{display:flex !important;height:auto !important;min-height:0 !important;width:100% !important;max-width:100% !important;align-items:flex-start !important;overflow:visible !important;white-space:normal !important;font-family:inherit;background:transparent;box-shadow:none}[data-selection] .truncate{min-width:0 !important;flex:1 1 auto !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word;line-height:1.5}[data-selection] button{flex:0 0 auto !important}[data-lineup]{display:flex;height:calc(100dvh - 4.5rem);margin-top:0.75rem;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}[data-lineup]>*{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;box-sizing:border-box}</style>
 </head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
 }
 
@@ -1011,7 +1018,7 @@ function lineupDocument(step, here, fit) {
   const layer = trail[0];
   const rackKey = trail[1];
   const back = pathFor({ ...here, lineup: false, lineupTrail: [] });
-  const panel = { width: "min(85vw, 24rem)", flex: "0 0 auto" };
+  const panel = { height: "100%", overflow: "auto", boxSizing: "border-box" };
   const open = (next) => pathFor({ ...here, lineup: true, lineupTrail: next });
   const power = envelopePower(here, step, fit);
   const racks = [...new Set(lines.map((row) => String(row.rack || "allowance")))].sort((a, b) => (a === "allowance") - (b === "allowance") || Number(a) - Number(b));
@@ -1025,12 +1032,10 @@ function lineupDocument(step, here, fit) {
   const chosen = rackKey ? inRack(rackKey) : [];
   const software = softwarePicks(here);
   return shell(`${step.title} lineup`, <>
-    <Brand />
-    <div className="mt-3">
-      <Link href={back}>Configuration</Link>
-    </div>
-    <div className="mt-4 flex items-start gap-3 overflow-x-auto pb-2" aria-label="Lineup">
+    <div data-lineup aria-label="Lineup">
       <LayerCard className="p-4" style={panel}>
+        <Brand />
+        <div className="mt-3"><Link href={back}>Configuration</Link></div>
         <Text as="h2" bold>{step.title}</Text>
         <Text>Follow the layer you want to inspect.</Text>
         <div className="mt-3 flex flex-col gap-2">

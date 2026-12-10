@@ -106,6 +106,9 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "selectionProjection(step, here, answer)" in text
     assert "ClipboardText" in text
     assert 'data-selection={projection}' in text
+    assert "scroll-snap-type:x mandatory" in text
+    assert "data-lineup" in text
+    assert "scroll-snap-stop:always" in text
     assert "navigator.clipboard.writeText" in text
     assert "Copy to clipboard" in text
     assert ">Operating System<" not in text
