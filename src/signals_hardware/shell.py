@@ -156,26 +156,98 @@ form:has(input[name="provider"][value="fusionauth"]:checked) .auth-panel[data-pr
 .card h2 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 pre.card { overflow: auto; font-size: 0.78rem; }
 .chrome-right { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; }
-.ask-panel {
-  position: fixed; z-index: 40; top: 3.2rem; right: 0.75rem; bottom: 0.75rem;
-  width: min(24rem, calc(100vw - 1.5rem));
-  display: flex; flex-direction: column;
-  background: var(--color-kumo-base);
-  border: 1px solid var(--color-kumo-line);
-  border-radius: 12px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+html { --dock-width: 26rem; }
+body.dock-open .shell-main { margin-right: var(--dock-width); }
+@media (prefers-reduced-motion: no-preference) {
+  body .shell-main { transition: margin-right 160ms ease; }
 }
-.ask-panel[hidden] { display: none; }
-.ask-head, .waffle-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--color-kumo-line); }
-.ask-head h2, .waffle-head span { margin: 0; font-size: 0.95rem; flex: 1; }
-.ask-context, .waffle-empty { margin: 0; color: var(--text-color-kumo-subtle); font-size: 0.78rem; }
-.ask-log { flex: 1; overflow: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.55rem; }
-.ask-turn { margin: 0; white-space: pre-wrap; }
-.ask-turn.user { color: var(--text-color-kumo-strong); }
-.ask-compose { display: flex; gap: 0.4rem; padding: 0.65rem; border-top: 1px solid var(--color-kumo-line); }
-.ask-compose textarea { flex: 1; resize: vertical; min-height: 2.6rem; }
+.shell-dock {
+  position: fixed; z-index: 40; top: 56px; right: 0; bottom: 0;
+  width: var(--dock-width);
+  display: flex; flex-direction: column; min-width: 0;
+  background: var(--color-kumo-base);
+  border-left: 1px solid var(--color-kumo-line);
+}
+.shell-dock[hidden] { display: none; }
+.dock-resize {
+  position: absolute; top: 0; bottom: 0; left: -3px; width: 8px;
+  cursor: col-resize; touch-action: none;
+}
+.dock-resize:hover, .dock-resize:focus-visible { background: var(--color-kumo-brand); opacity: 0.35; }
+.ask-head, .waffle-head {
+  display: flex; align-items: flex-start; gap: 0.5rem; flex: none;
+  padding: 0.75rem 0.85rem; border-bottom: 1px solid var(--color-kumo-line);
+}
+.ask-head > div { min-width: 0; flex: 1; }
+.dock-kicker {
+  margin: 0; font-size: 0.68rem; letter-spacing: 0.06em; font-weight: 650;
+  text-transform: uppercase; color: var(--text-color-kumo-subtle);
+}
+.ask-head h2, .waffle-head span {
+  margin: 0; font-size: 1rem; line-height: 1.3; color: var(--text-color-kumo-strong); overflow-wrap: anywhere;
+}
+.waffle-head span { flex: 1; }
+.ask-context, .waffle-empty { margin: 0.15rem 0 0; color: var(--text-color-kumo-subtle); font-size: 0.78rem; }
+.dock-copy {
+  flex: none; margin-top: 0.15rem; border: 0; background: transparent; padding: 0;
+  color: var(--text-color-kumo-link); font: inherit; font-size: 0.75rem; cursor: pointer;
+}
+.ask-log {
+  flex: 1; min-height: 0; overflow: auto;
+  padding: 0.9rem 1rem 1rem;
+  display: flex; flex-direction: column; gap: 0.85rem;
+}
+.ask-turn { margin: 0; max-width: 100%; font-size: 0.92rem; line-height: 1.45; }
+.ask-turn.user {
+  align-self: flex-end; max-width: min(92%, 28rem);
+  padding: 0.45rem 0.7rem; border-radius: 12px;
+  background: var(--color-kumo-fill); color: var(--text-color-kumo-strong);
+  white-space: pre-wrap;
+}
+.ask-turn.assistant { align-self: stretch; }
+.ask-turn.pending { color: var(--text-color-kumo-subtle); font-size: 0.88rem; }
+.ask-md > :first-child { margin-top: 0; }
+.ask-md > :last-child { margin-bottom: 0; }
+.ask-md p { margin: 0.4rem 0; }
+.ask-md ul, .ask-md ol { margin: 0.3rem 0 0.45rem; padding-left: 1.25rem; }
+.ask-md li { margin: 0.15rem 0; }
+.ask-md h3 { margin: 0.7rem 0 0.25rem; font-size: 0.95rem; color: var(--text-color-kumo-strong); }
+.ask-md a { color: var(--text-color-kumo-link); }
+.ask-md code {
+  font-family: ui-monospace, "SF Mono", monospace; font-size: 0.84em;
+  background: var(--color-kumo-recessed); padding: 0.05rem 0.28rem; border-radius: 4px;
+}
+.ask-md pre {
+  overflow: auto; margin: 0.45rem 0; padding: 0.55rem 0.7rem;
+  background: var(--color-kumo-recessed); border-radius: 8px;
+}
+.ask-md pre code { background: none; padding: 0; }
+.ask-facility {
+  margin-top: 0.6rem; padding: 0.6rem 0.7rem;
+  border: 1px solid var(--color-kumo-line); border-radius: 8px;
+  background: var(--color-kumo-elevated);
+}
+.ask-facility strong { display: block; color: var(--text-color-kumo-strong); }
+.ask-facility p { margin: 0.15rem 0 0; color: var(--text-color-kumo-subtle); font-size: 0.78rem; }
+.ask-compose {
+  display: flex; align-items: flex-end; gap: 0.45rem; flex: none;
+  padding: 0.7rem 0.75rem; border-top: 1px solid var(--color-kumo-line);
+}
+.ask-compose textarea {
+  flex: 1; min-width: 0; resize: none; min-height: 2.75rem; max-height: 8.5rem;
+  border: 1px solid var(--color-kumo-line); border-radius: 8px;
+  background: var(--color-kumo-canvas); color: var(--text-color-kumo-default);
+  padding: 0.45rem 0.65rem; font: inherit; line-height: 1.4;
+}
+.ask-compose textarea:focus-visible { outline: 2px solid var(--color-kumo-brand); outline-offset: 1px; }
+.ask-send {
+  height: 2.25rem; padding: 0 0.85rem; border-radius: 8px; border: 0;
+  background: var(--color-kumo-contrast); color: var(--text-color-kumo-inverse);
+  font: inherit; font-size: 0.88rem; cursor: pointer;
+}
+.ask-send:disabled { opacity: 0.5; cursor: default; }
 .waffle-rail {
-  position: fixed; z-index: 40; top: 3.2rem; right: 0.75rem; width: min(18rem, calc(100vw - 1.5rem));
+  position: fixed; z-index: 45; top: 3.5rem; right: 0.75rem; width: min(18rem, calc(100vw - 1.5rem));
   background: var(--color-kumo-base); border: 1px solid var(--color-kumo-line); border-radius: 12px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
 }
@@ -184,15 +256,30 @@ pre.card { overflow: auto; font-size: 0.78rem; }
 .waffle-list a { display: block; padding: 0.45rem 0.85rem; color: inherit; text-decoration: none; }
 .waffle-list a:hover { background: var(--color-kumo-elevated); }
 .waffle-empty { padding: 0.35rem 0.85rem 0.75rem; }
-.details-panel { right: 0.75rem; }
-.details-list { list-style: none; margin: 0; padding: 0.35rem 0; overflow: auto; flex: 1; }
-.details-item { padding: 0.55rem 0.85rem; border-left: 2px solid transparent; }
-.details-item:hover { background: var(--color-kumo-elevated); }
-.details-title { font-size: 0.82rem; color: var(--text-color-kumo-strong); }
-.details-meta { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.15rem; font-size: 0.68rem; color: var(--text-color-kumo-subtle); }
+.details-list { list-style: none; margin: 0; padding: 0.25rem 0 0.75rem; overflow: auto; flex: 1; min-height: 0; }
+.details-item { border-left: 2px solid transparent; }
+.details-item.open { background: var(--color-kumo-elevated); border-left-color: var(--color-kumo-brand); }
+.details-item.open .details-summary { display: none; }
+.details-open {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: inherit; font: inherit; padding: 0.65rem 0.9rem 0.55rem; cursor: pointer;
+}
+.details-open:hover { background: var(--color-kumo-fill); }
+.details-title { display: block; font-size: 0.9rem; color: var(--text-color-kumo-strong); }
+.details-meta { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.2rem; font-size: 0.72rem; color: var(--text-color-kumo-subtle); }
 .details-kind { letter-spacing: 0.04em; color: var(--color-kumo-success); }
-.details-summary { margin: 0.25rem 0 0; font-size: 0.78rem; color: var(--text-color-kumo-default); }
-.details-empty { padding: 0.85rem; margin: 0; color: var(--text-color-kumo-subtle); font-size: 0.82rem; }
+.details-summary {
+  margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--text-color-kumo-default);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.details-body { padding: 0 0.9rem 0.75rem; }
+.details-body[hidden] { display: none; }
+.details-empty { padding: 0.9rem; margin: 0; color: var(--text-color-kumo-subtle); font-size: 0.88rem; }
+@media (max-width: 800px) {
+  body.dock-open .shell-main { margin-right: 0; }
+  .shell-dock { width: 100%; box-shadow: -12px 0 32px rgba(0, 0, 0, 0.28); }
+  .dock-resize { display: none; }
+}
 .chrome-icon {
   display: flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; border-radius: 6px;
@@ -465,7 +552,24 @@ _ASK = """<script>
 (function () {
   var session = "";
   var busy = false;
+  var epoch = 0;
+  var pendingNode = null;
+  try {
+    var savedDock = sessionStorage.getItem("hardware-dock");
+    var width = Number(savedDock);
+    if (width >= 320 && width <= 560) document.documentElement.style.setProperty("--dock-width", width + "px");
+  } catch (e) {}
   function $(id) { return document.getElementById(id); }
+  function syncDock() {
+    var ask = $("ask-panel");
+    var details = $("details-panel");
+    var open = (ask && !ask.hidden) || (details && !details.hidden);
+    document.body.classList.toggle("dock-open", !!open);
+    var map = window.hardwareMap;
+    if (!map || !map.updateSize) return;
+    requestAnimationFrame(function () { map.updateSize(); });
+    setTimeout(function () { map.updateSize(); }, 180);
+  }
   function setAsk(on) {
     var panel = $("ask-panel");
     var btn = $("ask-toggle");
@@ -473,21 +577,161 @@ _ASK = """<script>
     panel.hidden = !on;
     if (btn) { btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
     var ctx = $("ask-context");
-    if (ctx) ctx.textContent = "Looking at " + location.pathname;
+    if (ctx) ctx.textContent = "Looking at " + location.pathname + " · Enter to send";
     if (on) {
       var waffle = $("waffle-rail");
       if (waffle) waffle.hidden = true;
       var details = $("details-panel");
       if (details) details.hidden = true;
     }
+    syncDock();
     if (on && $("ask-input")) $("ask-input").focus();
   }
-  function line(role, text) {
-    var node = document.createElement("p");
-    node.className = "ask-turn " + role;
-    node.textContent = text;
-    $("ask-log").appendChild(node);
-    node.scrollIntoView();
+  function stick() {
+    var log = $("ask-log");
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+  function appendInline(parent, text) {
+    var pattern = /(`[^`\\n]+`)|(\\*\\*[^*]+\\*\\*)|(\\*[^*\\n]+\\*)|(\\[[^\\]\\n]+\\]\\(https?:\\/\\/[^)\\s]+\\))/;
+    var rest = String(text);
+    while (rest) {
+      var match = pattern.exec(rest);
+      if (!match) { parent.appendChild(document.createTextNode(rest)); return; }
+      if (match.index) parent.appendChild(document.createTextNode(rest.slice(0, match.index)));
+      var token = match[0];
+      if (token.charAt(0) === "`") {
+        var code = document.createElement("code");
+        code.textContent = token.slice(1, -1);
+        parent.appendChild(code);
+      } else if (token.slice(0, 2) === "**") {
+        var strong = document.createElement("strong");
+        strong.textContent = token.slice(2, -2);
+        parent.appendChild(strong);
+      } else if (token.charAt(0) === "*") {
+        var em = document.createElement("em");
+        em.textContent = token.slice(1, -1);
+        parent.appendChild(em);
+      } else {
+        var label = token.slice(1, token.indexOf("]"));
+        var href = token.slice(token.indexOf("(") + 1, -1);
+        var link = document.createElement("a");
+        link.href = href;
+        link.rel = "noopener noreferrer";
+        link.target = "_blank";
+        link.textContent = label;
+        parent.appendChild(link);
+      }
+      rest = rest.slice(match.index + token.length);
+    }
+  }
+  function renderRich(host, source) {
+    host.replaceChildren();
+    var lines = String(source || "").replace(/\\r\\n/g, "\\n").split("\\n");
+    var list = null;
+    var paragraph = null;
+    function finishParagraph() { paragraph = null; }
+    function addParagraph(line) {
+      if (!paragraph) {
+        paragraph = document.createElement("p");
+        host.appendChild(paragraph);
+      } else {
+        paragraph.appendChild(document.createElement("br"));
+      }
+      appendInline(paragraph, line);
+    }
+    function startList(ordered) {
+      finishParagraph();
+      list = document.createElement(ordered ? "ol" : "ul");
+      host.appendChild(list);
+    }
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line.trim().slice(0, 3) === "```") {
+        finishParagraph();
+        list = null;
+        var code = [];
+        i += 1;
+        while (i < lines.length && lines[i].trim().slice(0, 3) !== "```") { code.push(lines[i]); i += 1; }
+        var pre = document.createElement("pre");
+        var block = document.createElement("code");
+        block.textContent = code.join("\\n");
+        pre.appendChild(block);
+        host.appendChild(pre);
+        continue;
+      }
+      var item = /^\\s*(?:[-*]|\\d+[.)])\\s+(.*)$/.exec(line);
+      if (item) {
+        var ordered = /^\\s*\\d/.test(line);
+        if (!list || (ordered && list.tagName !== "OL") || (!ordered && list.tagName !== "UL")) startList(ordered);
+        var li = document.createElement("li");
+        appendInline(li, item[1]);
+        list.appendChild(li);
+        continue;
+      }
+      if (!line.trim()) { finishParagraph(); list = null; continue; }
+      var heading = /^(#{1,3})\\s+(.*)$/.exec(line);
+      if (heading) {
+        finishParagraph();
+        list = null;
+        var h = document.createElement("h3");
+        appendInline(h, heading[2]);
+        host.appendChild(h);
+        continue;
+      }
+      list = null;
+      addParagraph(line);
+    }
+  }
+  function facilityCard(row) {
+    var card = document.createElement("div");
+    card.className = "ask-facility";
+    var name = document.createElement("strong");
+    name.textContent = row.name;
+    var meta = document.createElement("p");
+    var where = "";
+    if (row.latitude != null && row.longitude != null) {
+      where = Number(row.latitude).toFixed(4) + ", " + Number(row.longitude).toFixed(4);
+    }
+    meta.textContent = where ? "On the map · " + where : "On the map";
+    card.appendChild(name);
+    card.appendChild(meta);
+    return card;
+  }
+  function line(role, text, created) {
+    var log = $("ask-log");
+    if (!log) return;
+    if (role === "user") {
+      var said = document.createElement("p");
+      said.className = "ask-turn user";
+      said.textContent = text;
+      log.appendChild(said);
+    } else {
+      var wrap = document.createElement("div");
+      wrap.className = "ask-turn assistant";
+      var body = document.createElement("div");
+      body.className = "ask-md";
+      renderRich(body, text);
+      wrap.appendChild(body);
+      if (created && created.name) wrap.appendChild(facilityCard(created));
+      log.appendChild(wrap);
+    }
+    stick();
+  }
+  function setBusy(on) {
+    busy = on;
+    var send = $("ask-send");
+    if (send) send.disabled = on;
+    var form = $("ask-form");
+    if (form) form.setAttribute("aria-busy", on ? "true" : "false");
+    if (pendingNode && pendingNode.parentNode) pendingNode.remove();
+    pendingNode = null;
+    if (!on) return;
+    var log = $("ask-log");
+    pendingNode = document.createElement("p");
+    pendingNode.className = "ask-turn pending";
+    pendingNode.textContent = "Working…";
+    log.appendChild(pendingNode);
+    stick();
   }
   var askBtn = $("ask-toggle");
   if (askBtn) askBtn.addEventListener("click", function () { setAsk($("ask-panel").hidden); });
@@ -495,30 +739,50 @@ _ASK = """<script>
   if (closeAsk) closeAsk.addEventListener("click", function () { setAsk(false); });
   var newer = $("ask-new");
   if (newer) newer.addEventListener("click", function () {
+    epoch += 1;
     session = "";
+    setBusy(false);
     var log = $("ask-log");
     if (log) log.replaceChildren();
   });
   var form = $("ask-form");
+  var input = $("ask-input");
+  if (input) input.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event("submit", {cancelable: true}));
+    }
+  });
+  if (input) input.addEventListener("input", function () {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 136) + "px";
+  });
   if (form) form.addEventListener("submit", function (event) {
     event.preventDefault();
     if (busy) return;
-    var input = $("ask-input");
     var text = (input.value || "").trim();
     if (!text) return;
     if (!session) session = Math.random().toString(16).slice(2) + Date.now().toString(16);
     input.value = "";
+    input.style.height = "auto";
     line("user", text);
-    busy = true;
+    var mine = epoch;
+    setBusy(true);
     var body = "session=" + encodeURIComponent(session) + "&page=" + encodeURIComponent(location.pathname) + "&text=" + encodeURIComponent(text);
     fetch("/agent/turn", {method: "POST", headers: {"content-type": "application/x-www-form-urlencoded"}, body: body})
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (payload) {
-        line("assistant", payload && payload.text ? payload.text : "The engine did not answer.");
+        if (mine !== epoch) return;
+        setBusy(false);
+        line("assistant", payload && payload.text ? payload.text : "The engine did not answer.", payload && payload.created);
         if (payload && payload.created && window.hardwareAddFacility) window.hardwareAddFacility(payload.created);
       })
-      .catch(function () { line("assistant", "The engine did not answer."); })
-      .then(function () { busy = false; });
+      .catch(function () {
+        if (mine !== epoch) return;
+        setBusy(false);
+        line("assistant", "The engine did not answer.");
+      });
   });
   function setWaffle(on) {
     var rail = $("waffle-rail");
@@ -530,6 +794,7 @@ _ASK = """<script>
     setAsk(false);
     var detailsOff = $("details-panel");
     if (detailsOff) detailsOff.hidden = true;
+    syncDock();
     fetch("/federation").then(function (res) { return res.ok ? res.json() : {apps: []}; }).then(function (payload) {
       var list = $("waffle-list");
       var empty = $("waffle-empty");
@@ -562,35 +827,64 @@ _ASK = """<script>
     if (hr < 48) return hr + "h ago";
     return Math.round(hr / 24) + "d ago";
   }
+  var detailsToken = 0;
+  function copyText(value, button) {
+    function done() { if (button) button.textContent = "Copied"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(done).catch(function () {});
+      return;
+    }
+  }
   function openDetails(name) {
+    var token = ++detailsToken;
     setAsk(false);
     setWaffle(false);
     var panel = $("details-panel");
     if (!panel) return;
     panel.hidden = false;
+    syncDock();
     $("details-title").textContent = name;
     $("details-note").textContent = "Reading traces.";
+    var copy = $("details-copy");
+    if (copy) copy.hidden = true;
     var list = $("details-list");
     list.replaceChildren();
     fetch("/facility/traces?name=" + encodeURIComponent(name))
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (payload) {
+        if (token !== detailsToken || panel.hidden) return;
         if (!payload) { $("details-note").textContent = "The engine did not answer."; return; }
         var traces = payload.traces || [];
         var where = "";
         if (payload.latitude != null && payload.longitude != null) {
-          where = " · " + Number(payload.latitude).toFixed(4) + ", " + Number(payload.longitude).toFixed(4);
+          where = Number(payload.latitude).toFixed(4) + ", " + Number(payload.longitude).toFixed(4);
+          if (copy) {
+            copy.hidden = false;
+            copy.textContent = "Copy coordinates";
+            copy.onclick = function () { copyText(where, copy); };
+          }
         }
         $("details-note").textContent = traces.length
-          ? traces.length + (traces.length === 1 ? " trace" : " traces") + where
+          ? traces.length + (traces.length === 1 ? " trace" : " traces") + (where ? " · " + where : "")
           : (payload.note || "No agent traces for this facility.");
+        if (!traces.length) {
+          var empty = document.createElement("li");
+          empty.className = "details-empty";
+          empty.textContent = payload.note || "No agent traces for this facility.";
+          list.appendChild(empty);
+          return;
+        }
         traces.forEach(function (trace) {
           var item = document.createElement("li");
           item.className = "details-item";
-          var title = document.createElement("div");
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "details-open";
+          button.setAttribute("aria-expanded", "false");
+          var title = document.createElement("span");
           title.className = "details-title";
           title.textContent = trace.title || "(untitled)";
-          var meta = document.createElement("div");
+          var meta = document.createElement("span");
           meta.className = "details-meta";
           var kind = document.createElement("span");
           kind.className = "details-kind";
@@ -599,22 +893,83 @@ _ASK = """<script>
           age.textContent = when(trace.at_ms);
           meta.appendChild(kind);
           meta.appendChild(age);
-          item.appendChild(title);
-          item.appendChild(meta);
+          button.appendChild(title);
+          button.appendChild(meta);
           if (trace.summary) {
-            var summary = document.createElement("p");
+            var summary = document.createElement("span");
             summary.className = "details-summary";
             summary.textContent = trace.summary;
-            item.appendChild(summary);
+            button.appendChild(summary);
           }
+          var region = document.createElement("div");
+          region.className = "details-body ask-md";
+          region.hidden = true;
+          var full = [trace.summary, trace.excerpt].filter(function (part, index, all) {
+            return part && all.indexOf(part) === index;
+          }).join("\\n\\n");
+          renderRich(region, full || "No further detail on this trace.");
+          button.addEventListener("click", function () {
+            var open = region.hidden;
+            region.hidden = !open;
+            item.classList.toggle("open", open);
+            button.setAttribute("aria-expanded", open ? "true" : "false");
+          });
+          item.appendChild(button);
+          item.appendChild(region);
           list.appendChild(item);
         });
       })
-      .catch(function () { $("details-note").textContent = "The engine did not answer."; });
+      .catch(function () {
+        if (token === detailsToken) $("details-note").textContent = "The engine did not answer.";
+      });
   }
   window.hardwareDetails = openDetails;
+  function closeDetails() {
+    var panel = $("details-panel");
+    if (panel) panel.hidden = true;
+    syncDock();
+  }
   var detailsClose = $("details-close");
-  if (detailsClose) detailsClose.addEventListener("click", function () { $("details-panel").hidden = true; });
+  if (detailsClose) detailsClose.addEventListener("click", closeDetails);
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    var ask = $("ask-panel");
+    var details = $("details-panel");
+    var waffle = $("waffle-rail");
+    if (ask && !ask.hidden) setAsk(false);
+    else if (details && !details.hidden) closeDetails();
+    else if (waffle && !waffle.hidden) setWaffle(false);
+  });
+  function applyDock(next) {
+    next = Math.max(320, Math.min(560, Math.round(next)));
+    document.documentElement.style.setProperty("--dock-width", next + "px");
+    try { sessionStorage.setItem("hardware-dock", String(next)); } catch (err) {}
+    var map = window.hardwareMap;
+    if (map && map.updateSize) map.updateSize();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".dock-resize"), function (handle) {
+    handle.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      var current = 416;
+      try { current = Number(sessionStorage.getItem("hardware-dock")) || 416; } catch (err) {}
+      applyDock(current + (event.key === "ArrowLeft" ? 24 : -24));
+    });
+    handle.addEventListener("pointerdown", function (event) {
+      if (window.matchMedia("(max-width: 800px)").matches) return;
+      event.preventDefault();
+      function move(ev) {
+        var next = Math.round(window.innerWidth - ev.clientX);
+        applyDock(next);
+      }
+      function up() {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+      }
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+  });
 })();
 </script>"""
 
@@ -688,26 +1043,34 @@ def document(*, title: str, active: str, body: str, extra_head: str = "") -> str
     <ul id="waffle-list" class="waffle-list"></ul>
     <p id="waffle-empty" class="waffle-empty">No peers advertising a primary UI.</p>
   </aside>
-  <aside class="ask-panel details-panel" id="details-panel" hidden>
+  <aside class="shell-dock" id="details-panel" hidden aria-label="Facility details">
+    <div class="dock-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
     <header class="ask-head">
       <div>
+        <p class="dock-kicker">Facility</p>
         <h2 id="details-title">Facility</h2>
         <p class="ask-context" id="details-note">Agent traces</p>
       </div>
+      <button type="button" id="details-copy" class="dock-copy" hidden>Copy coordinates</button>
       <button type="button" id="details-close" class="chrome-icon" aria-label="Close">×</button>
     </header>
     <ul id="details-list" class="details-list"></ul>
   </aside>
-  <aside class="ask-panel" id="ask-panel" hidden>
+  <aside class="shell-dock" id="ask-panel" hidden aria-label="Ask">
+    <div class="dock-resize" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
     <header class="ask-head">
-      <div><h2>Ask</h2><p class="ask-context" id="ask-context">Looking at this page</p></div>
-      <button type="button" id="ask-new" class="chrome-icon" aria-label="New conversation" title="New">+</button>
+      <div>
+        <p class="dock-kicker">Ask</p>
+        <h2>This page</h2>
+        <p class="ask-context" id="ask-context">Looking at this page</p>
+      </div>
+      <button type="button" id="ask-new" class="chrome-icon" aria-label="New conversation" title="New conversation">+</button>
       <button type="button" id="ask-close" class="chrome-icon" aria-label="Close">×</button>
     </header>
-    <div class="ask-log" id="ask-log"></div>
+    <div class="ask-log" id="ask-log" aria-live="polite"></div>
     <form class="ask-compose" id="ask-form">
-      <textarea id="ask-input" rows="3" placeholder="Ask about what you are looking at…"></textarea>
-      <button type="submit" class="chrome-icon" id="ask-send" aria-label="Send" title="Send">→</button>
+      <textarea id="ask-input" rows="2" placeholder="Ask about this page" autocomplete="off"></textarea>
+      <button type="submit" class="ask-send" id="ask-send">Send</button>
     </form>
   </aside>
   <main class="shell-main">

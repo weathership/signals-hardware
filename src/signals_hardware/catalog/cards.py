@@ -266,6 +266,7 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     ],
     view: new ol.View({{center: ol.extent.getCenter(extent), zoom: 4}})
   }});
+  window.hardwareMap = map;
   map.once("postrender", function () {{
     map.getView().fit(extent, {{padding: [28, 28, 28, 28], maxZoom: 6}});
   }});
