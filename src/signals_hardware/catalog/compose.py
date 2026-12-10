@@ -846,8 +846,35 @@ def designs(snapshot: snap.VendorSnapshot | None = None) -> list[dict]:
     return rows
 
 
+def chart_power(graph: list[dict], request: dict) -> list[dict]:
+    """The Rack Unit chart. Published nameplates stay published.
+
+    A Liqid GPU stop adds the UltraStack size-card estimate on the GPU row.
+    That wattage is not a nameplate, so it stays out of the published total
+    and out of the megawatt objective.
+    """
+    from signals_hardware.catalog.budget import GPU_STOPS, gpu_footprint
+
+    rows = {row["label"]: dict(row) for row in graph}
+    for label in ("CPU", "Memory", "GPU", "Supply"):
+        row = rows.setdefault(label, {"label": label, "watts": 0, "published": False})
+        row.setdefault("estimated", False)
+        row.setdefault("estimated_w", 0)
+    gpus = int(request.get("gpus") or 0)
+    if request.get("liqid") and gpus in GPU_STOPS:
+        # The size card is the GPU bar. A placed GPU nameplate stays in the published total.
+        rows["GPU"]["published"] = False
+        rows["GPU"]["watts"] = 0
+        rows["GPU"]["estimated"] = True
+        rows["GPU"]["estimated_w"] = int(round(gpu_footprint(gpus)["kw"] * 1000))
+    return [rows[label] for label in ("CPU", "Memory", "GPU", "Supply")]
+
+
 def optimize(request: dict, snapshot: snap.VendorSnapshot | None = None) -> dict:
     """Solve one application request against the stocked shelf."""
     if not isinstance(request, dict):
         return _infeasible("The estimate request is not an object.", 1, [])
-    return compose(snapshot if snapshot is not None else load_shelf(), request)
+    bill = compose(snapshot if snapshot is not None else load_shelf(), request)
+    if bill.get("power_graph"):
+        bill["power_graph"] = chart_power(bill["power_graph"], request)
+    return bill

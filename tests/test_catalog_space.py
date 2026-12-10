@@ -95,6 +95,9 @@ def test_the_phone_power_uses_the_published_envelope() -> None:
     assert "envelopes.json" in page
     assert "rack-power.json" not in page
     assert "envelopePower" in page
+    assert "data-rack-meter" in page
+    assert "paintCharts" in page
+    assert "estimated_w" in page
     thick = user_power({"racks": 3, "material": "pb", "millions": 1, "drive_tb": 16, "cores": 12})
     wider = publish_document([{"sku": "CX4220LPs-S24-X9", "envelope": {"drives_tb": [4], "cores": [24]}}])
     thin = user_power({"racks": 3, "material": "pb", "millions": 1, "drive_tb": 4, "cores": 12}, wider)

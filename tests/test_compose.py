@@ -181,6 +181,21 @@ def test_a_megawatt_of_workers_is_refused() -> None:
     assert "over the 1 MW target" in bill["summary"]
 
 
+def test_the_liqid_stop_is_an_estimated_gpu_on_the_chart() -> None:
+    from signals_hardware.catalog.compose import optimize
+
+    shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
+    plain = optimize( {"racks": 2, "inference": True, "gpu_units": 4}, shelf)
+    sized = optimize({"racks": 2, "inference": True, "gpu_units": 4, "liqid": True, "gpus": 4}, shelf)
+    assert plain["published_power_w"] == sized["published_power_w"]
+    gpu = next(row for row in sized["power_graph"] if row["label"] == "GPU")
+    assert gpu["estimated"] is True
+    assert gpu["estimated_w"] == 4950
+    assert gpu["published"] is False
+    untouched = next(row for row in plain["power_graph"] if row["label"] == "GPU")
+    assert untouched["estimated_w"] == 0
+
+
 def test_the_stocked_profiles_compose_a_sub_megawatt_cluster() -> None:
     shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
     plain = compose(shelf, {"racks": 3})

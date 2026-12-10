@@ -32,11 +32,45 @@ const NAV = `(function () {
     window.scrollTo(0, y);
     askEngine();
   }
+  function formatChartWatts(watts) {
+    if (watts >= 1000 && watts % 1000 === 0) return (watts / 1000) + " kW";
+    if (watts >= 1000) return (watts / 1000).toFixed(1) + " kW";
+    return watts + " W";
+  }
+  function shownWatts(row) {
+    if (row.estimated && Number(row.estimated_w)) return Number(row.estimated_w);
+    if (row.published) return Number(row.watts) || 0;
+    if (row.estimated) return Number(row.watts) || 0;
+    return 0;
+  }
+  function paintCharts(body) {
+    var rows = body.power_graph || [];
+    if (!rows.length) return;
+    var total = rows.reduce(function (sum, row) { return sum + shownWatts(row); }, 0);
+    var published = rows.reduce(function (sum, row) { return sum + (row.published ? (Number(row.watts) || 0) : 0); }, 0);
+    rows.forEach(function (row) {
+      var node = document.querySelector('[data-rack-meter="' + row.label + '"]');
+      if (!node) return;
+      var watts = shownWatts(row);
+      var pct = total ? Math.round((100 * watts) / total) : 0;
+      var text = watts ? ((row.estimated && !row.published) ? "estimated " + formatChartWatts(watts) : formatChartWatts(watts)) : "not published";
+      node.setAttribute("aria-valuenow", String(pct));
+      node.setAttribute("aria-valuetext", text);
+      var value = node.querySelector(".tabular-nums");
+      if (value) value.textContent = text;
+      var bar = node.querySelector("[style*='width']");
+      if (bar) bar.style.width = pct + "%";
+    });
+    var heading = document.getElementById("rack-power-total");
+    if (heading) heading.textContent = published ? "Racks " + formatChartWatts(published) : "Racks";
+  }
   function askEngine() {
     fetch("/estimate", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({pathname: location.pathname})}).then(function (res) {
       return res.ok ? res.json() : null;
     }).then(function (body) {
-      if (!body || !body.summary) return;
+      if (!body) return;
+      paintCharts(body);
+      if (!body.summary) return;
       var node = document.getElementById("engine-estimate");
       if (!node) {
         node = document.createElement("p");
@@ -333,14 +367,26 @@ function envelopePower(here, step, fit) {
       seen.Supply = true;
     }
   }
+  const gpuEstimate = here.liqid && here.gpus ? Math.round(gpuFootprint(here.gpus).kw * 1000) : 0;
+  const publishedWatts = graph.CPU + graph.Memory + graph.GPU + graph.Supply;
+  const chartWatts = (row) => (row.published ? row.watts : (row.estimated ? row.estimated_w || row.watts : 0));
+  const chartTotal = ["CPU", "Memory", "GPU", "Supply"].reduce((sum, label) => sum + chartWatts({
+    label,
+    watts: graph[label],
+    published: seen[label],
+    estimated: label === "GPU" ? Boolean(gpuEstimate) : Boolean(graph.estimated) && label === "Supply",
+    estimated_w: label === "GPU" ? gpuEstimate : 0,
+  }), 0);
   return {
-    watts: graph.CPU + graph.Memory + graph.GPU + graph.Supply,
+    watts: publishedWatts,
+    chartTotal,
     estimated: Boolean(graph.estimated),
     graph: ["CPU", "Memory", "GPU", "Supply"].map((label) => ({
       label,
       watts: graph[label],
       published: seen[label],
-      estimated: Boolean(graph.estimated) && label === "Supply",
+      estimated: label === "GPU" ? Boolean(gpuEstimate) : Boolean(graph.estimated) && label === "Supply",
+      estimated_w: label === "GPU" ? gpuEstimate : 0,
     })),
   };
 }
@@ -563,6 +609,8 @@ async function estimateResponse(request, env) {
     flow: step.millions > 0 && Boolean(answer.flow),
     inference: Boolean(step.inference),
     gpu_units: gpuCount(step),
+    liqid: Boolean(answer.liqid),
+    gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb") && !(answer.ddn && answer.material === "2pb"),
     ddn: Boolean(answer.ddn) && answer.material === "2pb",
     tenstorrent: Boolean(answer.galaxyAllowed) && Boolean(step.inference) && step.millions >= 1,
@@ -1167,7 +1215,10 @@ function page(answer) {
           <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
         </svg>
         <Text id="rack-power-total" as="h2" bold>{power.watts ? `Racks ${formatWatts(power.watts)}${power.estimated ? " estimated" : ""}` : "Racks"}</Text>
-        {power.graph.map((row) => <Meter key={row.label} label={row.label} value={(row.published || row.estimated) && power.watts ? Math.round((100 * row.watts) / power.watts) : 0} customValue={row.estimated ? `estimated ${formatWatts(row.watts)}` : row.published ? formatWatts(row.watts) : "not published"} showValue={false} />)}
+        {power.graph.map((row) => {
+          const shown = row.estimated && row.estimated_w ? row.estimated_w : (row.published ? row.watts : (row.estimated ? row.watts : 0));
+          return <Meter key={row.label} data-rack-meter={row.label} label={row.label} value={power.chartTotal ? Math.round((100 * shown) / power.chartTotal) : 0} customValue={shown ? (row.estimated && !row.published ? `estimated ${formatWatts(shown)}` : formatWatts(shown)) : "not published"} showValue={false} />;
+        })}
         <Text>CPU and memory watts are not published on the captured platforms, so a chassis or accelerator supply is not split.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
