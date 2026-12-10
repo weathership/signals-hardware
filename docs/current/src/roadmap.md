@@ -3,7 +3,9 @@
 The map answers one spatial question in process: which manufacturing
 points sit inside the selected drive-time polygons. That filter is
 not an index. The plan is to ask it through signals-protocol, and to
-let the serving engine choose the store.
+let the serving engine choose the store. Where that contract sits
+among the pieces already in service is the diagram in
+[Architecture](./architecture.md).
 
 signals-protocol stays the only shared wire. A new package lands
 there first, additive within a version, and this peer adopts it by

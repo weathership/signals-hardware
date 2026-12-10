@@ -1,25 +1,102 @@
 # Architecture
 
-A configuration is a path. The path is parsed into a demand. The
-optimizer places chassis against that demand. The public page reads
-the solved power graph. The admin reads facilities and, separately,
-asks Valhalla how far a drive reaches from each one.
+The peer has two faces, one engine, the records those faces read, the
+map services under the admin, and the workflow platforms that keep
+the catalog and the inventory current. Solid boxes are in service.
+Dashed boxes are the lattice capabilities on the
+[Roadmap](../roadmap.md): a spatial and graph contract in
+signals-protocol, with Solr and HugeGraph behind it, and Helix and
+Semantica only when the lattice announces those peers.
 
 ```d2
-direction: right
+direction: down
 
-path: Canonical path
-demand: Demand
-solver: CP-SAT placement
-graph: Power graph
-lineup: Lineup panels
-facilities: Facility points
-valhalla: Valhalla isochrones
+sign-in: Sign-in {
+  github: GitHub
+  fusionauth: FusionAuth
+}
 
-path -> demand -> solver -> graph
-solver -> lineup
-facilities -> valhalla
+surfaces: Surfaces {
+  zcfg: zcfg\npublic configurator
+  admin: Admin\nmap, cards, desk
+}
+
+peer: Hardware peer {
+  engine: Engine\nLattice face\nsignals-protocol\nOpen Inference Protocol
+  optimizer: Optimizer\nCP-SAT placement
+}
+
+records: Records {
+  postgis: PostGIS\nfacilities and peer rows
+  warehouse: Inventory warehouse {
+    kudu: Kudu\nhot day
+    iceberg: Iceberg\ncold table
+    impala: Impala\nunion view
+  }
+  gis-store: GIS object store\nextracts, tiles,\nrouting graph
+  sdg: SDG vocabulary\nbills of material
+}
+
+map: Map services {
+  martin: Martin\nvector tiles
+  geoserver: GeoServer\nWMS, not routing
+  valhalla: Valhalla\ndrive-time polygons
+  osm: OSM and Natural Earth\nODbL basemap
+}
+
+work: Workflow execution {
+  airflow: Airflow\noperational schedules
+  metaflow: Metaflow\ncatalog space, vendor gather,\ndiscovery, inventory,\nprofile review, facilities, energy
+}
+
+future: Lattice capabilities {
+  contract: Spatial and graph contract\nsignals-protocol
+  solr: Solr\nspatial search
+  huge: HugeGraph\ngraph placement
+  helix: Helix\nREST mapped to gRPC\nwhen announced
+  semantica: Semantica\nREST mapped to gRPC\nwhen announced
+}
+
+sign-in.github -> surfaces.zcfg
+sign-in.fusionauth -> surfaces.zcfg
+surfaces.zcfg -> peer.engine: configuration path,\nwhen linked
+surfaces.admin -> peer.engine: facilities, cards,\nconfigurations
+peer.engine -> peer.optimizer: demand
+peer.optimizer -> records.sdg
+peer.engine -> records.postgis
+peer.engine -> records.warehouse.impala: inventory read
+records.warehouse.kudu -> records.warehouse.impala
+records.warehouse.iceberg -> records.warehouse.impala
+surfaces.admin -> map.martin
+surfaces.admin -> map.geoserver
+surfaces.admin -> map.valhalla: one radius,\nevery selected facility
+map.osm -> map.martin
+map.osm -> map.geoserver
+map.osm -> map.valhalla
+map.osm -> records.gis-store
+records.gis-store -> map.martin
+records.gis-store -> map.valhalla
+work.airflow -> work.metaflow: scheduled runs
+work.metaflow -> peer.engine: catalog, inventory,\nfacilities
+peer.engine -> future.contract
+future.contract -> future.solr
+future.contract -> future.huge
+future.contract -> future.helix
+future.contract -> future.semantica
+
+future.contract.style.stroke-dash: 4
+future.solr.style.stroke-dash: 4
+future.huge.style.stroke-dash: 4
+future.helix.style.stroke-dash: 4
+future.semantica.style.stroke-dash: 4
 ```
+
+A configuration is a path. The path is parsed into a demand. The
+optimizer places chassis against that demand. The public page reads
+the solved power graph. The admin reads facilities and asks Valhalla
+how far a drive reaches from each one. Airflow is the operational
+schedule. Metaflow is the flow runtime those schedules start. The
+engine is the only gRPC face the admin uses.
 
 Four chapters cover the pieces that have their own contracts.
 
