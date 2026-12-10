@@ -170,3 +170,50 @@ vision capability says what the site and the floor are doing.
 A later graph contract can hold a sighting as a fact about a
 facility, a rack, or a chassis. That link waits until the vision
 capability itself is on the lattice.
+
+## Archiving a facility
+
+Asking Ask to remove a facility does nothing to the stored row today.
+The words go to the dialog model. The facility stays live, stays on
+the toggles, and stays in the drive-time query. The identifier of a
+facility created from an airport is `signals-hardware:facility:` plus
+a slug of the display name. A second live facility with that same
+name is given a different display name. Setting `is_live` false does
+not archive. `publish` deletes the row and its messages.
+
+The plan is to archive. The canonical identifier is a UUID7, minted
+once for a notional facility and never reused. The display name and
+the airport point are attributes. They can change without minting a
+new facility, and two facilities can share a display name only when
+they have different UUID7s.
+
+An archive keeps the row, the entity bytes, the messages, and a
+placement history: airport identifier, latitude, longitude, and when
+that placement ended. The facility leaves the toggles and the
+drive-time query. Its records stay.
+
+```d2
+direction: right
+
+ask: Ask\nremove Boulder
+archive: Archive\nis_live false
+history: Placement history\nand messages
+later: Ask\ncreate near Boulder
+same: Same UUID7\npoint may move
+new: New UUID7\nown records
+
+ask -> archive
+archive -> history: records stay
+later -> same: resume that facility
+later -> new: a different notional facility
+```
+
+A later request for a facility near Boulder looks up airports and
+also looks up archived facilities that have used that name or that
+airport. Ask states the choice. Resuming the archived facility keeps
+its UUID7. The operator may put it back on the same airport or on a
+different one. The point moves. The identifier does not. Creating a
+new notional facility mints a new UUID7, even when the chosen airport
+is the one the archived facility used. Sameness is the identifier.
+The coordinates are not. Drive time includes only facilities that are
+live.
