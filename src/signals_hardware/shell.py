@@ -515,6 +515,7 @@ _ASK = """<script>
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (payload) {
         line("assistant", payload && payload.text ? payload.text : "The engine did not answer.");
+        if (payload && payload.created && window.hardwareAddFacility) window.hardwareAddFacility(payload.created);
       })
       .catch(function () { line("assistant", "The engine did not answer."); })
       .then(function () { busy = false; });

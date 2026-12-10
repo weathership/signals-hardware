@@ -46,6 +46,23 @@ def turn(session: str, text: str, page: str) -> Completion:
             finish_reason="error",
             fulfilled_by="signals-hardware",
         )
+    from signals_hardware.facility_offer import offer_turn, split_facility
+
+    offered = offer_turn(session, text)
+    if offered is not None:
+        visible, _created = split_facility(offered)
+        with _lock:
+            stored = _sessions.setdefault(session, [])
+            stored.append({"role": "user", "content": text})
+            stored.append({"role": "assistant", "content": visible})
+            del stored[:-40]
+        return Completion(
+            text=offered,
+            model="",
+            latency_ms=(time.perf_counter() - started) * 1000,
+            finish_reason="stop",
+            fulfilled_by="signals-hardware",
+        )
     with _lock:
         history = list(_sessions.get(session) or [])
     system = _SYSTEM

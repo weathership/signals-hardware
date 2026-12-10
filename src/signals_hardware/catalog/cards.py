@@ -300,6 +300,38 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     if (name && window.hardwareDetails) window.hardwareDetails(name);
   }});
   var reach = new ol.source.Vector();
+  var added = new ol.source.Vector();
+  map.addLayer(new ol.layer.Vector({{
+    source: added,
+    style: new ol.style.Style({{
+      image: new ol.style.Circle({{
+        radius: 6,
+        fill: new ol.style.Fill({{color: "#c4552a"}}),
+        stroke: new ol.style.Stroke({{color: "#fff8ee", width: 2}})
+      }})
+    }})
+  }}));
+  window.hardwareAddFacility = function (row) {{
+    if (!row || !row.name) return;
+    places.push({{name: row.name, latitude: row.latitude, longitude: row.longitude}});
+    added.addFeature(new ol.Feature({{
+      geometry: new ol.geom.Point(ol.proj.fromLonLat([row.longitude, row.latitude])),
+      name: row.name
+    }}));
+    var host = document.querySelector(".facility-toggles");
+    var ident = "facility-" + String(row.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (host && !document.getElementById(ident)) {{
+      var wrap = document.createElement("div");
+      wrap.className = "sign-in-control";
+      wrap.innerHTML = '<input class="kumo-switch-hit" type="checkbox" role="switch" id="' + ident + '" name="facility" value="" checked>'
+        + '<label class="kumo-switch-label" for="' + ident + '"><span class="kumo-switch relative inline-flex items-center border-none bg-kumo-recessed p-0 ring ring-kumo-line" aria-hidden="true"><span class="kumo-switch-thumb absolute bg-kumo-base"></span></span><span class="text-base font-medium text-kumo-default"></span></label>';
+      wrap.querySelector("input").value = row.name;
+      wrap.querySelector(".text-kumo-default").textContent = row.name;
+      wrap.querySelector("input").addEventListener("change", function () {{ if (window.hardwareRedraw) window.hardwareRedraw(); }});
+      host.appendChild(wrap);
+    }}
+    if (window.hardwareRedraw) window.hardwareRedraw();
+  }};
   map.addLayer(new ol.layer.Vector({{
     source: reach,
     style: new ol.style.Style({{
@@ -432,6 +464,7 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
   }});
   if (drive) {{
     drive.addEventListener("input", drawReach);
+    window.hardwareRedraw = drawReach;
     if (places.length) drawReach();
     else paintDrive();
   }}

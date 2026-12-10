@@ -562,9 +562,13 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._send(502, "application/json", b'{"error":"engine"}\n')
             return
-        body = json.dumps(
-            {"session": session, "text": result.text, "model": result.model}
-        ).encode()
+        from signals_hardware.facility_offer import split_facility
+
+        visible, created = split_facility(result.text or "")
+        payload = {"session": session, "text": visible, "model": result.model}
+        if created:
+            payload["created"] = created
+        body = json.dumps(payload).encode()
         self._send(200, "application/json", body)
 
     def _federation(self) -> None:
