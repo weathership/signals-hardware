@@ -47,5 +47,24 @@
       "drives_tb": [],
       "cpus": []
     }
-  ]
+  ],
+  "parts": {
+    "cpus": [
+      {
+        "name": "Xeon 6738P",
+        "cores": 32,
+        "tdp_w": 270,
+        "channels": 8,
+        "source": "https://www.intel.com/content/www/us/en/products/sku/242632/intel-xeon-6738p-processor-144m-cache-2-90-ghz/specifications.html"
+      }
+    ],
+    "dimms": [
+      {
+        "name": "128GB DDR5 RDIMM",
+        "gb": 128,
+        "watts": 10,
+        "source": "Micron 128GB DDR5 RDIMM product brief, 10 W at 4800 MT/s"
+      }
+    ]
+  }
 }

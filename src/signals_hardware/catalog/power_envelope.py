@@ -172,7 +172,11 @@ def apply_discovered(base: dict, lines: list[dict]) -> dict:
 
 def publish_document(lines: list[dict] | None = None) -> dict:
     """Redacted envelope catalog for Workers KV. No lab addresses."""
-    return apply_discovered(catalog_envelopes(), lines or [])
+    from signals_hardware.catalog.power_heuristic import FOUND, merge_parts
+
+    document = apply_discovered(catalog_envelopes(), lines or [])
+    document["parts"] = merge_parts(FOUND, lines or [])
+    return document
 
 
 def publish_envelopes(lines: list[dict] | None = None, request=None) -> dict:

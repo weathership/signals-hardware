@@ -309,6 +309,23 @@ function envelopeOption(sku) {
   return (envelopes.options || []).find((row) => row.sku === sku);
 }
 
+function medianPart(rows, key) {
+  const usable = (rows || []).filter((row) => row[key] > 0).slice().sort((a, b) => a[key] - b[key] || String(a.name).localeCompare(String(b.name)));
+  if (!usable.length) return null;
+  return usable[Math.floor(usable.length / 2)];
+}
+
+function heuristicDraw(pop) {
+  const cpu = medianPart((envelopes.parts || {}).cpus, "cores");
+  const dimm = medianPart((envelopes.parts || {}).dimms, "gb");
+  const sockets = Number(pop && pop.sockets) || 0;
+  const slots = Number(pop && pop.dimm_slots) || 0;
+  return {
+    cpu: cpu && cpu.tdp_w ? sockets * cpu.tdp_w : 0,
+    memory: dimm && dimm.watts ? slots * dimm.watts : 0,
+  };
+}
+
 function clusterChart(step, fit, here) {
   const racks = Number(fit.racks);
   const gpu = step.inference ? gpuCount(step) : 0;
@@ -322,12 +339,22 @@ function envelopePower(here, step, fit) {
   const seen = { CPU: false, Memory: false, GPU: false, Supply: false };
   const estimated = { CPU: false, Memory: false, GPU: false, Supply: false };
   const estimatedW = { CPU: 0, Memory: 0, GPU: 0, Supply: 0 };
-  const solved = clusterChart(step, fit, here) || [];
+  const entry = clusterChart(step, fit, here) || {};
+  const solved = entry.graph || [];
+  const live = heuristicDraw(entry.population);
   for (const row of solved) {
     graph[row.label] = row.watts;
     seen[row.label] = Boolean(row.published);
     estimated[row.label] = Boolean(row.estimated);
     estimatedW[row.label] = Number(row.estimated_w) || 0;
+  }
+  if (live.cpu) {
+    estimated.CPU = true;
+    estimatedW.CPU = live.cpu;
+  }
+  if (live.memory) {
+    estimated.Memory = true;
+    estimatedW.Memory = live.memory;
   }
   if (here.vastAllowed && (here.material === "pb" || here.material === "2pb")) {
     const vast = envelopeOption("VAST-CERES");
@@ -1202,7 +1229,7 @@ function page(answer) {
           const shown = row.estimated && row.estimated_w ? row.estimated_w : (row.published ? row.watts : (row.estimated ? row.watts : 0));
           return <Meter key={row.label} data-rack-meter={row.label} label={row.label} value={power.chartTotal ? Math.round((100 * shown) / power.chartTotal) : 0} customValue={shown ? (row.estimated && !row.published ? `estimated ${formatWatts(shown)}` : formatWatts(shown)) : "not published"} showValue={false} />;
         })}
-        <Text>CPU is estimated at 270 W for one Xeon 6738P, 32 cores. Memory is estimated at 80 W for 1 TB: eight 128 GB DDR5 RDIMMs at the published 10 W. The chassis supply is not split into those watts.</Text>
+        <Text>CPU and memory follow the median processor and DIMM in the discovered inventory. A new part moves the estimate. The chassis supply is not split into those watts.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
       </LayerCard>
