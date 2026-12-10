@@ -222,8 +222,6 @@ function selectionProjection(step, here, answer) {
   parts.push(`${here.racks} ${Number(here.racks) === 1 ? "rack" : "racks"}`);
   const store = STORE.find((row) => row[0] === (here.material || "tb"));
   if (store) parts.push(store[1]);
-  if (answer.driveTb) parts.push(`${answer.driveTb} TB drives`);
-  if (answer.cores) parts.push(`${answer.cores} cores`);
   const appliance = [];
   if (here.vastAllowed) appliance.push("VAST");
   if (here.ddn) appliance.push("DDN");
@@ -420,9 +418,6 @@ function pathFor(state) {
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
   if (state.postTraining) parts.push("post-training");
-  const node = envelopeOption("CX4220LPs-S24-X9");
-  if (node && (node.drives_tb || []).includes(Number(state.driveTb))) parts.push("drive", String(state.driveTb));
-  if (node && (node.cpus || []).some((item) => item.cores === Number(state.cores))) parts.push("cores", String(state.cores));
   if (state.summary) parts.push("summary");
   else if (state.ccu) parts.push("ccu");
   if (step.index === 0) parts = ["self-support", ...parts];
@@ -434,8 +429,6 @@ function stateFromPath(pathname) {
   const state = {
     budget: 0, racks: "1", vastAllowed: false, ddn: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false,
     material: "tb",
-    driveTb: null,
-    cores: null,
   };
   if (!parts.length) return state;
   const slug = parts.shift();
@@ -520,16 +513,6 @@ function stateFromPath(pathname) {
   if (parts[0] === "post-training") {
     state.postTraining = true;
     parts.shift();
-  }
-  const driveMenu = ((envelopeOption("CX4220LPs-S24-X9") || {}).drives_tb || []).map(String);
-  if (parts[0] === "drive" && driveMenu.includes(parts[1])) {
-    state.driveTb = Number(parts[1]);
-    parts.splice(0, 2);
-  }
-  const coreMenu = ((envelopeOption("CX4220LPs-S24-X9") || {}).cpus || []).map((item) => String(item.cores));
-  if (parts[0] === "cores" && coreMenu.includes(parts[1])) {
-    state.cores = Number(parts[1]);
-    parts.splice(0, 2);
   }
   if (parts[0] === "summary") {
     state.summary = true;
@@ -1112,18 +1095,6 @@ function page(answer) {
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
   const power = envelopePower(here, step, fit);
-  const node = envelopeOption("CX4220LPs-S24-X9") || { drives_tb: [], cpus: [] };
-  const driveMenu = (node.drives_tb || []).length ? node.drives_tb : ((node.estimates || {}).drives_tb || []);
-  const driveChoices = driveMenu.map((size) => ({
-    href: pathFor({ ...here, driveTb: size }),
-    on: Number(here.driveTb || driveMenu[0]) === size,
-    label: `${size} TB`,
-  }));
-  const coreChoices = (node.cpus || []).map((item) => ({
-    href: pathFor({ ...here, cores: item.cores }),
-    on: Number(here.cores || item.cores) === item.cores,
-    label: item.tdp_w ? `${item.cores} cores, ${item.tdp_w} W` : `${item.cores} cores`,
-  }));
   const projection = selectionProjection(step, here, answer);
   return shell(step.title, <>
     <Brand />
@@ -1183,22 +1154,10 @@ function page(answer) {
         </div>
       </LayerCard>
       <LayerCard className="p-4 lg:col-span-2">
-        <Text as="h2" bold>How many racks</Text>
-        <div className="grid grid-cols-3 gap-1" aria-label="Racks">
+        <Text as="h2" bold>Budgeted racks</Text>
+        <div className="grid grid-cols-3 gap-1" aria-label="Budgeted racks">
           {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} fill>{choice.label}</ChoiceLink>)}
         </div>
-        {driveChoices.length ? <>
-          <Text as="h2" bold>Drive density</Text>
-          <div className="flex flex-wrap gap-2" aria-label="Drive density">
-            {driveChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-          </div>
-        </> : null}
-        {coreChoices.length ? <>
-          <Text as="h2" bold>DataNode cores</Text>
-          <div className="flex flex-wrap gap-2" aria-label="DataNode cores">
-            {coreChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-          </div>
-        </> : null}
       </LayerCard>
       <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
         <svg className="mx-auto block h-auto w-full max-w-lg" viewBox="0 0 320 96" role="img" aria-label={`Container for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>

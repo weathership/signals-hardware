@@ -90,7 +90,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "2 PB and up" not in text
     assert text.index("Software budget") < text.index(">Cloudera<")
     assert text.index(">Cloudera<") < text.index(">CIQ<")
-    assert text.index(">CIQ<") < text.index("How many racks")
+    assert text.index(">CIQ<") < text.index("Budgeted racks")
     assert "CIQ Rocky Linux" not in text
     assert "CDP Base" in text
     assert '["csm", "CSM"]' in text
@@ -102,7 +102,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert text.index(">CIQ<") < text.index(">Orchestration<")
     assert text.index(">Orchestration<") < text.index(">Automation<")
     assert text.index(">Automation<") < text.index("not on this bill")
-    assert text.index("not on this bill") < text.index("How many racks")
+    assert text.index("not on this bill") < text.index("Budgeted racks")
     assert "selectionProjection(step, here, answer)" in text
     assert "ClipboardText" in text
     assert 'data-selection={projection}' in text
@@ -143,7 +143,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert text.index("not on this bill") < text.index("data-selection={projection}")
     assert "word-break:break-word" in text
     assert "min-width:0 !important" in text
-    assert text.index("data-selection={projection}") < text.index("How many racks")
+    assert text.index("data-selection={projection}") < text.index("Budgeted racks")
     assert text.index(">Storage<") < text.index(">Capabilities<")
     assert "Allow VAST" not in text
     assert "VAST allowed" not in text
@@ -199,8 +199,11 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "The software estimate for this" in text
     assert "planning figure" in text
     assert "dedicated NVMe or SSD" in text
-    assert "How many racks" in text
-    assert text.index("How many racks") < text.index("A regular inspection")
+    assert "Budgeted racks" in text
+    assert "How many racks" not in text
+    assert "Drive density" not in text
+    assert "DataNode cores" not in text
+    assert text.index("Budgeted racks") < text.index("A regular inspection")
     assert "Standard storage" in text
     assert "Ceph or Ozone" in text
     assert "850 W" in text
