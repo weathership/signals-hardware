@@ -156,17 +156,21 @@ form:has(input[name="provider"][value="fusionauth"]:checked) .auth-panel[data-pr
 .card h2 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 pre.card { overflow: auto; font-size: 0.78rem; }
 .chrome-right { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; }
-html { --dock-width: 26rem; }
+html { --dock-width: 26rem; --vv-height: 100dvh; --vv-top: 0px; }
 body.dock-open .shell-main { margin-right: var(--dock-width); }
+html.dock-open, html.dock-open body { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: no-preference) {
   body .shell-main { transition: margin-right 160ms ease; }
 }
 .shell-dock {
-  position: fixed; z-index: 40; top: 56px; right: 0; bottom: 0;
+  position: fixed; z-index: 40; right: 0;
+  top: calc(56px + var(--vv-top));
+  height: calc(var(--vv-height) - 56px - var(--vv-top));
   width: var(--dock-width);
   display: flex; flex-direction: column; min-width: 0;
   background: var(--color-kumo-base);
   border-left: 1px solid var(--color-kumo-line);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .shell-dock[hidden] { display: none; }
 .dock-resize {
@@ -196,7 +200,10 @@ body.dock-open .shell-main { margin-right: var(--dock-width); }
   flex: 1; min-height: 0; overflow: auto;
   padding: 0.9rem 1rem 1rem;
   display: flex; flex-direction: column; gap: 0.85rem;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
+.ask-empty { margin: 0; color: var(--text-color-kumo-subtle); font-size: 0.95rem; line-height: 1.45; }
 .ask-turn { margin: 0; max-width: 100%; font-size: 0.92rem; line-height: 1.45; }
 .ask-turn.user {
   align-self: flex-end; max-width: min(92%, 28rem);
@@ -230,20 +237,29 @@ body.dock-open .shell-main { margin-right: var(--dock-width); }
 .ask-facility strong { display: block; color: var(--text-color-kumo-strong); }
 .ask-facility p { margin: 0.15rem 0 0; color: var(--text-color-kumo-subtle); font-size: 0.78rem; }
 .ask-compose {
-  display: flex; align-items: flex-end; gap: 0.45rem; flex: none;
-  padding: 0.7rem 0.75rem; border-top: 1px solid var(--color-kumo-line);
+  display: flex; align-items: flex-end; flex: none;
+  padding: 0.65rem 0.75rem 0.75rem;
+  border-top: 1px solid var(--color-kumo-line);
+  background: var(--color-kumo-base);
+}
+.ask-field {
+  display: flex; align-items: flex-end; gap: 0.35rem; flex: 1; min-width: 0;
+  border: 1px solid var(--color-kumo-line); border-radius: 14px;
+  background: var(--color-kumo-canvas);
+  padding: 0.3rem 0.3rem 0.3rem 0.75rem;
 }
 .ask-compose textarea {
-  flex: 1; min-width: 0; resize: none; min-height: 2.75rem; max-height: 8.5rem;
-  border: 1px solid var(--color-kumo-line); border-radius: 8px;
-  background: var(--color-kumo-canvas); color: var(--text-color-kumo-default);
-  padding: 0.45rem 0.65rem; font: inherit; line-height: 1.4;
+  flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 8.5rem;
+  border: 0; border-radius: 0; background: transparent;
+  color: var(--text-color-kumo-default);
+  padding: 0.55rem 0; font: inherit; font-size: 16px; line-height: 1.4;
 }
-.ask-compose textarea:focus-visible { outline: 2px solid var(--color-kumo-brand); outline-offset: 1px; }
+.ask-compose textarea:focus { outline: none; }
+.ask-field:focus-within { outline: 2px solid var(--color-kumo-brand); outline-offset: 1px; }
 .ask-send {
-  height: 2.25rem; padding: 0 0.85rem; border-radius: 8px; border: 0;
+  height: 44px; min-width: 4.5rem; padding: 0 0.9rem; border-radius: 11px; border: 0;
   background: var(--color-kumo-contrast); color: var(--text-color-kumo-inverse);
-  font: inherit; font-size: 0.88rem; cursor: pointer;
+  font: inherit; font-size: 16px; cursor: pointer;
 }
 .ask-send:disabled { opacity: 0.5; cursor: default; }
 .waffle-rail {
@@ -295,6 +311,7 @@ html[data-mode="light"] .icon-moon { display: block; }
 .admin-map-wrap {
   position: relative;
   height: 52vh;
+  height: 52lvh;
   min-height: 340px;
   margin: 0 0 1rem;
   border: 1px solid var(--color-kumo-line);
@@ -560,11 +577,49 @@ _ASK = """<script>
     if (width >= 320 && width <= 560) document.documentElement.style.setProperty("--dock-width", width + "px");
   } catch (e) {}
   function $(id) { return document.getElementById(id); }
+  var pageLock = null;
+  var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  function lockPage(on) {
+    if (on) {
+      if (pageLock !== null) return;
+      pageLock = window.scrollY || document.documentElement.scrollTop || 0;
+      document.body.style.position = "fixed";
+      document.body.style.top = (-pageLock) + "px";
+      document.body.style.left = "0";
+      document.body.style.right = "0";
+      document.body.style.width = "100%";
+      return;
+    }
+    if (pageLock === null) return;
+    var y = pageLock;
+    pageLock = null;
+    document.body.style.position = "";
+    document.body.style.top = "";
+    document.body.style.left = "";
+    document.body.style.right = "";
+    document.body.style.width = "";
+    window.scrollTo(0, y);
+  }
+  function pinViewport() {
+    var vv = window.visualViewport;
+    var root = document.documentElement;
+    if (!vv) return;
+    root.style.setProperty("--vv-height", vv.height + "px");
+    root.style.setProperty("--vv-top", vv.offsetTop + "px");
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", pinViewport);
+    window.visualViewport.addEventListener("scroll", pinViewport);
+    pinViewport();
+  }
   function syncDock() {
     var ask = $("ask-panel");
     var details = $("details-panel");
     var open = (ask && !ask.hidden) || (details && !details.hidden);
+    document.documentElement.classList.toggle("dock-open", !!open);
     document.body.classList.toggle("dock-open", !!open);
+    lockPage(open);
+    pinViewport();
     var map = window.hardwareMap;
     if (!map || !map.updateSize) return;
     requestAnimationFrame(function () { map.updateSize(); });
@@ -577,7 +632,7 @@ _ASK = """<script>
     panel.hidden = !on;
     if (btn) { btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
     var ctx = $("ask-context");
-    if (ctx) ctx.textContent = "Looking at " + location.pathname + " · Enter to send";
+    if (ctx) ctx.textContent = "Looking at " + location.pathname + (coarse ? "" : " · Enter to send");
     if (on) {
       var waffle = $("waffle-rail");
       if (waffle) waffle.hidden = true;
@@ -585,7 +640,7 @@ _ASK = """<script>
       if (details) details.hidden = true;
     }
     syncDock();
-    if (on && $("ask-input")) $("ask-input").focus();
+    if (on && !coarse && $("ask-input")) $("ask-input").focus({preventScroll: true});
   }
   function stick() {
     var log = $("ask-log");
@@ -727,6 +782,8 @@ _ASK = """<script>
       if (archived && archived.name) wrap.appendChild(archiveCard(archived));
       log.appendChild(wrap);
     }
+    var empty = $("ask-empty");
+    if (empty) empty.hidden = true;
     stick();
   }
   function setBusy(on) {
@@ -738,6 +795,8 @@ _ASK = """<script>
     if (pendingNode && pendingNode.parentNode) pendingNode.remove();
     pendingNode = null;
     if (!on) return;
+    var empty = $("ask-empty");
+    if (empty) empty.hidden = true;
     var log = $("ask-log");
     pendingNode = document.createElement("p");
     pendingNode.className = "ask-turn pending";
@@ -755,16 +814,25 @@ _ASK = """<script>
     session = "";
     setBusy(false);
     var log = $("ask-log");
-    if (log) log.replaceChildren();
+    var empty = $("ask-empty");
+    if (empty) empty.hidden = false;
+    if (log) {
+      log.replaceChildren();
+      if (empty) log.appendChild(empty);
+    }
   });
   var form = $("ask-form");
   var input = $("ask-input");
   if (input) input.addEventListener("keydown", function (event) {
+    if (coarse) return;
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       if (form.requestSubmit) form.requestSubmit();
       else form.dispatchEvent(new Event("submit", {cancelable: true}));
     }
+  });
+  if (input) input.addEventListener("focus", function () {
+    pinViewport();
   });
   if (input) input.addEventListener("input", function () {
     input.style.height = "auto";
@@ -998,7 +1066,7 @@ def document(*, title: str, active: str, body: str, extra_head: str = "") -> str
 <html lang="en" data-theme="kumo" data-mode="dark">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>{title} · Hardware</title>
   <link rel="stylesheet" href="/kumo.css" />
   {_APPEARANCE_BOOT}
@@ -1080,10 +1148,14 @@ def document(*, title: str, active: str, body: str, extra_head: str = "") -> str
       <button type="button" id="ask-new" class="chrome-icon" aria-label="New conversation" title="New conversation">+</button>
       <button type="button" id="ask-close" class="chrome-icon" aria-label="Close">×</button>
     </header>
-    <div class="ask-log" id="ask-log" aria-live="polite"></div>
+    <div class="ask-log" id="ask-log" aria-live="polite">
+      <p class="ask-empty" id="ask-empty">Ask about the map, a facility, or this page. The conversation stays here.</p>
+    </div>
     <form class="ask-compose" id="ask-form">
-      <textarea id="ask-input" rows="2" placeholder="Ask about this page" autocomplete="off"></textarea>
-      <button type="submit" class="ask-send" id="ask-send">Send</button>
+      <div class="ask-field">
+        <textarea id="ask-input" rows="1" placeholder="Ask about this page" autocomplete="off"></textarea>
+        <button type="submit" class="ask-send" id="ask-send">Send</button>
+      </div>
     </form>
   </aside>
   <main class="shell-main">

@@ -13,6 +13,15 @@ def test_the_sidebars_dock_and_render_markdown() -> None:
     assert "scrollIntoView" not in page
     assert 'id="ask-send"' in page
     assert "event.shiftKey" in page
+    assert "visualViewport" in page
+    assert "preventScroll" in page
+    assert "pointer: coarse" in page
+    assert "font-size: 16px" in page
+    assert "52lvh" in page
+    assert "viewport-fit=cover" in page
+    assert "interactive-widget=resizes-content" in page
+    assert 'id="ask-empty"' in page
+    assert "overscroll-behavior: contain" in page
     assert "details-body" in page
     assert "Working" in page
     assert "ask-facility" in page
