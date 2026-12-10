@@ -205,6 +205,21 @@ def test_galaxy_is_an_appliance_behind_the_cai_gateway() -> None:
     assert sum(row["quantity"] for row in pooled["lines"] if row["sku"] == "TENSTORRENT-GALAXY") == 5
 
 
+def test_a_xeon_socket_estimates_32_cores_and_one_terabyte() -> None:
+    from signals_hardware.catalog.compose import XEON_6738P_TDP_W, load_shelf, optimize, socket_estimate
+
+    bill = optimize({"racks": 1}, load_shelf())
+    cpu_w, memory_w = socket_estimate(bill["lines"])
+    assert cpu_w > 0
+    assert cpu_w == sum(row["quantity"] * row["sockets"] for row in bill["lines"] if row["sku"] == "CX22865g-X6") * XEON_6738P_TDP_W
+    assert memory_w == cpu_w // XEON_6738P_TDP_W * 80
+    cpu = next(row for row in bill["power_graph"] if row["label"] == "CPU")
+    memory = next(row for row in bill["power_graph"] if row["label"] == "Memory")
+    assert cpu["published"] is False and cpu["estimated_w"] == cpu_w
+    assert memory["published"] is False and memory["estimated_w"] == memory_w
+    assert bill["published_power_w"] == 37500
+
+
 def test_the_phone_chart_is_the_one_rack_solution() -> None:
     import json
     from pathlib import Path

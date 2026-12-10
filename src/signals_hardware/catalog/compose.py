@@ -937,12 +937,31 @@ def designs(snapshot: snap.VendorSnapshot | None = None) -> list[dict]:
     return rows
 
 
-def chart_power(graph: list[dict], request: dict) -> list[dict]:
+# Xeon 6738P: 32 cores, 270 W, 8 DDR5 channels. Intel ARK sku 242632.
+# One socket filled with eight 128 GB DIMMs is 1 TB.
+# Micron's 128 GB DDR5 RDIMM brief publishes 10 W at 4800 MT/s.
+XEON_6738P_TDP_W = 270
+RDIMM_128_W = 10
+CHANNELS = 8
+XEON_HOSTS = {"CX22865g-X6", "CX1150s-S4-X6"}
+
+
+def socket_estimate(lines: list[dict]) -> tuple[int, int]:
+    """Estimated CPU and memory watts for the placed Xeon 6 sockets.
+
+    Each socket is one 32-core 6738P and 1 TB of DDR5. The chassis supply
+    is not divided into these watts.
+    """
+    sockets = sum(row["quantity"] * row["sockets"] for row in lines if row.get("sku") in XEON_HOSTS)
+    return sockets * XEON_6738P_TDP_W, sockets * RDIMM_128_W * CHANNELS
+
+
+def chart_power(graph: list[dict], request: dict, lines: list[dict] | None = None) -> list[dict]:
     """The Rack Unit chart. Published nameplates stay published.
 
     A Liqid GPU stop adds the UltraStack size-card estimate on the GPU row.
-    That wattage is not a nameplate, so it stays out of the published total
-    and out of the megawatt objective.
+    Xeon 6 sockets add the 32-core / 1 TB estimate on CPU and Memory.
+    Neither estimate enters the published total or the megawatt objective.
     """
     from signals_hardware.catalog.budget import GPU_STOPS, gpu_footprint
 
@@ -951,6 +970,12 @@ def chart_power(graph: list[dict], request: dict) -> list[dict]:
         row = rows.setdefault(label, {"label": label, "watts": 0, "published": False})
         row.setdefault("estimated", False)
         row.setdefault("estimated_w", 0)
+    cpu_w, memory_w = socket_estimate(lines or [])
+    if cpu_w:
+        rows["CPU"]["estimated"] = True
+        rows["CPU"]["estimated_w"] = cpu_w
+        rows["Memory"]["estimated"] = True
+        rows["Memory"]["estimated_w"] = memory_w
     gpus = int(request.get("gpus") or 0)
     if request.get("liqid") and gpus in GPU_STOPS:
         # The size card is the GPU bar. A placed GPU nameplate stays in the published total.
@@ -967,5 +992,5 @@ def optimize(request: dict, snapshot: snap.VendorSnapshot | None = None) -> dict
         return _infeasible("The estimate request is not an object.", 1, [])
     bill = compose(snapshot if snapshot is not None else load_shelf(), request)
     if bill.get("power_graph"):
-        bill["power_graph"] = chart_power(bill["power_graph"], request)
+        bill["power_graph"] = chart_power(bill["power_graph"], request, bill.get("lines") or [])
     return bill

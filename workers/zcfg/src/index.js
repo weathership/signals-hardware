@@ -320,10 +320,14 @@ function clusterChart(step, fit, here) {
 function envelopePower(here, step, fit) {
   const graph = { CPU: 0, Memory: 0, GPU: 0, Supply: 0 };
   const seen = { CPU: false, Memory: false, GPU: false, Supply: false };
+  const estimated = { CPU: false, Memory: false, GPU: false, Supply: false };
+  const estimatedW = { CPU: 0, Memory: 0, GPU: 0, Supply: 0 };
   const solved = clusterChart(step, fit, here) || [];
   for (const row of solved) {
     graph[row.label] = row.watts;
     seen[row.label] = Boolean(row.published);
+    estimated[row.label] = Boolean(row.estimated);
+    estimatedW[row.label] = Number(row.estimated_w) || 0;
   }
   if (here.vastAllowed && (here.material === "pb" || here.material === "2pb")) {
     const vast = envelopeOption("VAST-CERES");
@@ -343,6 +347,8 @@ function envelopePower(here, step, fit) {
   if (gpuEstimate) {
     graph.GPU = 0;
     seen.GPU = false;
+    estimated.GPU = true;
+    estimatedW.GPU = gpuEstimate;
   }
   const publishedWatts = graph.CPU + graph.Memory + graph.GPU + graph.Supply;
   const chartWatts = (row) => (row.published ? row.watts : (row.estimated ? row.estimated_w || row.watts : 0));
@@ -350,8 +356,8 @@ function envelopePower(here, step, fit) {
     label,
     watts: graph[label],
     published: seen[label],
-    estimated: label === "GPU" ? Boolean(gpuEstimate) : Boolean(graph.estimated) && label === "Supply",
-    estimated_w: label === "GPU" ? gpuEstimate : 0,
+    estimated: Boolean(estimated[label]),
+    estimated_w: estimatedW[label],
   }), 0);
   return {
     watts: publishedWatts,
@@ -361,8 +367,8 @@ function envelopePower(here, step, fit) {
       label,
       watts: graph[label],
       published: seen[label],
-      estimated: label === "GPU" ? Boolean(gpuEstimate) : Boolean(graph.estimated) && label === "Supply",
-      estimated_w: label === "GPU" ? gpuEstimate : 0,
+      estimated: Boolean(estimated[label]),
+      estimated_w: estimatedW[label],
     })),
   };
 }
@@ -1196,7 +1202,7 @@ function page(answer) {
           const shown = row.estimated && row.estimated_w ? row.estimated_w : (row.published ? row.watts : (row.estimated ? row.watts : 0));
           return <Meter key={row.label} data-rack-meter={row.label} label={row.label} value={power.chartTotal ? Math.round((100 * shown) / power.chartTotal) : 0} customValue={shown ? (row.estimated && !row.published ? `estimated ${formatWatts(shown)}` : formatWatts(shown)) : "not published"} showValue={false} />;
         })}
-        <Text>CPU and memory watts are not published on the captured platforms, so a chassis or accelerator supply is not split.</Text>
+        <Text>CPU is estimated at 270 W for one Xeon 6738P, 32 cores. Memory is estimated at 80 W for 1 TB: eight 128 GB DDR5 RDIMMs at the published 10 W. The chassis supply is not split into those watts.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
       </LayerCard>
