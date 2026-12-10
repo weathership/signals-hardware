@@ -61,6 +61,14 @@ def test_the_map_sits_above_the_mosaic(monkeypatch) -> None:
     assert 'value="30"' in home
     assert 'action="/gis/isochrones"' in home
     assert "8002" not in home
+    assert home.find('id="admin-map"') < home.find('id="facility-reach"')
+    assert home.find('id="facility-reach"') < home.find('id="industry-cards"')
+    assert home.find('id="industry-cards"') < home.find('class="keep-mosaic"')
+    assert "Industrial sites" in home
+    assert 'name="facility"' in home
+    assert 'value="Elko"' in home
+    assert 'role="switch"' in home
+    assert "arcgis.netl" not in home
 
 
 def test_wms_and_facility_tiles_are_proxied(monkeypatch) -> None:
@@ -228,6 +236,64 @@ def test_a_down_router_is_not_an_empty_drive_time(monkeypatch) -> None:
             raise AssertionError("empty collection was treated as a drive time")
     finally:
         httpd.shutdown()
+
+
+def test_a_facility_toggle_limits_the_drive_time(monkeypatch) -> None:
+    asked: list[float] = []
+
+    def fake(request, timeout=60):
+        body = json.loads(request.data.decode())
+        asked.append(body["locations"][0]["lat"])
+        return _Valhalla(_ring("Elko"))
+
+    monkeypatch.setattr("signals_hardware.gis_proxy.urlopen", fake)
+    monkeypatch.setattr("signals_hardware.app._client", lambda: ReachClient())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        with urlopen(
+            f"http://127.0.0.1:{port}/gis/isochrones",
+            data=b"minutes=30&facility=Elko",
+            timeout=2,
+        ) as response:
+            body = json.loads(response.read().decode())
+        with urlopen(
+            f"http://127.0.0.1:{port}/gis/isochrones",
+            data=b"minutes=30&facility=",
+            timeout=2,
+        ) as response:
+            empty = json.loads(response.read().decode())
+    finally:
+        httpd.shutdown()
+    assert asked == [40.825]
+    assert body["features"][0]["properties"]["name"] == "Elko"
+    assert empty["features"] == []
+
+
+def test_industrial_cards_follow_the_selected_facilities(monkeypatch) -> None:
+    def fake(facilities, minutes):
+        assert [row["name"] for row in facilities] == ["Elko"]
+        assert minutes == 30
+        return 200, json.dumps(
+            {"minutes": 30, "sites": [{"name": "P&H MinePro", "within": ["Elko"]}]}
+        ).encode()
+
+    monkeypatch.setattr("signals_hardware.industry.cards_inside", fake)
+    monkeypatch.setattr("signals_hardware.app._client", lambda: ReachClient())
+    httpd = serve("127.0.0.1", 0)
+    port = httpd.server_address[1]
+    try:
+        with urlopen(
+            f"http://127.0.0.1:{port}/gis/industry",
+            data=b"minutes=30&facility=Elko",
+            timeout=2,
+        ) as response:
+            assert response.headers.get("Content-Type") == "application/json"
+            body = json.loads(response.read().decode())
+    finally:
+        httpd.shutdown()
+    assert body["sites"][0]["name"] == "P&H MinePro"
+    assert body["sites"][0]["within"] == ["Elko"]
 
 
 def test_a_drive_time_off_the_slider_is_not_a_radius(monkeypatch) -> None:

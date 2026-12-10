@@ -255,6 +255,25 @@ html[data-mode="light"] .icon-moon { display: block; }
   box-shadow: inset 0 0 0 1px var(--color-kumo-line);
   cursor: grab;
 }
+.reach-block { margin: 0 0 1.25rem; }
+.reach-block h2 { margin: 0 0 0.65rem; }
+.facility-toggles { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+.industry-status { margin: 0 0 0.75rem; color: var(--text-color-kumo-subtle); }
+.industry-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+.industry-card {
+  background: var(--color-kumo-elevated);
+  border: 1px solid var(--color-kumo-line);
+  border-radius: 12px;
+  padding: 0.85rem 1rem 1rem;
+}
+.industry-card h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+.industry-card p { margin: 0.15rem 0; }
+.industry-product { font-weight: 600; }
+.industry-what, .industry-meta, .industry-within { color: var(--text-color-kumo-subtle); }
 .keep-mosaic { column-width: 260px; column-gap: 0.75rem; }
 .keep-card {
   break-inside: avoid; margin: 0 0 0.75rem;

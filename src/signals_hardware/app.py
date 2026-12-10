@@ -460,6 +460,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/gis/isochrones":
             self._isochrones(fields)
             return
+        if path == "/gis/industry":
+            self._industry(fields)
+            return
         from signals_hardware.catalog.demand import normalize_components
 
         selected = [item for item in (fields.get("selected") or ["colfax-5"]) if item]
@@ -548,14 +551,41 @@ class Handler(BaseHTTPRequestHandler):
         if minutes not in DRIVE_MINUTES:
             self._send(404, "text/plain; charset=utf-8", b"not found\n")
             return
+        status, body = isochrone_collection(self._drive_points(fields), minutes)
+        media = "application/geo+json" if status == 200 else "text/plain; charset=utf-8"
+        self._send(status, media, body)
+
+    def _industry(self, fields: dict) -> None:
+        from signals_hardware.gis_proxy import DRIVE_MINUTES
+        from signals_hardware.industry import cards_inside
+
+        raw = (fields.get("minutes") or ["30"])[0]
+        try:
+            minutes = int(raw)
+        except ValueError:
+            self._send(404, "text/plain; charset=utf-8", b"not found\n")
+            return
+        if minutes not in DRIVE_MINUTES:
+            self._send(404, "text/plain; charset=utf-8", b"not found\n")
+            return
+        status, body = cards_inside(self._drive_points(fields), minutes)
+        media = "application/json" if status == 200 else "text/plain; charset=utf-8"
+        self._send(status, media, body)
+
+    def _drive_points(self, fields: dict) -> list[dict]:
         points = []
         try:
             points = _client().list_facilities()
         except Exception:
             points = []
-        status, body = isochrone_collection(points, minutes)
-        media = "application/geo+json" if status == 200 else "text/plain; charset=utf-8"
-        self._send(status, media, body)
+        if "facility" in fields:
+            wanted = {item for item in fields.get("facility") or [] if item}
+            points = [row for row in points if row.get("name") in wanted]
+        return [
+            row
+            for row in points
+            if row.get("latitude") is not None and row.get("longitude") is not None
+        ]
 
     def _settings_page(self, notice: str = "", error: str = "") -> bytes:
         from signals_hardware.catalog.cards import seed_types, settings_page

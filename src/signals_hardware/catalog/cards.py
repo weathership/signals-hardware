@@ -132,7 +132,7 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     import json
 
     from signals_hardware.gis import focus_envelope
-    from signals_hardware.kumo import slider
+    from signals_hardware.kumo import slider, switch, text
     from signals_hardware.shell import document
 
     note = f"<div class='cog-error'>{escape(notice)}</div>" if notice else ""
@@ -147,6 +147,17 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
         )
     mosaic_html = "".join(tiles) or "<p class='muted'>No cards for the enabled types.</p>"
     west, south, east, north = focus_envelope()
+    located = [
+        row
+        for row in (facilities or [])
+        if row.get("latitude") is not None and row.get("longitude") is not None
+    ]
+    located.sort(key=lambda row: (row.get("name") or ""))
+    toggles = []
+    for row in located:
+        label = row.get("name") or "Facility"
+        slug = "facility-" + "".join(ch.lower() if ch.isalnum() else "-" for ch in label).strip("-")
+        toggles.append(switch("facility", label, checked=True, value=label, ident=slug or "facility"))
     body = f"""
 <div class="keep-page">
   {note}
@@ -156,6 +167,15 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
       {slider("minutes", "Drive time", minimum=15, maximum=120, value=30, step=15, unit=" min")}
     </form>
     <p class="map-credit">© OpenStreetMap · Natural Earth</p>
+  </section>
+  <section id="facility-reach" class="reach-block" aria-label="Facilities">
+    {text("Facilities", variant="heading")}
+    <div class="facility-toggles">{"".join(toggles)}</div>
+  </section>
+  <section id="industry-reach" class="reach-block" aria-label="Industrial sites">
+    {text("Industrial sites", variant="heading")}
+    <p id="industry-status" class="industry-status">Checking the drive time.</p>
+    <div id="industry-cards" class="industry-cards"></div>
   </section>
   <div class="keep-mosaic" aria-label="Event cards">{mosaic_html}</div>
 </div>
@@ -281,30 +301,113 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     drive.setAttribute("aria-valuenow", String(minutes));
     return minutes;
   }}
+  var industryStatus = document.getElementById("industry-status");
+  var industryCards = document.getElementById("industry-cards");
+  function selectedFacilities() {{
+    return Array.prototype.map.call(
+      document.querySelectorAll('#facility-reach input[name="facility"]:checked'),
+      function (input) {{ return input.value; }}
+    );
+  }}
+  function queryBody(minutes) {{
+    var names = selectedFacilities();
+    var parts = ["minutes=" + encodeURIComponent(minutes)];
+    if (!names.length) parts.push("facility=");
+    names.forEach(function (name) {{ parts.push("facility=" + encodeURIComponent(name)); }});
+    return parts.join("&");
+  }}
+  function line(parent, className, value) {{
+    if (!value) return;
+    var node = document.createElement("p");
+    node.className = className;
+    node.textContent = value;
+    parent.appendChild(node);
+  }}
+  function paintSites(payload) {{
+    if (!industryCards) return;
+    industryCards.replaceChildren();
+    var sites = payload && payload.sites || [];
+    var minutes = payload && payload.minutes;
+    if (!selectedFacilities().length) {{
+      if (industryStatus) industryStatus.textContent = "Turn on a facility to see the plants inside its drive time.";
+      return;
+    }}
+    if (!sites.length) {{
+      if (industryStatus) industryStatus.textContent = "No manufacturing site is inside this drive time.";
+      return;
+    }}
+    if (industryStatus) {{
+      industryStatus.textContent = sites.length + (sites.length === 1 ? " site" : " sites") + " inside " + minutes + " min.";
+    }}
+    sites.forEach(function (site) {{
+      var card = document.createElement("article");
+      card.className = "industry-card";
+      var title = document.createElement("h3");
+      title.textContent = site.name || "Manufacturing site";
+      card.appendChild(title);
+      line(card, "industry-product", site.product);
+      line(card, "industry-what", site.what);
+      line(card, "industry-meta", [site.address, site.county].filter(Boolean).join(" · "));
+      var facts = [];
+      if (site.naics) facts.push("NAICS " + site.naics);
+      if (site.employees) facts.push(site.employees + " employees");
+      line(card, "industry-meta", facts.join(" · "));
+      if (site.within && site.within.length) line(card, "industry-within", "Inside " + site.within.join(", "));
+      industryCards.appendChild(card);
+    }});
+  }}
   function drawReach() {{
     var minutes = paintDrive();
-    if (!places.length) return;
+    var names = selectedFacilities();
     window.clearTimeout(driveTimer);
+    if (!names.length) {{
+      reach.clear();
+      paintSites({{minutes: minutes, sites: []}});
+      return;
+    }}
+    if (industryStatus) industryStatus.textContent = "Checking the drive time.";
     driveTimer = window.setTimeout(function () {{
       var mine = ++driveTicket;
+      var body = queryBody(minutes);
       fetch("/gis/isochrones", {{
         method: "POST",
         headers: {{"content-type": "application/x-www-form-urlencoded"}},
-        body: "minutes=" + minutes
+        body: body
       }}).then(function (res) {{
         return res.ok ? res.json() : null;
-      }}).then(function (body) {{
+      }}).then(function (geo) {{
         if (mine !== driveTicket) return;
         reach.clear();
-        if (!body) return;
-        var features = new ol.format.GeoJSON().readFeatures(body, {{
+        if (!geo) return;
+        reach.addFeatures(new ol.format.GeoJSON().readFeatures(geo, {{
           dataProjection: "EPSG:4326",
           featureProjection: "EPSG:3857"
-        }});
-        reach.addFeatures(features);
+        }}));
       }}).catch(function () {{}});
+      fetch("/gis/industry", {{
+        method: "POST",
+        headers: {{"content-type": "application/x-www-form-urlencoded"}},
+        body: body
+      }}).then(function (res) {{
+        return res.ok ? res.json() : null;
+      }}).then(function (payload) {{
+        if (mine !== driveTicket) return;
+        if (!payload) {{
+          if (industryCards) industryCards.replaceChildren();
+          if (industryStatus) industryStatus.textContent = "The drive time was not returned.";
+          return;
+        }}
+        paintSites(payload);
+      }}).catch(function () {{
+        if (mine !== driveTicket) return;
+        if (industryCards) industryCards.replaceChildren();
+        if (industryStatus) industryStatus.textContent = "The drive time was not returned.";
+      }});
     }}, 300);
   }}
+  document.querySelectorAll('#facility-reach input[name="facility"]').forEach(function (input) {{
+    input.addEventListener("change", drawReach);
+  }});
   if (drive) {{
     drive.addEventListener("input", drawReach);
     if (places.length) drawReach();

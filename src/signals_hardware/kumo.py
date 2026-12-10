@@ -201,14 +201,21 @@ def choices(name: str, legend: str, rows: list[tuple[str, str, bool, str]]) -> s
     )
 
 
-def switch(name: str, label: str, *, checked: bool = False) -> str:
+def switch(
+    name: str,
+    label: str,
+    *,
+    checked: bool = False,
+    value: str = "1",
+    ident: str = "",
+) -> str:
     """A Kumo switch. The checkbox sits beside its label so one tap changes it once."""
     mark = " checked" if checked else ""
-    ident = escape(name)
+    field_id = escape(ident or name)
     return (
         '<div class="sign-in-control">'
-        f'<input class="kumo-switch-hit" type="checkbox" role="switch" id="{ident}" name="{ident}" value="1"{mark}>'
-        f'<label class="kumo-switch-label" for="{ident}">'
+        f'<input class="kumo-switch-hit" type="checkbox" role="switch" id="{field_id}" name="{escape(name)}" value="{escape(value)}"{mark}>'
+        f'<label class="kumo-switch-label" for="{field_id}">'
         '<span class="kumo-switch relative inline-flex items-center border-none bg-kumo-recessed p-0 ring ring-kumo-line" aria-hidden="true">'
         '<span class="kumo-switch-thumb absolute bg-kumo-base"></span></span>'
         f'<span class="text-base font-medium text-kumo-default">{escape(label)}</span></label>'
