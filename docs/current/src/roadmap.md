@@ -116,6 +116,76 @@ Solr, HugeGraph, Helix, and Semantica are all reached through
 signals-protocol. This peer keeps the in-memory ring test until that
 package exists and a peer is announced.
 
+## What an agent can see
+
+Gaius, Hermes, and Metabot answer over signals-protocol. The facts
+they need are the ones on the screen and the ones the workflows are
+producing: the map the operator is looking at, the facilities
+switched on, the drive-time minutes, the plants inside those
+polygons, and the workflow runs behind the inventory. Today a turn
+can name a peer and a capability. It can hand that peer a prompt. It
+cannot hand that peer the viewport or the plants.
+
+Cloudflare's Analytics GraphQL API is the shape to copy, not the
+schema. A client selects fields. The service compiles the selection
+and returns only those fields. Every field in our selection is an
+IRI in the ontology, so a peer can tell a facility from a plant from
+a workflow run without a private vocabulary.
+
+HyperGraphQL is that selection, already grounded. Version 3.0.1 is
+Apache 2.0. A schema names each type and field with an IRI. A query
+is a GraphQL selection. The server compiles it to SPARQL, federates
+by service to a SPARQL endpoint or to another HyperGraphQL server,
+and answers in JSON-LD. That is the compiler. It speaks HTTP, it
+stores RDF, and it is not a gRPC service. Putting a GraphQL document
+in `Complete` or in `ServerQuery.query` would hide the schema from
+reflection and would leave the SHACL shapes already on the wire
+unused.
+
+The lattice can carry the same selection without adopting that
+server. An additive service in signals-protocol takes a selection of
+IRIs plus the viewport, and returns a bounded JSON-LD document. The
+viewport is an argument, refreshed with the turn: center, zoom,
+extent, drive-time minutes, and the facilities switched on. It is
+not a stored individual. Facilities, plants inside the drive time,
+and workflow runs are the individuals the selection returns. The
+SHACL Core subset already in `zndx.engine.v1` is the constraint
+language for those shapes. The serving engine compiles the
+selection. Semantica's SPARQL route is one compiler target when that
+peer is announced. Helix's query route is another. When neither is
+announced, this peer answers from the facilities, the plants, and
+the workflow runs it already holds.
+
+HugeGraph stays the placement half. Its PD proto names graphs,
+spaces, partitions, and stores. It does not select instance data.
+The hybrid is that placement service beside this selection service.
+A HugeGraph cluster can store the graph. It is not required for a
+peer to answer the selection.
+
+```d2
+direction: right
+
+agent: Gaius, Hermes, Metabot
+selection: Selection\nIRIs and viewport
+engine: Serving engine
+shacl: SHACL shapes
+sparql: Semantica SPARQL\nwhen announced
+helix: Helix query\nwhen announced
+held: Facilities, plants,\nworkflow runs
+placement: Graph placement\nHugeGraph PD shape
+
+agent -> selection
+selection -> engine
+engine -> shacl: valid individuals
+engine -> sparql
+engine -> helix
+engine -> held
+placement -> engine: where the graph lives
+```
+
+Gaius, Hermes, and Metabot call the same selection. An absent
+backend is an empty part of the answer. The turn still completes.
+
 ## Vision at the hub and at the forward cluster
 
 A vision system is part of what we provide with an inventory hub
