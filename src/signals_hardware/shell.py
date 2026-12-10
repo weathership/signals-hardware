@@ -156,6 +156,34 @@ form:has(input[name="provider"][value="fusionauth"]:checked) .auth-panel[data-pr
 .card h2 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 pre.card { overflow: auto; font-size: 0.78rem; }
 .chrome-right { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; }
+.ask-panel {
+  position: fixed; z-index: 40; top: 3.2rem; right: 0.75rem; bottom: 0.75rem;
+  width: min(24rem, calc(100vw - 1.5rem));
+  display: flex; flex-direction: column;
+  background: var(--color-kumo-base);
+  border: 1px solid var(--color-kumo-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+.ask-panel[hidden] { display: none; }
+.ask-head, .waffle-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--color-kumo-line); }
+.ask-head h2, .waffle-head span { margin: 0; font-size: 0.95rem; flex: 1; }
+.ask-context, .waffle-empty { margin: 0; color: var(--text-color-kumo-subtle); font-size: 0.78rem; }
+.ask-log { flex: 1; overflow: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.55rem; }
+.ask-turn { margin: 0; white-space: pre-wrap; }
+.ask-turn.user { color: var(--text-color-kumo-strong); }
+.ask-compose { display: flex; gap: 0.4rem; padding: 0.65rem; border-top: 1px solid var(--color-kumo-line); }
+.ask-compose textarea { flex: 1; resize: vertical; min-height: 2.6rem; }
+.waffle-rail {
+  position: fixed; z-index: 40; top: 3.2rem; right: 0.75rem; width: min(18rem, calc(100vw - 1.5rem));
+  background: var(--color-kumo-base); border: 1px solid var(--color-kumo-line); border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+.waffle-rail[hidden] { display: none; }
+.waffle-list { list-style: none; margin: 0; padding: 0.35rem 0 0.6rem; }
+.waffle-list a { display: block; padding: 0.45rem 0.85rem; color: inherit; text-decoration: none; }
+.waffle-list a:hover { background: var(--color-kumo-elevated); }
+.waffle-empty { padding: 0.35rem 0.85rem 0.75rem; }
 .chrome-icon {
   display: flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; border-radius: 6px;
@@ -424,6 +452,93 @@ def app_page_body(
 """
 
 
+_ASK = """<script>
+(function () {
+  var session = "";
+  var busy = false;
+  function $(id) { return document.getElementById(id); }
+  function setAsk(on) {
+    var panel = $("ask-panel");
+    var btn = $("ask-toggle");
+    if (!panel) return;
+    panel.hidden = !on;
+    if (btn) { btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
+    var ctx = $("ask-context");
+    if (ctx) ctx.textContent = "Looking at " + location.pathname;
+    if (on) { var waffle = $("waffle-rail"); if (waffle) waffle.hidden = true; }
+    if (on && $("ask-input")) $("ask-input").focus();
+  }
+  function line(role, text) {
+    var node = document.createElement("p");
+    node.className = "ask-turn " + role;
+    node.textContent = text;
+    $("ask-log").appendChild(node);
+    node.scrollIntoView();
+  }
+  var askBtn = $("ask-toggle");
+  if (askBtn) askBtn.addEventListener("click", function () { setAsk($("ask-panel").hidden); });
+  var closeAsk = $("ask-close");
+  if (closeAsk) closeAsk.addEventListener("click", function () { setAsk(false); });
+  var newer = $("ask-new");
+  if (newer) newer.addEventListener("click", function () {
+    session = "";
+    var log = $("ask-log");
+    if (log) log.replaceChildren();
+  });
+  var form = $("ask-form");
+  if (form) form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (busy) return;
+    var input = $("ask-input");
+    var text = (input.value || "").trim();
+    if (!text) return;
+    if (!session) session = Math.random().toString(16).slice(2) + Date.now().toString(16);
+    input.value = "";
+    line("user", text);
+    busy = true;
+    var body = "session=" + encodeURIComponent(session) + "&page=" + encodeURIComponent(location.pathname) + "&text=" + encodeURIComponent(text);
+    fetch("/agent/turn", {method: "POST", headers: {"content-type": "application/x-www-form-urlencoded"}, body: body})
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (payload) {
+        line("assistant", payload && payload.text ? payload.text : "The engine did not answer.");
+      })
+      .catch(function () { line("assistant", "The engine did not answer."); })
+      .then(function () { busy = false; });
+  });
+  function setWaffle(on) {
+    var rail = $("waffle-rail");
+    var btn = $("waffle-toggle");
+    if (!rail) return;
+    rail.hidden = !on;
+    if (btn) { btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
+    if (!on) return;
+    setAsk(false);
+    fetch("/federation").then(function (res) { return res.ok ? res.json() : {apps: []}; }).then(function (payload) {
+      var list = $("waffle-list");
+      var empty = $("waffle-empty");
+      list.replaceChildren();
+      var apps = payload && payload.apps || [];
+      empty.hidden = apps.length > 0;
+      apps.forEach(function (app) {
+        var item = document.createElement("li");
+        var link = document.createElement("a");
+        link.href = app.url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = app.name || app.url;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    }).catch(function () { $("waffle-empty").hidden = false; });
+  }
+  var waffleBtn = $("waffle-toggle");
+  if (waffleBtn) waffleBtn.addEventListener("click", function () { setWaffle($("waffle-rail").hidden); });
+  var waffleClose = $("waffle-close");
+  if (waffleClose) waffleClose.addEventListener("click", function () { setWaffle(false); });
+})();
+</script>"""
+
+
 def document(*, title: str, active: str, body: str, extra_head: str = "") -> str:
     """Full page. ``active`` is inventory, vendors, facilities, procurement, or configurations."""
     inv = "active" if active == "inventory" else ""
@@ -453,6 +568,24 @@ def document(*, title: str, active: str, body: str, extra_head: str = "") -> str
       <a href="/configurations" class="{conf}">Configurations</a>
     </nav>
     <div class="chrome-right">
+      <button type="button" id="waffle-toggle" class="chrome-icon" aria-label="Federated apps" aria-pressed="false" title="Federated apps">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+          <circle cx="5" cy="5" r="1.7" fill="currentColor"/>
+          <circle cx="12" cy="5" r="1.7" fill="currentColor"/>
+          <circle cx="19" cy="5" r="1.7" fill="currentColor"/>
+          <circle cx="5" cy="12" r="1.7" fill="currentColor"/>
+          <circle cx="12" cy="12" r="1.7" fill="currentColor"/>
+          <circle cx="19" cy="12" r="1.7" fill="currentColor"/>
+          <circle cx="5" cy="19" r="1.7" fill="currentColor"/>
+          <circle cx="12" cy="19" r="1.7" fill="currentColor"/>
+          <circle cx="19" cy="19" r="1.7" fill="currentColor"/>
+        </svg>
+      </button>
+      <button type="button" id="ask-toggle" class="chrome-icon" aria-label="Ask" aria-pressed="false" title="Ask">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.2L5 19.6V16H6a2 2 0 0 1-2-2V5zm3.2 3.25h9.6v1.3H7.2V8.25zm0 3.1h6.8v1.3H7.2v-1.3z"/>
+        </svg>
+      </button>
       <button type="button" id="mode-toggle" class="chrome-icon" aria-label="Switch to light" title="Switch to light">
         <svg class="icon-sun" viewBox="0 0 256 256" width="16" height="16" aria-hidden="true" focusable="false">
           <path fill="currentColor" d="M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z"/>
@@ -468,10 +601,30 @@ def document(*, title: str, active: str, body: str, extra_head: str = "") -> str
       </a>
     </div>
   </header>
+  <aside id="waffle-rail" class="waffle-rail" hidden>
+    <div class="waffle-head"><span>Federation</span>
+      <button type="button" id="waffle-close" class="chrome-icon" aria-label="Close">×</button>
+    </div>
+    <ul id="waffle-list" class="waffle-list"></ul>
+    <p id="waffle-empty" class="waffle-empty">No peers advertising a primary UI.</p>
+  </aside>
+  <aside class="ask-panel" id="ask-panel" hidden>
+    <header class="ask-head">
+      <div><h2>Ask</h2><p class="ask-context" id="ask-context">Looking at this page</p></div>
+      <button type="button" id="ask-new" class="chrome-icon" aria-label="New conversation" title="New">+</button>
+      <button type="button" id="ask-close" class="chrome-icon" aria-label="Close">×</button>
+    </header>
+    <div class="ask-log" id="ask-log"></div>
+    <form class="ask-compose" id="ask-form">
+      <textarea id="ask-input" rows="3" placeholder="Ask about what you are looking at…"></textarea>
+      <button type="submit" class="chrome-icon" id="ask-send" aria-label="Send" title="Send">→</button>
+    </form>
+  </aside>
   <main class="shell-main">
     {body}
   </main>
   {_APPEARANCE}
+  {_ASK}
 </body>
 </html>
 """

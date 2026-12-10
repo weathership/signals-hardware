@@ -135,7 +135,13 @@ def build_engine(
         announce = _flag("SIGNALS_ENGINE_ANNOUNCE", True)
     if directory is None:
         directory = _flag("SIGNALS_ENGINE_DIRECTORY", False)
-    hooks = EngineHooks(surfaces=lambda: surface_probe(identity), native=tuple(native))
+    from signals_hardware.agent_session import complete_turn
+
+    hooks = EngineHooks(
+        surfaces=lambda: surface_probe(identity),
+        complete=complete_turn,
+        native=tuple(native),
+    )
     return signals_engine.LatticeEngine(
         identity,
         hooks,

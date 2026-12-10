@@ -369,6 +369,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, "text/html; charset=utf-8", self._landing_page())
             return
+        if path == "/federation":
+            self._federation()
+            return
         if path == "/settings/authentication/sign-in":
             if urlparse(self.path).query:
                 self._send(404, "text/plain; charset=utf-8", b"not found\n")
@@ -457,6 +460,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or "0")
         fields = parse_qs(self.rfile.read(length).decode(), keep_blank_values=True)
+        if path == "/agent/turn":
+            self._agent_turn(fields)
+            return
         if path == "/gis/isochrones":
             self._isochrones(fields)
             return
@@ -512,6 +518,71 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", page(extra=f"<p>{escape(str(exc))}</p>"))
             return
         self._send(404, "text/plain; charset=utf-8", b"not found\n")
+
+    def _agent_turn(self, fields: dict) -> None:
+        import json
+
+        from signals_engine.client import complete
+        from signals_engine.types import CompletionRequest
+        from signals_hardware.client import _target
+
+        text = (fields.get("text") or [""])[0].strip()
+        session = (fields.get("session") or [""])[0].strip()
+        page = (fields.get("page") or ["/"])[0].strip() or "/"
+        if not text:
+            self._send(400, "application/json", b'{"error":"empty"}\n')
+            return
+        try:
+            result = complete(
+                _target(),
+                CompletionRequest(
+                    capability="instruct",
+                    prompt=text,
+                    messages_json=json.dumps({"session": session, "page": page}),
+                    max_tokens=1024,
+                    temperature=0.2,
+                ),
+                timeout=70,
+            )
+        except Exception:
+            self._send(502, "application/json", b'{"error":"engine"}\n')
+            return
+        body = json.dumps(
+            {"session": session, "text": result.text, "model": result.model}
+        ).encode()
+        self._send(200, "application/json", body)
+
+    def _federation(self) -> None:
+        import json
+
+        from signals_engine.client import server_query
+        from signals_engine.wire.zndx.engine.v1 import engine_pb2
+        from signals_hardware.client import _target
+
+        apps: list[dict] = []
+        try:
+            peers = server_query(_target(), engine_pb2.SERVER_QUERY_KIND_PEERS, timeout=2)
+        except Exception:
+            peers = None
+        if peers is not None:
+            for peer in peers.peers:
+                target = (peer.target or "").strip()
+                if not target or target.startswith("127.") or "localhost" in target:
+                    continue
+                try:
+                    surfaces = server_query(
+                        target, engine_pb2.SERVER_QUERY_KIND_SURFACES, timeout=1.5
+                    )
+                except Exception:
+                    continue
+                for surface in surfaces.surfaces:
+                    url = (surface.url or "").strip()
+                    if surface.kind != "primary" or not url:
+                        continue
+                    if "127.0.0.1" in url or "localhost" in url:
+                        continue
+                    apps.append({"name": peer.project or "peer", "url": url})
+        self._send(200, "application/json", json.dumps({"apps": apps}).encode())
 
     def _landing_page(self) -> bytes:
         from signals_hardware.catalog.cards import landing_page, mosaic, seed_types
