@@ -8,7 +8,9 @@ def test_unbudgeted_options_share_the_extra_racks() -> None:
     assert "function extraRackFill" in text
     assert "function footprintOptions" in text
     assert "(selected / available) * extraRacks" in text
-    assert "a share can be part of a rack" in text
+    assert "here.gpus / gpuMax" in text
+    assert "here.cxl / cxlMax" in text
+    assert "A share can be part of a rack." in text
 
 
 def test_the_phone_page_uses_the_same_stops() -> None:

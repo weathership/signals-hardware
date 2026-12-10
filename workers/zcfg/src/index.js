@@ -166,15 +166,20 @@ function darkStops(step) {
 
 function footprintOptions(here, step, material) {
   const options = [];
-  const add = (id, on, enabled) => { if (enabled) options.push({ id, on: Boolean(on) }); };
-  add("weathership", here.weathership, true);
+  const add = (id, weight, enabled) => { if (enabled) options.push({ id, weight: Math.min(1, Math.max(0, weight)) }); };
+  add("weathership", here.weathership ? 1 : 0, true);
   for (const slug of ["awc", "base", "cai", "efm", "cfm", "csa", "csm"]) {
-    add(slug, here[slug], clouderaEnabled(slug, step, Boolean(here.base)));
+    add(slug, here[slug] ? 1 : 0, clouderaEnabled(slug, step, Boolean(here.base)));
   }
-  for (const [slug] of RLC) add(`rlc:${slug}`, here.rlc === slug, rlcEnabled(slug, step));
-  for (const [slug] of CIQ) add(slug, here[slug], true);
-  add("vast", here.vastAllowed, material === "pb" || material === "2pb");
-  add("ddn", here.ddn, material === "2pb");
+  const rlcOpen = RLC.some(([slug]) => rlcEnabled(slug, step));
+  add("rlc", here.rlc && rlcEnabled(here.rlc, step) ? 1 : 0, rlcOpen);
+  for (const [slug] of CIQ) add(slug, here[slug] ? 1 : 0, true);
+  add("appliance", here.vastAllowed || here.ddn ? 1 : 0, material === "pb" || material === "2pb");
+  add("liqid", here.liqid ? 1 : 0, true);
+  const gpuMax = GPU_STOPS[GPU_STOPS.length - 1];
+  const cxlMax = CXL_STOPS[CXL_STOPS.length - 1];
+  add("gpus", here.liqid && here.gpus ? here.gpus / gpuMax : 0, true);
+  add("cxl", here.liqid && here.cxl ? here.cxl / cxlMax : 0, true);
   return options;
 }
 
@@ -1172,7 +1177,7 @@ function page(answer) {
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
   const shares = footprintOptions(here, step, material);
-  const selectedShares = shares.filter((row) => row.on).length;
+  const selectedShares = shares.reduce((sum, row) => sum + row.weight, 0);
   const extraFill = extraRackFill(selectedShares, shares.length, dark.length);
   const power = envelopePower(here, step, fit);
   const projection = selectionProjection(step, here, answer);
@@ -1260,7 +1265,7 @@ function page(answer) {
         })}
         <Text>CPU and memory follow the median processor and DIMM in the discovered inventory. A new part moves the estimate. The chassis supply is not split into those watts.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
-        {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet. {shares.length ? `${selectedShares} of ${shares.length} unbudgeted options fill ${Number.isInteger(extraFill) ? extraFill : extraFill.toFixed(1)} of ${dark.length} extra racks. Each available option is one share, and a share can be part of a rack. This does not change the power.` : ""}</Text> : null}
+        {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet. {shares.length ? `${Number.isInteger(selectedShares) ? selectedShares : selectedShares.toFixed(1)} of ${shares.length} unbudgeted options fill ${Number.isInteger(extraFill) ? extraFill : extraFill.toFixed(1)} of ${dark.length} extra racks. Liqid at ${GPU_STOPS[GPU_STOPS.length - 1]} GPUs and CXL at ${CXL_STOPS[CXL_STOPS.length - 1]}, with every other available option on, fills them. A share can be part of a rack. This does not change the power.` : ""}</Text> : null}
       </LayerCard>
       <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
         <Text as="h2" bold>Composable</Text>
