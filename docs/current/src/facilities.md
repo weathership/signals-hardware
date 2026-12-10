@@ -39,6 +39,36 @@ inside the ring. The cache key is the facility name and its
 coordinates. A later slider position filters that cache. Restarting
 the admin drops it.
 
+## Ask
+
+Ask can list the facilities on the map, look up airports near a place,
+and publish a facility at one of those airports. Those actions are
+tools. The agent reads the tool descriptions and chooses which to
+call. Nothing in the session watches for a fixed sentence.
+
+```d2
+direction: right
+
+ask: Ask
+harness: Ask harness
+mcp: Facility tools
+airports: Airport lookup
+store: Facility records
+
+ask -> harness: operator text
+harness -> mcp: tool list and calls
+mcp -> airports: find airports
+mcp -> store: list and create
+```
+
+A facility is created only from an airport identifier the lookup
+returned in that session. The coordinates are the published airport
+point. The create tool has no latitude or longitude argument.
+
+Archiving a facility is not one of the tools. A request to remove a
+facility does not change the stored row. The plan for that is on the
+roadmap.
+
 A card carries the name, address, county, NAICS code, NAICS
 description, product, and employee count from that service, plus the
 list of our facilities whose current ring contains the point.

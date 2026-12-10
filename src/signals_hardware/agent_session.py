@@ -1,7 +1,8 @@
 """ACP-style dialog session for the admin Ask panel.
 
-A session is a transcript plus one model call per turn. The engine serves
-the turn on ``Engine/Complete``. The model is the Cerebras chat API. The
+A session is a transcript. Each turn the harness shows the model the
+facility MCP tools and runs the calls it chooses. The engine serves the
+turn on ``Engine/Complete``. The model is the Cerebras chat API. The
 browser never sees that address or the key.
 """
 
@@ -16,10 +17,14 @@ from urllib.request import Request, urlopen
 
 from signals_engine.types import Completion, CompletionRequest
 
+from signals_hardware.facility_mcp import FacilityMcp
+
 _SYSTEM = (
     "You are the Hardware Ask panel. The operator is looking at one page "
     "of the hardware admin. Answer from that page and from what they ask. "
-    "Do not invent watts, prices, chassis, or inventory. Reply in concise markdown."
+    "You have tools. Their descriptions say what they can do. "
+    "Do not invent watts, prices, chassis, inventory, or coordinates. "
+    "Reply in concise markdown."
 )
 _BASE = "https://api.cerebras.ai/v1"
 _lock = threading.Lock()
@@ -46,23 +51,9 @@ def turn(session: str, text: str, page: str) -> Completion:
             finish_reason="error",
             fulfilled_by="signals-hardware",
         )
-    from signals_hardware.facility_offer import offer_turn, split_facility
+    from signals_hardware.ask_harness import run
+    from signals_hardware.facility_offer import split_facility
 
-    offered = offer_turn(session, text)
-    if offered is not None:
-        visible, _created = split_facility(offered)
-        with _lock:
-            stored = _sessions.setdefault(session, [])
-            stored.append({"role": "user", "content": text})
-            stored.append({"role": "assistant", "content": visible})
-            del stored[:-40]
-        return Completion(
-            text=offered,
-            model="",
-            latency_ms=(time.perf_counter() - started) * 1000,
-            finish_reason="stop",
-            fulfilled_by="signals-hardware",
-        )
     with _lock:
         history = list(_sessions.get(session) or [])
     system = _SYSTEM
@@ -71,38 +62,30 @@ def turn(session: str, text: str, page: str) -> Completion:
     messages = [{"role": "system", "content": system}]
     messages.extend(history)
     messages.append({"role": "user", "content": text})
-    body = json.dumps(
-        {
-            "model": _model(),
-            "messages": messages,
-            "max_tokens": 1024,
-            "temperature": 0.2,
-            "reasoning_effort": "low",
-        }
-    ).encode()
-    request = Request(
-        f"{_BASE}/chat/completions",
-        data=body,
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-    )
-    with urlopen(request, timeout=60) as response:
-        payload = json.loads(response.read().decode())
-    choice = (payload.get("choices") or [{}])[0]
-    message = choice.get("message") or {}
-    reply = message.get("content") or ""
-    usage = payload.get("usage") or {}
+
+    def post(body: dict) -> dict:
+        request = Request(
+            f"{_BASE}/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        )
+        with urlopen(request, timeout=60) as response:
+            return json.loads(response.read().decode())
+
+    reply = run(session, messages, model=_model(), mcp=_facilities(), post=post)
+    visible, _created = split_facility(reply.text)
     with _lock:
         stored = _sessions.setdefault(session, [])
         stored.append({"role": "user", "content": text})
-        stored.append({"role": "assistant", "content": reply})
+        stored.append({"role": "assistant", "content": visible})
         del stored[:-40]
     return Completion(
-        text=reply,
-        model=str(payload.get("model") or _model()),
-        prompt_tokens=int(usage.get("prompt_tokens") or 0),
-        completion_tokens=int(usage.get("completion_tokens") or 0),
+        text=reply.text,
+        model=reply.model,
+        prompt_tokens=reply.prompt_tokens,
+        completion_tokens=reply.completion_tokens,
         latency_ms=(time.perf_counter() - started) * 1000,
-        finish_reason=str(choice.get("finish_reason") or "stop"),
+        finish_reason=reply.finish_reason,
         fulfilled_by="signals-hardware",
     )
 
@@ -126,3 +109,15 @@ def complete_turn(request: CompletionRequest) -> Completion:
 def clear_sessions() -> None:
     with _lock:
         _sessions.clear()
+
+
+_mcp: FacilityMcp | None = None
+_mcp_lock = threading.Lock()
+
+
+def _facilities() -> FacilityMcp:
+    global _mcp
+    with _mcp_lock:
+        if _mcp is None:
+            _mcp = FacilityMcp()
+        return _mcp

@@ -35,6 +35,7 @@ dev = [
 [project.scripts]
 signals-hardware = "signals_hardware.app:main"
 signals-hardware-engine = "signals_hardware.engine:main"
+signals-hardware-mcp = "signals_hardware.facility_mcp:main"
 
 [build-system]
 requires = ["setuptools>=77", "wheel"]

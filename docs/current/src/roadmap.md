@@ -174,7 +174,9 @@ capability itself is on the lattice.
 ## Archiving a facility
 
 Asking Ask to remove a facility does nothing to the stored row today.
-The words go to the dialog model. The facility stays live, stays on
+Ask can list facilities, look up airports, and create a facility,
+because those are tools with descriptions. Archive is not a tool, so
+the model cannot archive a row. The facility stays live, stays on
 the toggles, and stays in the drive-time query. The identifier of a
 facility created from an airport is `signals-hardware:facility:` plus
 a slug of the display name. A second live facility with that same
