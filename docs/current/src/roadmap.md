@@ -115,3 +115,58 @@ the service when the peer is absent from the lattice.
 Solr, HugeGraph, Helix, and Semantica are all reached through
 signals-protocol. This peer keeps the in-memory ring test until that
 package exists and a peer is announced.
+
+## Vision at the hub and at the forward cluster
+
+A vision system is part of what we provide with an inventory hub
+facility and with a forward-deployed cluster. It is not a separate
+product bolted on after the racks are placed. The same capability
+covers two kinds of operations, and it is present in both places.
+
+Site operations are the grounds. At a hub that is the gate, the yard,
+and receiving: freight and people meeting the facility. At a forward
+cluster that is the site around the deployed system: the approach,
+the enclosure, and the way the cluster sits on the ground. Internal
+operations are the floor. At a hub that is the aisles and the
+hardware staged before it ships. At a forward cluster that is the
+interior of the deployment: racks, chassis, and the work of keeping
+them running.
+
+```d2
+direction: down
+
+hub: Inventory hub facility {
+  hub-site: Site operations\ngate, yard, receiving
+  hub-floor: Internal operations\naisles and staged hardware
+}
+cluster: Forward-deployed cluster {
+  cluster-site: Site operations\napproach and enclosure
+  cluster-floor: Internal operations\nracks and chassis
+}
+vision: Vision capability\nsignals-protocol
+engine: Engine
+
+hub.hub-site -> vision
+hub.hub-floor -> vision
+cluster.cluster-site -> vision
+cluster.cluster-floor -> vision
+vision -> engine: announced with the facility\nor with the cluster
+```
+
+The pictures belong to the facility or to the cluster that produced
+them. The engine announces the capability with that asset. A peer
+reads it through signals-protocol. The capability name is the
+ability, not a camera vendor, and a peer does not dial a private
+video address. A hub or a cluster that has not announced the
+capability does not offer it.
+
+The facility point and the placed bill stay the record of where the
+site is and what hardware was deployed. Vision does not invent a
+part, a watt, or a chassis the catalog did not publish. An operator
+reads the operational picture beside that record: the drive-time
+ring and the industrial cards say what is around the site, and the
+vision capability says what the site and the floor are doing.
+
+A later graph contract can hold a sighting as a fact about a
+facility, a rack, or a chassis. That link waits until the vision
+capability itself is on the lattice.

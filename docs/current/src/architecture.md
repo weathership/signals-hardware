@@ -5,8 +5,10 @@ map services under the admin, and the workflow platforms that keep
 the catalog and the inventory current. Solid boxes are in service.
 Dashed boxes are the lattice capabilities on the
 [Roadmap](../roadmap.md): a spatial and graph contract in
-signals-protocol, with Solr and HugeGraph behind it, and Helix and
-Semantica only when the lattice announces those peers.
+signals-protocol, with Solr and HugeGraph behind it, Helix and
+Semantica only when the lattice announces those peers, and vision
+for site and internal operations at an inventory hub and at a
+forward-deployed cluster.
 
 ```d2
 direction: down
@@ -55,6 +57,7 @@ future: Lattice capabilities {
   huge: HugeGraph\ngraph placement
   helix: Helix\nREST mapped to gRPC\nwhen announced
   semantica: Semantica\nREST mapped to gRPC\nwhen announced
+  vision: Vision\nsite and internal operations\nat hubs and forward clusters
 }
 
 sign-in.github -> surfaces.zcfg
@@ -83,12 +86,14 @@ future.contract -> future.solr
 future.contract -> future.huge
 future.contract -> future.helix
 future.contract -> future.semantica
+peer.engine -> future.vision: with a hub\nor a forward cluster
 
 future.contract.style.stroke-dash: 4
 future.solr.style.stroke-dash: 4
 future.huge.style.stroke-dash: 4
 future.helix.style.stroke-dash: 4
 future.semantica.style.stroke-dash: 4
+future.vision.style.stroke-dash: 4
 ```
 
 A configuration is a path. The path is parsed into a demand. The
