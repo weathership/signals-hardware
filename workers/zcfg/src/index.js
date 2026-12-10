@@ -1062,11 +1062,23 @@ function lineupDocument(step, here, fit) {
         <Brand />
         <div className="mt-3"><Link href={back}>Configuration</Link></div>
         <Text as="h2" bold>{step.title}</Text>
-        <Text>Follow the layer you want to inspect.</Text>
-        <div className="mt-3 flex flex-col gap-2">
-          <LinkButton href={open(["software"])} variant={layer === "software" ? "primary" : "secondary"}>Software</LinkButton>
-          <LinkButton href={open(["hardware"])} variant={layer === "hardware" ? "primary" : "secondary"}>Hardware</LinkButton>
-          <LinkButton href={open(["resources"])} variant={layer === "resources" ? "primary" : "secondary"}>Resources</LinkButton>
+        <Text>What this configuration already includes.</Text>
+        <div className="mt-3 flex flex-col gap-4">
+          <div>
+            <Text bold>Software layer</Text>
+            <Text>{picked.length ? `${picked.length} selected. ${picked.map((row) => row.label).join(", ")}.` : "No software products are selected."}</Text>
+            <div className="mt-2"><LinkButton href={open(["software"])} variant={layer === "software" ? "primary" : "secondary"}>Details</LinkButton></div>
+          </div>
+          <div>
+            <Text bold>Hardware layer</Text>
+            <Text>{`${racks.filter((key) => key !== "allowance").length} budgeted ${racks.filter((key) => key !== "allowance").length === 1 ? "rack" : "racks"}. ${lines.reduce((sum, row) => sum + row.quantity, 0)} systems. ${lines.reduce((sum, row) => sum + row.quantity * (row.rack_u || 0), 0)}U${lines.some((row) => row.power_w) ? `. ${formatWatts(lines.reduce((sum, row) => sum + row.quantity * (row.power_w || 0), 0))} published.` : "."}`}</Text>
+            <div className="mt-2"><LinkButton href={open(["hardware"])} variant={layer === "hardware" ? "primary" : "secondary"}>Details</LinkButton></div>
+          </div>
+          <div>
+            <Text bold>Resources layer</Text>
+            <Text>{power.watts ? `Published supply ${formatWatts(power.watts)}.` : "No published supply."} {power.graph.filter((row) => row.estimated && row.estimated_w).map((row) => `${row.label} estimated ${formatWatts(row.estimated_w)}.`).join(" ")}</Text>
+            <div className="mt-2"><LinkButton href={open(["resources"])} variant={layer === "resources" ? "primary" : "secondary"}>Details</LinkButton></div>
+          </div>
         </div>
       </LayerCard>
       {layer === "software" ? <LayerCard className="p-4" style={panel}>
@@ -1075,7 +1087,7 @@ function lineupDocument(step, here, fit) {
         <div className="mt-3 flex flex-col gap-4">
           {softwareGroups.length ? softwareGroups.map((group) => <div key={group.id}>
             <Text bold>{group.label}</Text>
-            <Text>{group.products.map((row) => row.label).join(", ")}</Text>
+            {group.products.map((row) => <Text key={row.id}>{row.label}. {row.value}</Text>)}
             <div className="mt-2">
               <LinkButton href={open(["software", group.id])} variant={softwareGroup && softwareGroup.id === group.id ? "primary" : "secondary"}>Details</LinkButton>
             </div>
@@ -1088,6 +1100,7 @@ function lineupDocument(step, here, fit) {
           {softwareGroup.products.map((row) => <div key={row.id}>
             <Text bold>{row.label}</Text>
             <Text>{row.value}</Text>
+            {(row.features || []).map((feature) => <Text key={feature}>{feature}</Text>)}
             <div className="mt-2">
               <LinkButton href={open(["software", softwareGroup.id, row.id])} variant={softwareProduct && softwareProduct.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
             </div>
@@ -1096,6 +1109,8 @@ function lineupDocument(step, here, fit) {
       </LayerCard> : null}
       {softwareProduct ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{softwareProduct.label}</Text>
+        <Text>{softwareProduct.value}</Text>
+        {(softwareProduct.features || []).map((feature) => <Text key={feature}>{feature}</Text>)}
         <Text>{softwareProduct.note}</Text>
         <Text>Not on the hardware bill.</Text>
         {String(softwareProduct.url || "").startsWith("http") ? <div className="mt-3"><Link href={softwareProduct.url} target="_blank" rel="noopener noreferrer">{softwareProduct.label} product page</Link></div> : null}

@@ -12,118 +12,135 @@
       "group": "weathership",
       "label": "Weathership",
       "value": "Support at every stop. Not a Cloudera subscription.",
+      "features": ["Available at every budget stop.", "A support choice, not a Cloudera product.", "Not on the hardware bill."],
       "note": "Support toggle at every stop. Not a Cloudera subscription and not on the hardware bill.",
       "url": "https://www.cloudera.com/products/pricing.html"
     },
     "awc": {
       "group": "cloudera",
       "label": "AWC",
-      "value": "Opens at one million. Does not require CDP Base.",
-      "note": "Opens at the one million supported stop. On-premises rate is not published.",
+      "value": "Warehouse, Spark pipelines, and AI on the analytic workloads.",
+      "features": ["Data Warehouse: a self-service warehouse.", "Data Engineering: Spark pipelines.", "AI: an accelerator in addition to Base."],
+      "note": "Opens at the one million supported stop. Does not require CDP Base. On-premises rate is not published.",
       "url": "https://www.cloudera.com/products/pricing.html"
     },
     "base": {
       "group": "cloudera",
       "label": "CDP Base",
-      "value": "Opens at one million. The user selects it.",
+      "value": "Iceberg, Ozone or HDFS, SDX, Ranger, and Atlas.",
+      "features": ["Iceberg tables.", "Ozone or HDFS for the file and object layer.", "SDX with Ranger and Atlas for policy and lineage."],
       "note": "Opens at the one million supported stop. The user selects it. AWC does not require it. On-premises rate is not published.",
       "url": "https://www.cloudera.com/products/pricing.html"
     },
     "cai": {
       "group": "cloudera",
       "label": "CAI",
-      "value": "Inference gateway. Requires CDP Base.",
-      "note": "Toggles when inference is available. Requires CDP Base. On-premises rate is not published.",
+      "value": "Build, deploy, and govern ML, generative, and agentic AI.",
+      "features": ["AI Workbench for exploration, training, and notebooks.", "Studios and Assistants, from low-code to full-code.", "Inference service with autoscaling, monitoring, and NVIDIA NIM.", "Applied ML Prototypes as production reference solutions."],
+      "note": "Toggles when inference is available. Requires CDP Base. On-premises rate is not published. In this configuration it is the gateway that can serve a model to Cloudera or Weathership.",
       "url": "https://www.cloudera.com/products/enterprise-ai/ai.html"
     },
     "efm": {
       "group": "cloudera",
       "label": "EFM",
-      "value": "Edge Management. Opens above two million and requires CDP Base.",
+      "value": "Collect and process data at the edge.",
+      "features": ["MiNiFi Java agents and low-footprint MiNiFi C++ agents.", "One hub to author, deploy, and monitor edge flows.", "Low-code design with NiFi processors.", "Edge flow lifecycle for data that feeds real-time use."],
       "note": "Edge Management application. Opens above two million and requires CDP Base. On-premises rate is not published.",
       "url": "https://www.cloudera.com/products/data-in-motion/edge-management.html"
     },
     "cfm": {
       "group": "operators",
       "label": "CFM",
-      "value": "Flow Management. Opens at three million. Does not require CDP Base.",
+      "value": "Apache NiFi and NiFi Registry on Kubernetes.",
+      "features": ["Deploys NiFi clusters and NiFi Registry.", "Scales with the Horizontal Pod Autoscaler.", "Versions and promotes flows through NiFi Registry.", "Keeps in-flight data when a node is replaced."],
       "note": "Flow Management Operator for Kubernetes. Opens at three million and does not require CDP Base. On-premises rate is not published.",
       "url": "https://docs.cloudera.com/cfm-operator/3.4/index.html"
     },
     "csa": {
       "group": "operators",
       "label": "CSA",
-      "value": "Streaming Analytics. Opens at five million. Does not require CDP Base.",
+      "value": "Streaming analytics on Kubernetes.",
+      "features": ["Deploys Cloudera Streaming Analytics.", "Apache Flink for stream processing.", "The operator reconciles the deployment from its configuration."],
       "note": "Streaming Analytics Operator for Kubernetes. Opens at five million and does not require CDP Base. On-premises rate is not published.",
       "url": "https://docs.cloudera.com/csa-operator/1.6/index.html"
     },
     "csm": {
       "group": "operators",
       "label": "CSM",
-      "value": "Streams Messaging. Opens at eight million. Does not require CDP Base.",
+      "value": "Streams messaging on Kubernetes.",
+      "features": ["Deploys Cloudera Streams Messaging.", "Apache Kafka for the stream log.", "The operator manages the cluster lifecycle."],
       "note": "Streams Messaging Operator for Kubernetes. Opens at eight million and does not require CDP Base. On-premises rate is not published.",
       "url": "https://docs.cloudera.com/csm-operator/1.7/index.html"
     },
     "plus": {
       "group": "os",
       "label": "RLC+",
-      "value": "Free.",
+      "value": "Free Rocky Linux from CIQ.",
+      "features": ["Rocky Linux with no subscription charge.", "The support tier and the node count are not on this bill."],
       "note": "RLC+ is free. The support tier and the node count are not on this bill.",
       "url": "https://ciq.com/pricing"
     },
     "pro": {
       "group": "os",
       "label": "RLC Pro",
-      "value": "$350, $600, or $825 per node per year.",
+      "value": "Supported Rocky Linux. $350, $600, or $825 per node per year.",
+      "features": ["Rocky Linux with CIQ support.", "List rates are $350, $600, or $825 per node per year.", "This bill does not choose the support tier or multiply by nodes."],
       "note": "RLC Pro lists at $350, $600, or $825 per node per year. The support tier and the node count are not on this bill.",
       "url": "https://ciq.com/pricing"
     },
     "ai": {
       "group": "os",
       "label": "RLC Pro AI",
-      "value": "$775 or $1,000 per node per year.",
+      "value": "Rocky Linux for AI hosts. $775 or $1,000 per node per year.",
+      "features": ["Rocky Linux edition for AI hosts.", "List rates are $775 or $1,000 per node per year.", "Stratum and Apptainer Pro run on this edition."],
       "note": "RLC Pro AI lists at $775 or $1,000 per node per year. The support tier and the node count are not on this bill.",
       "url": "https://ciq.com/pricing"
     },
     "hardened": {
       "group": "os",
       "label": "RLC Pro Hardened",
-      "value": "$775 or $1,000 per node per year.",
+      "value": "Hardened Rocky Linux. $775 or $1,000 per node per year.",
+      "features": ["Hardened Rocky Linux with CIQ support.", "List rates are $775 or $1,000 per node per year.", "This bill does not choose the support tier or multiply by nodes."],
       "note": "RLC Pro Hardened lists at $775 or $1,000 per node per year. The support tier and the node count are not on this bill.",
       "url": "https://ciq.com/pricing"
     },
     "fuzzball": {
       "group": "orchestration",
       "label": "Fuzzball",
-      "value": "Orchestration. Available at every stop.",
+      "value": "HPC and AI workflows on the schedulers and storage you already run.",
+      "features": ["One workflow definition runs on premises and in the cloud.", "PBS and Slurm stay in place.", "Lustre, GPFS, BeeGFS, or any parallel file system.", "GPU allocation for training and inference on NVIDIA and AMD.", "Agents use MCP. Writes and runs wait for approval."],
       "note": "Orchestration layer. Available at every stop. Price is not published.",
       "url": "https://ciq.com/products/fuzzball"
     },
     "stratum": {
       "group": "orchestration",
       "label": "Stratum Pro",
-      "value": "Orchestration. Available at every stop.",
-      "note": "Orchestration layer. Available at every stop. Price is not published.",
+      "value": "Kubernetes installed, joined, and upgraded from one signed binary.",
+      "features": ["CIQ Stratum Kubernetes Engine carries Kubernetes, etcd, containerd, Cilium, and an MCP server.", "Fleet view, single sign-on, app catalog, and a CIS profile.", "Read-only MCP by default. Secrets are not returned.", "List price is $1,800 or $2,700 per node per year. Not on this bill."],
+      "note": "Orchestration layer. Available at every stop. The published list price is not applied on this bill.",
       "url": "https://ciq.com/products/stratum-pro"
     },
     "apptainer": {
       "group": "orchestration",
       "label": "Apptainer Pro",
-      "value": "Orchestration. Available at every stop.",
+      "value": "Production HPC containers on the Apptainer runtime.",
+      "features": ["Rootless Apptainer, formerly Singularity, with the same SIF images.", "Preflight checks for GPU, CUDA, ROCm, and MPI.", "Execution records tied to image, user, job, and host.", "Image delivery and caches, including air-gapped mirrors."],
       "note": "Orchestration layer. Available at every stop. Price is not published.",
       "url": "https://ciq.com/products/apptainer-pro"
     },
     "warewulf": {
       "group": "automation",
       "label": "Warewulf Pro",
-      "value": "Automation. Available at every stop.",
+      "value": "Stateless provisioning for HPC nodes.",
+      "features": ["Provision over iPXE and HTTP.", "Prebuilt images for OpenHPC, Slurm, OpenPBS, and Fuzzball.", "Web UI to inspect and update node images.", "x86_64 and ARM64."],
       "note": "Automation layer. Available at every stop. Price is not published.",
       "url": "https://ciq.com/products/warewulfpro"
     },
     "ascender": {
       "group": "automation",
       "label": "Ascender Pro",
-      "value": "Automation. Available at every stop.",
+      "value": "Ansible automation with events, audit, and a local content hub.",
+      "features": ["Ascender runs existing Ansible playbooks. It is derived from AWX.", "Reaqt fires a playbook when an event matches.", "Ledger records what the platform does.", "Registry and Galaxy Proxy keep collections on your infrastructure."],
       "note": "Automation layer. Available at every stop. Price is not published.",
       "url": "https://ciq.com/products/ascender-pro"
     }
