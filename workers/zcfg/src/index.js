@@ -164,6 +164,25 @@ function darkStops(step) {
   return DARK_STOPS.filter((millions) => millions <= step.millions);
 }
 
+function footprintOptions(here, step, material) {
+  const options = [];
+  const add = (id, on, enabled) => { if (enabled) options.push({ id, on: Boolean(on) }); };
+  add("weathership", here.weathership, true);
+  for (const slug of ["awc", "base", "cai", "efm", "cfm", "csa", "csm"]) {
+    add(slug, here[slug], clouderaEnabled(slug, step, Boolean(here.base)));
+  }
+  for (const [slug] of RLC) add(`rlc:${slug}`, here.rlc === slug, rlcEnabled(slug, step));
+  for (const [slug] of CIQ) add(slug, here[slug], true);
+  add("vast", here.vastAllowed, material === "pb" || material === "2pb");
+  add("ddn", here.ddn, material === "2pb");
+  return options;
+}
+
+function extraRackFill(selected, available, extraRacks) {
+  if (!selected || !available || !extraRacks) return 0;
+  return (selected / available) * extraRacks;
+}
+
 function gpuCeiling(step) {
   if (!step.inference) return 0;
   return { 1: 4, 2: 10, 3: 30, 5: 30, 8: 30 }[step.millions];
@@ -1152,6 +1171,9 @@ function page(answer) {
   if (answer.summary) return summaryDocument(step, here);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
   const dark = darkStops(step);
+  const shares = footprintOptions(here, step, material);
+  const selectedShares = shares.filter((row) => row.on).length;
+  const extraFill = extraRackFill(selectedShares, shares.length, dark.length);
   const power = envelopePower(here, step, fit);
   const projection = selectionProjection(step, here, answer);
   return shell(step.title, <>
@@ -1221,7 +1243,14 @@ function page(answer) {
         <svg className="mx-auto block h-auto w-full max-w-lg" viewBox="0 0 320 96" role="img" aria-label={`Container for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
           <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
           {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}
-          {dark.map((millions, index) => <rect key={millions} x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>)}
+          {dark.map((millions, index) => {
+            const fraction = Math.min(1, Math.max(0, extraFill - index));
+            const height = 44 * fraction;
+            return <g key={millions}>
+              <rect x={140 + index * 36} y="28" width="24" height="44" rx="2" fill="#090b0e" stroke="#3d4658"><title>{millions} million not yet configured</title></rect>
+              {height > 0 ? <rect x={140 + index * 36} y={28 + 44 - height} width="24" height={height} fill="#7c8cff" /> : null}
+            </g>;
+          })}
           <text x="168" y="14" fill="#e5e8ec" fontSize="12">Rack Unit</text>
         </svg>
         <Text id="rack-power-total" as="h2" bold>{power.watts ? `Racks ${formatWatts(power.watts)}${power.estimated ? " estimated" : ""}` : "Racks"}</Text>
@@ -1231,7 +1260,7 @@ function page(answer) {
         })}
         <Text>CPU and memory follow the median processor and DIMM in the discovered inventory. A new part moves the estimate. The chassis supply is not split into those watts.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
-        {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet.</Text> : null}
+        {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet. {shares.length ? `${selectedShares} of ${shares.length} unbudgeted options fill ${Number.isInteger(extraFill) ? extraFill : extraFill.toFixed(1)} of ${dark.length} extra racks. Each available option is one share, and a share can be part of a rack. This does not change the power.` : ""}</Text> : null}
       </LayerCard>
       <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
         <Text as="h2" bold>Composable</Text>

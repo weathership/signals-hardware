@@ -1,6 +1,16 @@
 from signals_hardware.catalog.budget import STEPS, cxl_footprint, design_path, gpu_count, gpu_footprint, parse_path, respond
 
 
+def test_unbudgeted_options_share_the_extra_racks() -> None:
+    from pathlib import Path
+
+    text = Path("workers/zcfg/src/index.js").read_text()
+    assert "function extraRackFill" in text
+    assert "function footprintOptions" in text
+    assert "(selected / available) * extraRacks" in text
+    assert "a share can be part of a rack" in text
+
+
 def test_the_phone_page_uses_the_same_stops() -> None:
     from pathlib import Path
 
