@@ -1085,13 +1085,22 @@ function lineupDocument(step, here, fit) {
       {server ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{server.sku}</Text>
         <Text><Badge>{server.role}</Badge> {server.quantity} in this enclosure.</Text>
-        <div className="mt-3 flex flex-col gap-2">
-          {parts.map((row) => <LinkButton key={row.id} href={open(["hardware", rackKey, serverKey, row.id])} variant={part && part.id === row.id ? "primary" : "secondary"}>{row.label}</LinkButton>)}
+        <div className="mt-3 flex flex-col gap-4">
+          {parts.map((row) => <div key={row.id}>
+            <Text bold>{row.label}</Text>
+            <Text>{row.id === "system_gb" && /^\d+$/.test(row.spec) ? `${row.spec} GB` : row.spec}</Text>
+            <div className="mt-2">
+              <LinkButton href={open(["hardware", rackKey, serverKey, row.id])} variant={part && part.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
+            </div>
+          </div>)}
         </div>
       </LayerCard> : null}
       {part ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{part.label}</Text>
-        <Text>{part.spec}</Text>
+        <Text>{part.id === "system_gb" && /^\d+$/.test(part.spec) ? `${part.spec} GB` : part.spec}</Text>
+        {(part.spec.match(/[\d,.]+\s*MT\/s/g) || []).length ? <Text>Speed {(part.spec.match(/[\d,.]+\s*MT\/s/g) || []).join(", ")}.</Text> : null}
+        {/\bIntel\b/.test(part.spec) ? <Text>Vendor Intel.</Text> : null}
+        {/\bAMD\b/.test(part.spec) ? <Text>Vendor AMD.</Text> : null}
         {part.used ? <Text>The placement uses this spec.</Text> : null}
         {sheet && String(sheet.url || "").startsWith("http") ? <div className="mt-3"><Link href={sheet.url} target="_blank" rel="noopener noreferrer">{({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheet.vendor] || sheet.vendor} product page</Link></div> : null}
       </LayerCard> : null}
