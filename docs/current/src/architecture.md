@@ -1,11 +1,18 @@
 # Architecture
 
+Walk a technical audience through the
+[technical diagrams](./architecture/diagrams.md). That page is three
+pictures: where a workflow executes, how tiles, layers, and
+drive-time polygons are created and served, and how PostGIS,
+`impala_fdw`, and the tiered warehouse fit together. Solr Spatial
+sits in the drive-time query on that page.
+
 The peer has two faces, one engine, the records those faces read, the
 map services under the admin, and the workflow platforms that keep
 the catalog and the inventory current. Solid boxes are in service.
 Dashed boxes are the lattice capabilities on the
 [Roadmap](../roadmap.md): a spatial and graph contract in
-signals-protocol, with Solr and HugeGraph behind it, Helix and
+signals-protocol, with HugeGraph behind the graph contract, Helix and
 Semantica only when the lattice announces those peers, and vision
 for site and internal operations at an inventory hub and at a
 forward-deployed cluster.
@@ -43,6 +50,7 @@ map: Map services {
   martin: Martin\nvector tiles
   geoserver: GeoServer\nWMS, not routing
   valhalla: Valhalla\ndrive-time polygons
+  solr: Solr Spatial\npoints inside the polygon
   osm: OSM and Natural Earth\nODbL basemap
 }
 
@@ -52,8 +60,7 @@ work: Workflow execution {
 }
 
 future: Lattice capabilities {
-  contract: Spatial and graph contract\nsignals-protocol
-  solr: Solr\nspatial search
+  contract: Graph contract\nsignals-protocol
   huge: HugeGraph\ngraph placement
   helix: Helix\nREST mapped to gRPC\nwhen announced
   semantica: Semantica\nREST mapped to gRPC\nwhen announced
@@ -73,6 +80,8 @@ records.warehouse.iceberg -> records.warehouse.impala
 surfaces.admin -> map.martin
 surfaces.admin -> map.geoserver
 surfaces.admin -> map.valhalla: one radius,\nevery selected facility
+map.valhalla -> map.solr: polygon is the predicate
+map.solr -> surfaces.admin: hits for the cards
 map.osm -> map.martin
 map.osm -> map.geoserver
 map.osm -> map.valhalla
@@ -82,14 +91,12 @@ records.gis-store -> map.valhalla
 work.airflow -> work.metaflow: scheduled runs
 work.metaflow -> peer.engine: catalog, inventory,\nfacilities
 peer.engine -> future.contract
-future.contract -> future.solr
 future.contract -> future.huge
 future.contract -> future.helix
 future.contract -> future.semantica
 peer.engine -> future.vision: with a hub\nor a forward cluster
 
 future.contract.style.stroke-dash: 4
-future.solr.style.stroke-dash: 4
 future.huge.style.stroke-dash: 4
 future.helix.style.stroke-dash: 4
 future.semantica.style.stroke-dash: 4
