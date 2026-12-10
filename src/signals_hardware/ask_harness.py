@@ -12,7 +12,7 @@ import json
 import re
 from dataclasses import dataclass
 
-from signals_hardware.facility_offer import MARKER, facility_suffix
+from signals_hardware.facility_offer import MARKER, archived_suffix, facility_suffix
 
 _ROUNDS = 4
 _TOOL_BLOCK = re.compile(r"<tool_call\b[^>]*>.*?</tool_call>", re.IGNORECASE | re.DOTALL)
@@ -132,9 +132,13 @@ def run(session: str, messages: list[dict], *, model: str, mcp, post) -> Harness
     if not reply.strip():
         reply = last_tool
     created = mcp.take_created(session)
+    archived = mcp.take_archived(session)
     if created is not None:
         shown = reply.split(MARKER, 1)[0].strip() or _created_sentence(created)
         reply = shown + facility_suffix(created)
+    if archived is not None and archived.get("name"):
+        shown = reply.split("[[archived]]", 1)[0].strip() or f"Archived {archived['name']}."
+        reply = shown + archived_suffix(archived)
     return HarnessReply(
         text=reply,
         model=seen_model,

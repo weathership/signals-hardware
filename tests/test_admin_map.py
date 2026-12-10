@@ -79,6 +79,14 @@ def test_a_new_facility_mark_follows_the_zoom(monkeypatch) -> None:
     assert "updateWhileInteracting: true" in home
     assert home.find("source: reach") < home.find("source: added")
     assert "layer !== addedLayer" in home
+    assert "hardwareArchiveFacility" in home
+
+
+def test_facility_tiles_skip_archived_rows() -> None:
+    script = open("scripts/gis_martin.sh").read()
+    assert "filter: is_live = true" in script
+    assert "--config" in script
+    assert "password" not in script
 
 
 def test_wms_and_facility_tiles_are_proxied(monkeypatch) -> None:

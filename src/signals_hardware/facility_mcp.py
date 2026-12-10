@@ -17,10 +17,11 @@ from typing import BinaryIO
 _PROTOCOL = "2024-11-05"
 _ACCEPTED = {_PROTOCOL, "2025-03-26", "2025-06-18"}
 _INSTRUCTIONS = (
-    "The tools list live facilities, look up airports for a place, and create "
-    "a facility at an airport that lookup returned. create_facility takes an "
-    "airport identifier from that result and no coordinates. Do not invent a "
-    "latitude or a longitude. Archiving or removing a facility is not available."
+    "The tools list live facilities, look up airports for a place, create "
+    "a facility at an airport that lookup returned, and archive a live facility "
+    "by its name. create_facility takes an airport identifier and no coordinates. "
+    "archive_facility takes the facility's display name. The record stays. "
+    "Do not invent a latitude or a longitude."
 )
 _TOOLS = (
     {
@@ -75,6 +76,26 @@ _TOOLS = (
             "additionalProperties": False,
         },
     },
+    {
+        "name": "archive_facility",
+        "description": (
+            "Archive one facility that is on the map. Pass its display name. "
+            "The facility leaves the map, the facility toggles, and the "
+            "drive-time query. The stored record and its messages stay. "
+            "This does not delete the record. Coordinates are not an argument."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Display name of a live facility.",
+                }
+            },
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+    },
 )
 
 
@@ -113,6 +134,7 @@ class FacilityMcp:
         self._lock = threading.Lock()
         self._offers: dict[str, list[dict]] = {}
         self._created: dict[str, dict] = {}
+        self._archived: dict[str, dict] = {}
 
     def handle(self, message: dict, *, session: str = "") -> dict | None:
         if not isinstance(message, dict):
@@ -153,6 +175,10 @@ class FacilityMcp:
         with self._lock:
             return self._created.pop(session or "stdio", None)
 
+    def take_archived(self, session: str) -> dict | None:
+        with self._lock:
+            return self._archived.pop(session or "stdio", None)
+
     def _tools_call(self, params: dict, session: str) -> dict:
         name = params.get("name")
         arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else None
@@ -168,6 +194,8 @@ class FacilityMcp:
                 payload = self._find_airports(session, arguments)
             elif name == "create_facility":
                 payload = self._create_facility(session, arguments)
+            elif name == "archive_facility":
+                payload = self._archive_facility(session, arguments)
             else:
                 return _tool_error(f"Unknown tool {name}.")
         except FacilityToolError as exc:
@@ -260,6 +288,23 @@ class FacilityMcp:
         with self._lock:
             self._created[session or "stdio"] = created
         return {"created": True, **created}
+
+    def _archive_facility(self, session: str, arguments: dict) -> dict:
+        # A latitude or longitude on the arguments is ignored. The row archived
+        # is the live facility with this display name.
+        from signals_hardware.facilities import FacilityError, archive_named
+
+        name = arguments.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise FacilityToolError("A facility name is required.")
+        try:
+            archived = archive_named(self._open(), name)
+        except FacilityError as exc:
+            raise FacilityToolError(str(exc)) from exc
+        record = {"name": archived["name"]}
+        with self._lock:
+            self._archived[session or "stdio"] = record
+        return {"archived": True, "name": archived["name"], "kept": True}
 
     def _publish(self, option: dict) -> dict:
         from signals_hardware.facilities import facility_entity, publish

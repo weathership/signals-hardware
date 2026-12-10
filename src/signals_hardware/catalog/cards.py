@@ -325,6 +325,18 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     }}
     if (window.hardwareRedraw) window.hardwareRedraw();
   }};
+  window.hardwareArchiveFacility = function (name) {{
+    if (!name) return;
+    places = places.filter(function (place) {{ return place.name !== name; }});
+    added.getFeatures().slice().forEach(function (feature) {{
+      if (feature.get("name") === name) added.removeFeature(feature);
+    }});
+    document.querySelectorAll('#facility-reach input[name="facility"]').forEach(function (input) {{
+      if (input.value === name && input.parentElement) input.parentElement.remove();
+    }});
+    if (facilities.refresh) facilities.refresh();
+    if (window.hardwareRedraw) window.hardwareRedraw();
+  }};
   map.addLayer(new ol.layer.Vector({{
     source: reach,
     style: new ol.style.Style({{

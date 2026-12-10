@@ -697,7 +697,18 @@ _ASK = """<script>
     card.appendChild(meta);
     return card;
   }
-  function line(role, text, created) {
+  function archiveCard(row) {
+    var card = document.createElement("div");
+    card.className = "ask-facility";
+    var name = document.createElement("strong");
+    name.textContent = row.name;
+    var meta = document.createElement("p");
+    meta.textContent = "Archived. The record stays, and it has left the map.";
+    card.appendChild(name);
+    card.appendChild(meta);
+    return card;
+  }
+  function line(role, text, created, archived) {
     var log = $("ask-log");
     if (!log) return;
     if (role === "user") {
@@ -713,6 +724,7 @@ _ASK = """<script>
       renderRich(body, text);
       wrap.appendChild(body);
       if (created && created.name) wrap.appendChild(facilityCard(created));
+      if (archived && archived.name) wrap.appendChild(archiveCard(archived));
       log.appendChild(wrap);
     }
     stick();
@@ -775,8 +787,9 @@ _ASK = """<script>
       .then(function (payload) {
         if (mine !== epoch) return;
         setBusy(false);
-        line("assistant", payload && payload.text ? payload.text : "The engine did not answer.", payload && payload.created);
+        line("assistant", payload && payload.text ? payload.text : "The engine did not answer.", payload && payload.created, payload && payload.archived);
         if (payload && payload.created && window.hardwareAddFacility) window.hardwareAddFacility(payload.created);
+        if (payload && payload.archived && payload.archived.name && window.hardwareArchiveFacility) window.hardwareArchiveFacility(payload.archived.name);
       })
       .catch(function () {
         if (mine !== epoch) return;

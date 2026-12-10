@@ -57,7 +57,7 @@ def test_the_tool_list_describes_actions_without_a_phrase_list() -> None:
     mcp, _store = _mcp()
     listed = mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     tools = {tool["name"]: tool for tool in listed["result"]["tools"]}
-    assert set(tools) == {"list_facilities", "find_airports", "create_facility"}
+    assert set(tools) == {"list_facilities", "find_airports", "create_facility", "archive_facility"}
     create = tools["create_facility"]["inputSchema"]["properties"]
     assert set(create) == {"ident"}
     assert "latitude" not in create
@@ -100,6 +100,26 @@ def test_create_uses_the_lookup_point_and_rejects_other_sessions() -> None:
     visible, payload = split_facility("Created it." + facility_suffix(taken))
     assert payload == {"name": "Boulder", "latitude": 40.0394, "longitude": -105.2258}
     assert visible == "Created it."
+
+
+def test_archive_keeps_the_record_and_drops_the_live_row() -> None:
+    mcp, store = _mcp()
+    _call(mcp, "find_airports", {"place": "Boulder, Colorado"})
+    _call(mcp, "create_facility", {"ident": "KBDU"})
+    entity_id = next(iter(store._facilities))
+    store.save_message(entity_id, "note", b"kept")
+    archived = _call(mcp, "archive_facility", {"name": "boulder", "latitude": 1, "longitude": 2})
+    assert archived["error"] is False
+    assert archived["body"] == {"archived": True, "name": "Boulder", "kept": True}
+    assert store.list_facilities(0, 0, 0) == []
+    assert store.kept_message(entity_id, "note") == b"kept"
+    history = store.placement_history(entity_id)
+    assert history[0]["ident"] == "KBDU"
+    assert history[0]["latitude"] == 40.0394
+    assert history[0]["longitude"] == -105.2258
+    assert store._facilities[entity_id]["is_live"] is False
+    missing = _call(mcp, "archive_facility", {"name": "Boulder"})
+    assert missing["error"] is True
 
 
 def test_create_without_a_lookup_does_not_publish() -> None:

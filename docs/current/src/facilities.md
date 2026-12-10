@@ -65,8 +65,9 @@ A facility is created only from an airport identifier the lookup
 returned in that session. The coordinates are the published airport
 point. The create tool has no latitude or longitude argument.
 
-Archiving a facility is not one of the tools. A request to remove a
-facility does not change the stored row. The plan for that is on the
+Ask can also archive a facility by the name on the map. The site
+leaves the toggles and the drive-time query. The record stays. A later
+choice between resuming that facility and minting a new one is on the
 roadmap.
 
 A card carries the name, address, county, NAICS code, NAICS

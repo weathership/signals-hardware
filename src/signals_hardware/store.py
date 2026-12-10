@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS facilities (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS facilities_position_gix ON facilities USING gist (position);
+CREATE TABLE IF NOT EXISTS facility_placements (
+  entity_id text NOT NULL,
+  name text NOT NULL,
+  ident text NOT NULL DEFAULT '',
+  latitude double precision NOT NULL,
+  longitude double precision NOT NULL,
+  ended_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS facility_messages (
   facility_id text NOT NULL REFERENCES facilities(entity_id) ON DELETE CASCADE,
   entity_id text NOT NULL,
@@ -136,6 +144,7 @@ class MemoryStore:
         self._secrets: dict[str, tuple[bytes, bytes]] = {}
         self._comments: list[dict] = []
         self._facilities: dict[str, dict] = {}
+        self._placements: list[dict] = []
         self._messages: dict[tuple[str, str], bytes] = {}
         self._inventory: dict[str, dict] = {}
         self._cpus: dict[str, dict] = {}
@@ -177,6 +186,31 @@ class MemoryStore:
         self._facilities.pop(entity_id, None)
         for key in [item for item in self._messages if item[0] == entity_id]:
             del self._messages[key]
+
+    def archive_facility(self, entity_id: str) -> dict | None:
+        row = self._facilities.get(entity_id)
+        if row is None or not row.get("is_live"):
+            return None
+        from signals_hardware.facilities import archived_record
+
+        updated, ident = archived_record(row.get("entity") or b"")
+        row["entity"] = updated
+        row["is_live"] = False
+        placed = {
+            "entity_id": entity_id,
+            "name": row["name"],
+            "ident": ident,
+            "latitude": row["latitude"],
+            "longitude": row["longitude"],
+        }
+        self._placements.append(placed)
+        return dict(placed)
+
+    def placement_history(self, entity_id: str) -> list[dict]:
+        return [dict(row) for row in self._placements if row["entity_id"] == entity_id]
+
+    def kept_message(self, facility_id: str, entity_id: str) -> bytes | None:
+        return self._messages.get((facility_id, entity_id))
 
     def save_message(self, facility_id: str, entity_id: str, payload: bytes) -> None:
         self._messages[(facility_id, entity_id)] = payload
@@ -439,6 +473,83 @@ class PostgresStore:
         self._ensure_facilities()
         with self._conn() as conn:
             conn.execute("DELETE FROM facilities WHERE entity_id = %s", (entity_id,))
+
+    def archive_facility(self, entity_id: str) -> dict | None:
+        self._ensure_facilities()
+        from signals_hardware.facilities import archived_record
+
+        with self._conn() as conn:
+            found = conn.execute(
+                """
+                SELECT name, latitude, longitude, entity
+                FROM facilities
+                WHERE entity_id = %s AND is_live
+                """,
+                (entity_id,),
+            ).fetchone()
+            if found is None:
+                return None
+            name, latitude, longitude, payload = found
+            updated, ident = archived_record(bytes(payload))
+            conn.execute(
+                """
+                UPDATE facilities
+                SET is_live = false, entity = %s, updated_at = now()
+                WHERE entity_id = %s AND is_live
+                """,
+                (updated, entity_id),
+            )
+            conn.execute(
+                """
+                INSERT INTO facility_placements (entity_id, name, ident, latitude, longitude)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (entity_id, name, ident, latitude, longitude),
+            )
+        return {
+            "entity_id": entity_id,
+            "name": name,
+            "ident": ident,
+            "latitude": latitude,
+            "longitude": longitude,
+        }
+
+    def placement_history(self, entity_id: str) -> list[dict]:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT entity_id, name, ident, latitude, longitude
+                FROM facility_placements
+                WHERE entity_id = %s
+                ORDER BY ended_at
+                """,
+                (entity_id,),
+            ).fetchall()
+        return [
+            {
+                "entity_id": row[0],
+                "name": row[1],
+                "ident": row[2],
+                "latitude": row[3],
+                "longitude": row[4],
+            }
+            for row in rows
+        ]
+
+    def kept_message(self, facility_id: str, entity_id: str) -> bytes | None:
+        self._ensure_facilities()
+        with self._conn() as conn:
+            row = conn.execute(
+                """
+                SELECT entity FROM facility_messages
+                WHERE facility_id = %s AND entity_id = %s
+                """,
+                (facility_id, entity_id),
+            ).fetchone()
+        if row is None:
+            return None
+        return bytes(row[0])
 
     def save_message(self, facility_id: str, entity_id: str, payload: bytes) -> None:
         self._ensure_facilities()

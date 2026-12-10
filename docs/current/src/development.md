@@ -21,10 +21,12 @@ Pytest is `python -m pytest` from the devenv virtualenv. Prefer
 Ask attaches the facility tools in-process. The same tools are a stdio
 MCP server, `python -m signals_hardware.facility_mcp`, for an ACP
 client that keeps that process open. The server lists facilities,
-looks up airports, and creates a facility from an identifier that
-lookup returned. The airport list for a session stays in the server,
-so a later turn can create from an identifier the lookup already
-returned. The create tool does not accept coordinates.
+looks up airports, creates a facility from an identifier that lookup
+returned, and archives a live facility by its display name. The
+airport list for a session stays in the server, so a later turn can
+create from an identifier the lookup already returned. The create
+tool does not accept coordinates. Archive keeps the row and writes a
+placement. Facility tiles include only live rows.
 
 ## This book
 

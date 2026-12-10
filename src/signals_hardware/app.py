@@ -562,12 +562,15 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._send(502, "application/json", b'{"error":"engine"}\n')
             return
-        from signals_hardware.facility_offer import split_facility
+        from signals_hardware.facility_offer import split_archived, split_facility
 
         visible, created = split_facility(result.text or "")
+        visible, archived = split_archived(visible)
         payload = {"session": session, "text": visible, "model": result.model}
         if created:
             payload["created"] = created
+        if archived and archived.get("name"):
+            payload["archived"] = {"name": archived["name"]}
         body = json.dumps(payload).encode()
         self._send(200, "application/json", body)
 

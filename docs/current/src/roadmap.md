@@ -173,15 +173,17 @@ capability itself is on the lattice.
 
 ## Archiving a facility
 
-Asking Ask to remove a facility does nothing to the stored row today.
-Ask can list facilities, look up airports, and create a facility,
-because those are tools with descriptions. Archive is not a tool, so
-the model cannot archive a row. The facility stays live, stays on
-the toggles, and stays in the drive-time query. The identifier of a
-facility created from an airport is `signals-hardware:facility:` plus
-a slug of the display name. A second live facility with that same
-name is given a different display name. Setting `is_live` false does
-not archive. `publish` deletes the row and its messages.
+Ask archives a facility by its display name. The tool matches one
+live facility, marks it not live, and writes a placement: the airport
+identifier when one was recorded, the latitude, the longitude, and
+when that placement ended. The row, the entity, and the messages stay.
+The facility leaves the toggles and the drive-time query, and facility
+tiles include only live rows. `publish` with `is_live` false still
+deletes. Archive does not use that path.
+
+The identifier of a facility created from an airport is still
+`signals-hardware:facility:` plus a slug of the display name. A second
+live facility with that same name is given a different display name.
 
 The plan is to archive. The canonical identifier is a UUID7, minted
 once for a notional facility and never reused. The display name and

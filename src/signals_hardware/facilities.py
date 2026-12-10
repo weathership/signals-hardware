@@ -70,6 +70,42 @@ def publish(store, row: entity_pb2.Entity) -> None:
     _publish_message(store, row)
 
 
+_AIRPORT = "https://ourairports.com/airports/"
+
+
+def archived_record(payload: bytes) -> tuple[bytes, str]:
+    """Entity bytes with ``is_live`` cleared, and the airport identifier if one was stored."""
+    row = entity_pb2.Entity()
+    try:
+        row.ParseFromString(payload)
+    except Exception:
+        return payload, ""
+    source = row.provenance.source_id or ""
+    ident = source[len(_AIRPORT) :].strip() if source.startswith(_AIRPORT) else ""
+    row.is_live = False
+    return row.SerializeToString(), ident
+
+
+def archive_named(store, name: str) -> dict:
+    """Archive the live facility with this display name. The record stays."""
+    wanted = " ".join((name or "").split())
+    if not wanted:
+        raise FacilityError("A facility name is required.")
+    matches = [
+        row
+        for row in store.list_facilities(0, 0, 0)
+        if (row.get("name") or "").casefold() == wanted.casefold()
+    ]
+    if not matches:
+        raise FacilityError(f"No live facility is named {wanted}.")
+    if len(matches) > 1:
+        raise FacilityError("More than one live facility has that name.")
+    archived = store.archive_facility(matches[0]["entity_id"])
+    if archived is None:
+        raise FacilityError(f"No live facility is named {wanted}.")
+    return archived
+
+
 def facilities_near(store, latitude: float, longitude: float, radius_meters: float) -> list[dict]:
     if radius_meters < 0:
         raise FacilityError("radius is negative")
