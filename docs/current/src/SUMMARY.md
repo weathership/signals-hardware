@@ -8,5 +8,6 @@
   - [Inventory](./architecture/inventory.md)
   - [Map and drive time](./architecture/map.md)
 - [Facilities and industry](./facilities.md)
+- [Roadmap](./roadmap.md)
 - [Development](./development.md)
 - [Operations](./operations.md)

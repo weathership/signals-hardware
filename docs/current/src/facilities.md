@@ -47,3 +47,8 @@ the browser.
 
 The employee figures and the product names are the HIFLD extract.
 They are not a survey of which plants are operating today.
+
+The in-memory test is the current answer. The plan to ask the same
+question through signals-protocol, with Solr spatial search as one
+backend and a graph contract that HugeGraph and HelixDB can both
+serve, is the [Roadmap](./roadmap.md).

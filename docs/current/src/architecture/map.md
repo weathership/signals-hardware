@@ -44,3 +44,5 @@ into place only after the tiles exist. The planet is not downloaded.
 
 The same post that moves the slider also asks
 [which industrial sites](../facilities.md) sit inside the rings.
+A later spatial index for that question is on the
+[Roadmap](../roadmap.md).
