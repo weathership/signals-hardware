@@ -71,6 +71,16 @@ def test_the_map_sits_above_the_mosaic(monkeypatch) -> None:
     assert "arcgis.netl" not in home
 
 
+def test_a_new_facility_mark_follows_the_zoom(monkeypatch) -> None:
+    home = _home(monkeypatch)
+    assert "var facilityMark" in home
+    assert home.count("style: facilityMark") == 2
+    assert "updateWhileAnimating: true" in home
+    assert "updateWhileInteracting: true" in home
+    assert home.find("source: reach") < home.find("source: added")
+    assert "layer !== addedLayer" in home
+
+
 def test_wms_and_facility_tiles_are_proxied(monkeypatch) -> None:
     seen: list[str] = []
 

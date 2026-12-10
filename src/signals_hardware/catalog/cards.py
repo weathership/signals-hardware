@@ -244,6 +244,14 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     url: "/gis/tiles/focus/{{z}}/{{x}}/{{y}}"
   }});
   var facilityLayer;
+  var addedLayer = null;
+  var facilityMark = new ol.style.Style({{
+    image: new ol.style.Circle({{
+      radius: 6,
+      fill: new ol.style.Fill({{color: "#c4552a"}}),
+      stroke: new ol.style.Stroke({{color: "#fff8ee", width: 2}})
+    }})
+  }});
   var facilities = new ol.source.VectorTile({{
     format: new ol.format.MVT(),
     url: "/gis/tiles/facilities/{{z}}/{{x}}/{{y}}"
@@ -255,13 +263,7 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
       new ol.layer.VectorTile({{source: focus, style: basemap}}),
       facilityLayer = new ol.layer.VectorTile({{
         source: facilities,
-        style: new ol.style.Style({{
-          image: new ol.style.Circle({{
-            radius: 6,
-            fill: new ol.style.Fill({{color: "#c4552a"}}),
-            stroke: new ol.style.Stroke({{color: "#fff8ee", width: 2}})
-          }})
-        }})
+        style: facilityMark
       }})
     ],
     view: new ol.View({{center: ol.extent.getCenter(extent), zoom: 4}})
@@ -282,7 +284,7 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
   map.on("singleclick", function (event) {{
     var name = "";
     map.forEachFeatureAtPixel(event.pixel, function (feature, layer) {{
-      if (layer !== facilityLayer) return;
+      if (layer !== facilityLayer && layer !== addedLayer) return;
       name = feature.get("name") || "";
       return Boolean(name);
     }}, {{hitTolerance: 8}});
@@ -302,16 +304,6 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
   }});
   var reach = new ol.source.Vector();
   var added = new ol.source.Vector();
-  map.addLayer(new ol.layer.Vector({{
-    source: added,
-    style: new ol.style.Style({{
-      image: new ol.style.Circle({{
-        radius: 6,
-        fill: new ol.style.Fill({{color: "#c4552a"}}),
-        stroke: new ol.style.Stroke({{color: "#fff8ee", width: 2}})
-      }})
-    }})
-  }}));
   window.hardwareAddFacility = function (row) {{
     if (!row || !row.name) return;
     places.push({{name: row.name, latitude: row.latitude, longitude: row.longitude}});
@@ -340,6 +332,13 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
       stroke: new ol.style.Stroke({{color: "#c4552a", width: 2}})
     }})
   }}));
+  addedLayer = new ol.layer.Vector({{
+    source: added,
+    style: facilityMark,
+    updateWhileAnimating: true,
+    updateWhileInteracting: true
+  }});
+  map.addLayer(addedLayer);
   var driveForm = document.getElementById("drive-time");
   var drive = driveForm ? driveForm.querySelector("input") : null;
   var readout = driveForm ? driveForm.querySelector("output") : null;
