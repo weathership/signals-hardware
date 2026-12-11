@@ -156,7 +156,7 @@ form:has(input[name="provider"][value="fusionauth"]:checked) .auth-panel[data-pr
 .card h2 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 pre.card { overflow: auto; font-size: 0.78rem; }
 .chrome-right { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; }
-html { --dock-width: 26rem; --vv-height: 100dvh; --vv-top: 0px; }
+html { --dock-width: 26rem; --vv-height: 100dvh; --vv-bottom: 0px; --composer-space: 0px; }
 body.dock-open .shell-main { margin-right: var(--dock-width); }
 html.dock-open, html.dock-open body { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -164,8 +164,8 @@ html.dock-open, html.dock-open body { overflow: hidden; overscroll-behavior: non
 }
 .shell-dock {
   position: fixed; z-index: 40; right: 0;
-  top: calc(56px + var(--vv-top));
-  height: calc(var(--vv-height) - 56px - var(--vv-top));
+  top: 56px;
+  height: calc(var(--vv-height) - 56px);
   width: var(--dock-width);
   display: flex; flex-direction: column; min-width: 0;
   background: var(--color-kumo-base);
@@ -238,10 +238,15 @@ html.dock-open, html.dock-open body { overflow: hidden; overscroll-behavior: non
 .ask-facility p { margin: 0.15rem 0 0; color: var(--text-color-kumo-subtle); font-size: 0.78rem; }
 .ask-compose {
   display: flex; align-items: flex-end; flex: none;
-  padding: 0.65rem 0.75rem 0.75rem;
+  padding: 0.65rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-kumo-line);
   background: var(--color-kumo-base);
 }
+.ask-compose.pinned {
+  position: fixed; z-index: 50; right: 0; bottom: var(--vv-bottom);
+  width: var(--dock-width); box-sizing: border-box;
+}
+#ask-panel.composing .ask-log { padding-bottom: calc(var(--composer-space) + 0.75rem); }
 .ask-field {
   display: flex; align-items: flex-end; gap: 0.35rem; flex: 1; min-width: 0;
   border: 1px solid var(--color-kumo-line); border-radius: 14px;
@@ -294,6 +299,7 @@ html.dock-open, html.dock-open body { overflow: hidden; overscroll-behavior: non
 @media (max-width: 800px) {
   body.dock-open .shell-main { margin-right: 0; }
   .shell-dock { width: 100%; box-shadow: -12px 0 32px rgba(0, 0, 0, 0.28); }
+  .ask-compose.pinned { width: 100%; }
   .dock-resize { display: none; }
 }
 .chrome-icon {
@@ -600,12 +606,30 @@ _ASK = """<script>
     document.body.style.width = "";
     window.scrollTo(0, y);
   }
+  function pinComposer() {
+    var form = $("ask-form");
+    var panel = $("ask-panel");
+    var root = document.documentElement;
+    if (!form || !panel) return;
+    var inside = form.contains(document.activeElement);
+    if (!inside || panel.hidden) {
+      form.classList.remove("pinned");
+      panel.classList.remove("composing");
+      root.style.setProperty("--composer-space", "0px");
+      return;
+    }
+    form.classList.add("pinned");
+    panel.classList.add("composing");
+    root.style.setProperty("--composer-space", form.offsetHeight + "px");
+  }
   function pinViewport() {
     var vv = window.visualViewport;
     var root = document.documentElement;
     if (!vv) return;
     root.style.setProperty("--vv-height", vv.height + "px");
-    root.style.setProperty("--vv-top", vv.offsetTop + "px");
+    var inset = Math.max(0, window.innerHeight - vv.offsetTop - vv.height);
+    root.style.setProperty("--vv-bottom", inset + "px");
+    pinComposer();
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", pinViewport);
@@ -831,6 +855,10 @@ _ASK = """<script>
   });
   if (input) input.addEventListener("focus", function () {
     pinViewport();
+  });
+  if (form) form.addEventListener("focusout", function (event) {
+    if (form.contains(event.relatedTarget)) return;
+    setTimeout(pinComposer, 60);
   });
   if (input) input.addEventListener("input", function () {
     input.style.height = "auto";

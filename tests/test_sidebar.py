@@ -15,6 +15,10 @@ def test_the_sidebars_dock_and_render_markdown() -> None:
     assert "event.metaKey" in page
     assert "event.ctrlKey" in page
     assert "visualViewport" in page
+    assert "pinComposer" in page
+    assert "--vv-bottom" in page
+    assert "ask-compose pinned" not in page
+    assert "form.classList.add(\"pinned\")" in page
     assert "preventScroll" in page
     assert "pointer: coarse" in page
     assert "font-size: 16px" in page
