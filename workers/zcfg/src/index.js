@@ -3,7 +3,7 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
-import { Badge, ClipboardText, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
+import { Badge, Breadcrumbs, ClipboardText, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
 import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
@@ -34,12 +34,18 @@ const NAV = `(function () {
     if (push) history.pushState(null, "", url.pathname);
     window.scrollTo(0, y);
     snapLineup();
+    snapCrumbs();
     askEngine();
   }
   function snapLineup() {
     var row = document.querySelector("[data-lineup]");
     if (!row || !row.lastElementChild) return;
     row.scrollLeft = row.lastElementChild.offsetLeft;
+  }
+  function snapCrumbs() {
+    var bar = document.querySelector("[data-crumbs] nav");
+    if (!bar) return;
+    bar.scrollLeft = bar.scrollWidth;
   }
   function formatChartWatts(watts) {
     if (watts >= 1000 && watts % 1000 === 0) return (watts / 1000) + " kW";
@@ -130,6 +136,7 @@ const NAV = `(function () {
     go(new URL(location.href), false);
   });
   snapLineup();
+  snapCrumbs();
   askEngine();
 })();`;
 
@@ -140,8 +147,105 @@ function shell(title, node) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="/kumo.css">
-<style>[data-selection]{display:block;width:100%;max-width:100%;min-width:0}[data-selection] > div{display:flex !important;height:auto !important;min-height:0 !important;width:100% !important;max-width:100% !important;align-items:flex-start !important;overflow:visible !important;white-space:normal !important;font-family:inherit;background:transparent;box-shadow:none}[data-selection] .truncate{min-width:0 !important;flex:1 1 auto !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word;line-height:1.5}[data-selection] button{flex:0 0 auto !important}[data-lineup]{display:flex;height:calc(100dvh - 4.5rem);margin-top:0.75rem;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}[data-lineup]>*{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;box-sizing:border-box}</style>
+<style>[data-selection]{display:block;width:100%;max-width:100%;min-width:0}[data-selection] > div{display:flex !important;height:auto !important;min-height:0 !important;width:100% !important;max-width:100% !important;align-items:flex-start !important;overflow:visible !important;white-space:normal !important;font-family:inherit;background:transparent;box-shadow:none}[data-selection] .truncate{min-width:0 !important;flex:1 1 auto !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word;line-height:1.5}[data-selection] button{flex:0 0 auto !important}[data-crumbs]{position:sticky;top:0;z-index:30;margin:0 -1rem 0.75rem;padding:0 1rem;background:var(--color-kumo-canvas)}[data-crumbs] nav{min-height:2.75rem;overflow-x:auto !important;overflow-y:hidden !important;margin-inline-end:0 !important;-webkit-overflow-scrolling:touch;scrollbar-width:none}[data-crumbs] nav > .sm\\:hidden{display:none !important}[data-crumbs] nav > .hidden{display:flex !important;flex-wrap:nowrap;align-items:center;width:max-content;min-width:100%}[data-crumbs] nav a{min-height:2.75rem}[data-crumbs] nav a:first-child{position:sticky;left:0;z-index:1;background:var(--color-kumo-canvas);padding-right:0.25rem}[data-lineup]{display:flex;height:calc(100dvh - 8rem);margin-top:0.75rem;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}[data-lineup]>*{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;box-sizing:border-box}</style>
 </head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
+}
+
+function lineupCrumbLabel(trail) {
+  const layer = trail[0];
+  if (trail.length === 1) {
+    if (layer === "software") return "Software";
+    if (layer === "hardware") return "Hardware";
+    return "Resources";
+  }
+  if (layer === "hardware" && trail.length === 2) return trail[1] === "allowance" ? "Allowance" : `Rack ${trail[1]}`;
+  if (layer === "hardware" && trail.length === 3) {
+    const [role, sku] = String(trail[2]).split("~");
+    const named = role ? `${role.charAt(0).toUpperCase()}${role.slice(1)}` : "";
+    return sku ? `${named} ${sku}` : trail[2];
+  }
+  if (layer === "hardware") {
+    const sku = String(trail[2] || "").split("~")[1];
+    const part = ((chassis[sku] && chassis[sku].parts) || []).find((row) => row.id === trail[3]);
+    return part ? part.label : trail[3];
+  }
+  if (layer === "software" && trail.length === 2) {
+    const group = (software.groups || []).find((row) => row.id === trail[1]);
+    return group ? group.label : trail[1];
+  }
+  if (layer === "software") {
+    const product = software.products && software.products[trail[2]];
+    return product ? product.label : trail[2];
+  }
+  return trail[trail.length - 1];
+}
+
+function configurationCrumbs(here, step) {
+  const tokens = pathFor(here).split("/").filter(Boolean);
+  const items = [];
+  let index = 0;
+  const take = (count, label) => {
+    index += count;
+    items.push({ href: `/${tokens.slice(0, index).join("/")}`, label });
+  };
+  if (!tokens.length) return items;
+  if (tokens[0] === "self-support") take(1, "Self-support");
+  else if (tokens[0] === "1m" && tokens[1] === "inf") take(2, "Inference");
+  else if (tokens[0] === "1m") take(1, "Supported");
+  else if (/^\d+m$/.test(tokens[0])) take(1, step.title);
+  else return items;
+  const cloudera = new Map(CLOUDERA);
+  const ciq = new Map(CIQ);
+  const rlc = new Map(RLC);
+  while (index < tokens.length) {
+    const token = tokens[index];
+    if (cloudera.has(token)) take(1, cloudera.get(token));
+    else if (token === "rlc" && tokens[index + 1]) take(2, rlc.get(tokens[index + 1]) || tokens[index + 1]);
+    else if (ciq.has(token)) take(1, ciq.get(token));
+    else if (token === "racks" && tokens[index + 1]) take(2, `${tokens[index + 1]} racks`);
+    else if (token === "store" && tokens[index + 1]) take(2, tokens[index + 1] === "pb" ? "Petabytes" : "2 PB");
+    else if (token === "vast") take(1, "VAST");
+    else if (token === "ddn") take(1, "DDN");
+    else if (token === "liqid") take(1, "Liqid");
+    else if (token === "gpus" && tokens[index + 1]) take(2, `${tokens[index + 1]} GPUs`);
+    else if (token === "cxl" && tokens[index + 1]) take(2, `${tokens[index + 1]} CXL`);
+    else if (token === "cerebras") take(1, "Cerebras");
+    else if (token === "tenstorrent") take(1, "Tenstorrent");
+    else if (token === "workstation") take(1, "Workstation");
+    else if (token === "massed" && tokens[index + 1]) take(2, (MASSED.find((row) => row[0] === tokens[index + 1]) || [, tokens[index + 1]])[1]);
+    else if (token === "flow") take(1, "Flow management");
+    else if (token === "data-science") take(1, "Data science");
+    else if (token === "graph-analysis") take(1, "Graph analysis");
+    else if (token === "post-training") take(1, "Post-training");
+    else if (token === "summary") take(1, "Summary");
+    else if (token === "ccu") take(1, "Software rates");
+    else if (token === "lineup") {
+      take(1, "Lineup");
+      const start = index;
+      while (index < tokens.length) {
+        const trail = tokens.slice(start, index + 1);
+        index += 1;
+        items.push({ href: `/${tokens.slice(0, index).join("/")}`, label: lineupCrumbLabel(trail) });
+      }
+    } else break;
+  }
+  return items;
+}
+
+function ConfigurationCrumbs({ here, step }) {
+  const items = configurationCrumbs(here, step);
+  if (items.length < 2) return null;
+  const nodes = [];
+  items.forEach((item, at) => {
+    if (at) nodes.push(<Breadcrumbs.Separator key={`sep-${item.href}`} />);
+    if (at === items.length - 1) nodes.push(<Breadcrumbs.Current key="current">{item.label}</Breadcrumbs.Current>);
+    else nodes.push(<Breadcrumbs.Link key={item.href} href={item.href}>{item.label}</Breadcrumbs.Link>);
+  });
+  return (
+    <div data-crumbs>
+      <Breadcrumbs size="sm" aria-label="Configuration">{nodes}</Breadcrumbs>
+    </div>
+  );
 }
 
 function ChoiceLink({ href, on, children, title, fill = false, disabled = false }) {
@@ -785,6 +889,7 @@ function summaryDocument(step, here) {
     else current.items.push({ label, url, note });
   }
   return shell(`${step.title} summary`, <>
+    <ConfigurationCrumbs here={here} step={step} />
     <Brand />
     <Text variant="heading" size="lg" as="h1">{step.title}</Text>
     <Text>{step.story}</Text>
@@ -937,6 +1042,7 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   const hostLines = rows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong>, {row[1]}. {row[2]}. {row[3]}</Text>);
   const back = pathFor({ ...here, ccu: false });
   return shell(`${step.title} software rates`, <>
+    <ConfigurationCrumbs here={here} step={step} />
     <Brand />
     <Text variant="heading" size="lg" as="h1">Software rates</Text>
     <Text>{step.story}</Text>
@@ -1057,6 +1163,7 @@ function lineupDocument(step, here, fit) {
   const softwareGroup = softwareGroups.find((group) => group.id === trail[1]);
   const softwareProduct = softwareGroup && softwareGroup.products.find((row) => row.id === trail[2]);
   return shell(`${step.title} lineup`, <>
+    <ConfigurationCrumbs here={here} step={step} />
     <div data-lineup aria-label="Lineup">
       <LayerCard className="p-4" style={panel}>
         <Brand />
@@ -1421,6 +1528,7 @@ function page(answer) {
   const power = envelopePower(here, step, fit);
   const projection = selectionProjection(step, here, answer);
   return shell(step.title, <>
+    <ConfigurationCrumbs here={here} step={step} />
     <Brand />
     <Text variant="heading" size="lg" as="h1">{step.title}</Text>
     <div className="mt-4 grid grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-6">
