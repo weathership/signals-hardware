@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
-from urllib.parse import urlparse
+from pathlib import Path
+from urllib.parse import quote, urlparse
 
 KV_NAMESPACE = "89fae495b0a74a848b301dff8358d846"
 KV_KEY = "github-app"
+SEEN_PREFIX = "seen/"
 CALLBACK = "https://zcfg.zndx.org/auth/callback"
 PUBLIC_SITE = "https://zcfg.zndx.org/"
 HOMEPAGE = "https://zcfg.zndx.org"
@@ -133,6 +136,79 @@ def publish(record: dict, request=None, read=None, secrets=None, pause: float = 
     if writer is not None:
         writer(account, token, record)
     return notice(record)
+
+
+def list_visits(request=None, token: str | None = None, account: str | None = None) -> list[dict] | None:
+    """Accounts that opened the public site, newest first.
+
+    None means the record could not be read. A test run that does not pass a
+    reader gets an empty list, so the suite does not call Cloudflare.
+    """
+    if request is None and token is None and account is None and os.environ.get("PYTEST_CURRENT_TEST"):
+        return []
+    used_token = (token if token is not None else _cloudflare_setting("CLOUDFLARE_API_TOKEN")).strip()
+    used_account = (
+        account
+        if account is not None
+        else _cloudflare_setting("CLOUDFLARE_ACCOUNT_ID") or _cloudflare_setting("ZCFG_ACCOUNT_ID")
+    ).strip()
+    if not used_token or not used_account:
+        return None
+    call = request or _kv
+    base = f"https://api.cloudflare.com/client/v4/accounts/{used_account}/storage/kv/namespaces/{KV_NAMESPACE}"
+    try:
+        listed = call("GET", f"{base}/keys?prefix={quote(SEEN_PREFIX, safe='')}", used_token)
+    except Exception:
+        return None
+    names = []
+    for row in (listed or {}).get("result") or []:
+        name = str((row or {}).get("name") or "")
+        if name.startswith(SEEN_PREFIX) and name != KV_KEY:
+            names.append(name)
+    found = []
+    for name in names[:100]:
+        try:
+            payload = call("GET", f"{base}/values/{quote(name, safe='')}", used_token)
+        except Exception:
+            continue
+        shaped = shape_visit(payload)
+        if shaped:
+            found.append(shaped)
+    found.sort(key=lambda row: row.get("last_seen") or "", reverse=True)
+    return found
+
+
+def shape_visit(raw) -> dict | None:
+    """One stored account. Pages keep their path only. A secret is not a field."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except Exception:
+            return None
+    if not isinstance(raw, dict):
+        return None
+    login = str(raw.get("login") or "")
+    if not re.fullmatch(r"[A-Za-z0-9@._+-]{1,64}", login):
+        return None
+    pages = []
+    for item in raw.get("pages") or []:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path") or "")
+        if not re.fullmatch(r"/[A-Za-z0-9._~/-]{0,119}", path):
+            continue
+        pages.append({"path": path, "at": _stamp(item.get("at")), "client": _client(item.get("client"))})
+    return {
+        "login": login,
+        "provider": "fusionauth" if raw.get("provider") == "fusionauth" else "github",
+        "client": _client(raw.get("client")),
+        "agent": _agent(raw.get("agent")),
+        "signed_in": _stamp(raw.get("signed_in")),
+        "last_seen": _stamp(raw.get("last_seen")),
+        "sign_ins": _count(raw.get("sign_ins")),
+        "views": _count(raw.get("views")),
+        "pages": pages[-40:],
+    }
 
 
 def notice(record: dict) -> str:
@@ -300,6 +376,81 @@ def _put_script_secret(account: str, token: str, name: str, text: str) -> None:
     payload = json.loads(raw.decode() or "{}")
     if payload.get("success") is False:
         raise AuthError("Saved on this peer. The public site was not updated.")
+
+
+def _cloudflare_setting(name: str) -> str:
+    """A Cloudflare setting from the process, then the same dotenv files the engine uses."""
+    value = (os.environ.get(name) or "").strip()
+    if value:
+        return value
+    root = Path(__file__).resolve().parents[3]
+    for path in (root / ".env", Path("/home/rch/local/.env")):
+        if path.is_file():
+            found = _dotenv_value(path, name).strip()
+            if found:
+                return found
+    return ""
+
+
+def _dotenv_value(path: Path, name: str) -> str:
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        text = line.strip()
+        if not text or text.startswith("#") or "=" not in text:
+            continue
+        key, _, raw = text.partition("=")
+        if key.strip() != name:
+            continue
+        value = raw.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+            value = value[1:-1]
+        return value
+    return ""
+
+
+def _stamp(value) -> str:
+    text = str(value or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z", text):
+        return ""
+    return text[:19].replace("T", " ") + " UTC"
+
+
+def _count(value) -> int:
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        return 0
+    if count < 0:
+        return 0
+    return min(count, 1_000_000)
+
+
+def _client(value) -> str:
+    text = str(value or "")
+    if text in {"browser", "script", "unknown"}:
+        return text
+    return "unknown"
+
+
+def _agent(value) -> str:
+    text = "".join(ch for ch in str(value or "") if ch.isprintable() and ch != "\x7f")
+    return " ".join(text.split())[:180]
+
+
+def _kv(method: str, url: str, token: str):
+    import urllib.request
+
+    request = urllib.request.Request(
+        url,
+        headers={"Authorization": f"Bearer {token}", "Cache-Control": "no-cache"},
+        method=method,
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        raw = response.read().decode() or "{}"
+    return json.loads(raw)
 
 
 def _put(url: str, token: str, body: bytes) -> None:

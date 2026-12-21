@@ -355,5 +355,81 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
             saved = response.read().decode()
         assert "fa-secret" not in saved
         assert "https://auth.example.com" in saved
+        assert "No account has opened the site." in saved
+        assert "Signed in as" not in saved
     finally:
         httpd.shutdown()
+
+
+def test_a_cloudflare_setting_can_come_from_dotenv(tmp_path) -> None:
+    from signals_hardware.catalog.zcfg_auth import _dotenv_value
+
+    env = tmp_path / ".env"
+    env.write_text('CLOUDFLARE_ACCOUNT_ID="account-from-file"\nOTHER=hidden\n')
+    assert _dotenv_value(env, "CLOUDFLARE_ACCOUNT_ID") == "account-from-file"
+    assert _dotenv_value(env, "MISSING") == ""
+
+
+def test_a_signed_in_account_is_listed_with_its_pages() -> None:
+    from signals_hardware.catalog.cards import seed_types, settings_page
+    from signals_hardware.catalog.zcfg_auth import list_visits, shape_visit
+
+    kept = shape_visit(
+        {
+            "login": "octocat",
+            "provider": "github",
+            "client": "browser",
+            "agent": "Mozilla/5.0",
+            "signed_in": "2026-12-21T20:00:00.000Z",
+            "last_seen": "2026-12-21T20:04:00.000Z",
+            "sign_ins": 1,
+            "views": 2,
+            "access_token": "must-not-render",
+            "pages": [
+                {"path": "/self-support", "at": "2026-12-21T20:01:00.000Z", "client": "browser"},
+                {"path": "/self-support?token=must-not-render", "at": "2026-12-21T20:02:00.000Z", "client": "browser"},
+            ],
+        }
+    )
+    assert kept is not None
+    assert kept["pages"] == [
+        {"path": "/self-support", "at": "2026-12-21 20:01:00 UTC", "client": "browser"}
+    ]
+    assert "must-not-render" not in str(kept)
+    dropped = shape_visit({"login": "../admin", "pages": [{"path": "/"}]})
+    assert dropped is None
+
+    def reader(method, url, token):
+        assert method == "GET"
+        assert token == "test-token"
+        if url.endswith("/keys?prefix=seen%2F"):
+            return {"result": [{"name": "seen/octocat"}, {"name": "github-app"}, {"name": "seen/not a login"}]}
+        if url.endswith("/values/seen%2Foctocat"):
+            return {
+                "login": "octocat",
+                "provider": "github",
+                "client": "script",
+                "agent": "python-requests/2",
+                "signed_in": "2026-12-21T20:00:00Z",
+                "last_seen": "2026-12-21T20:05:00Z",
+                "sign_ins": 2,
+                "views": 4,
+                "pages": [{"path": "/racks", "at": "2026-12-21T20:05:00Z", "client": "script"}],
+            }
+        if "not" in url:
+            return {"login": "not a login"}
+        raise AssertionError(url)
+
+    found = list_visits(request=reader, token="test-token", account="account")
+    assert found is not None
+    assert [row["login"] for row in found] == ["octocat"]
+    assert found[0]["client"] == "script"
+    assert found[0]["pages"][0]["path"] == "/racks"
+    page = settings_page(seed_types(), auth=view(None), visits=found, show_visits=True).decode()
+    assert "Accounts that opened the site" in page
+    assert "octocat" in page
+    assert "/racks" in page
+    assert "python-requests/2" in page
+    assert "script" in page
+    assert "must-not-render" not in page
+    assert "Signed in as" not in page

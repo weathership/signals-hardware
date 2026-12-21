@@ -2,6 +2,9 @@
 // or FusionAuth into KV. This worker does not register an app and has no setup URL.
 // A GitHub App identifies the user. It is not installed and it is not sent an
 // OAuth scope. The session cookie holds a login and an expiry. It does not hold a token.
+// The account name and the pages it opens are written under seen/{login}. The token is not.
+
+import { clientKind, foldVisit } from "./presence.js";
 
 const AUTHORIZE = "https://github.com/login/oauth/authorize";
 const TOKEN = "https://github.com/login/oauth/access_token";
@@ -11,6 +14,7 @@ const RECORD = "github-app";
 const SESSION = "zcfg_session";
 const STATE = "zcfg_oauth_state";
 const WEEK = 7 * 24 * 60 * 60;
+const SEEN = "seen/";
 
 export async function gate(request, env) {
   const url = new URL(request.url);
@@ -18,10 +22,11 @@ export async function gate(request, env) {
   if (app && app.enabled === false) return null;
   if (url.pathname === "/kumo.css") return null;
   if (url.pathname === "/login") return begin(request, app);
-  if (url.pathname === "/auth/callback" || url.pathname === "/auth/github") return finish(request, app);
+  if (url.pathname === "/auth/callback" || url.pathname === "/auth/github") return finish(request, app, env);
   if (url.pathname === "/logout") return end();
   const login = app ? await sessionLogin(request, app.session_secret) : "";
   if (!login) return loginRequired(Boolean(app));
+  await remember(env, app, login, url.pathname, request, false);
   return null;
 }
 
@@ -150,7 +155,7 @@ async function begin(request, app) {
   });
 }
 
-async function finish(request, app) {
+async function finish(request, app, env) {
   if (!app) return loginRequired(false);
   const url = new URL(request.url);
   const code = url.searchParams.get("code") || "";
@@ -167,6 +172,7 @@ async function finish(request, app) {
   const exp = Math.floor(Date.now() / 1000) + WEEK;
   const mac = await sign(`${exp}.${login}`, app.session_secret);
   const next = safeNext(decodeURIComponent(encodedNext || "/"));
+  await remember(env, app, login, next, request, true);
   return new Response(null, {
     status: 302,
     headers: [
@@ -183,6 +189,34 @@ function end() {
     status: 302,
     headers: { location: "/login", "set-cookie": cookie(SESSION, "", 0), "cache-control": "no-store" },
   });
+}
+
+async function remember(env, app, login, path, request, signIn) {
+  if (!env || !env.GITHUB || !login) return;
+  const agent = cleanAgent(request.headers.get("user-agent") || "");
+  const event = {
+    login,
+    provider: app && app.provider,
+    path,
+    agent,
+    client: clientKind(agent),
+    at: new Date().toISOString(),
+    signIn,
+  };
+  const key = SEEN + login;
+  try {
+    const raw = await env.GITHUB.get(key);
+    const prior = raw ? JSON.parse(raw) : null;
+    const next = foldVisit(prior, event);
+    if (!next) return;
+    await env.GITHUB.put(key, JSON.stringify(next));
+  } catch {
+    // The page still opens when the visit record cannot be written.
+  }
+}
+
+function cleanAgent(value) {
+  return String(value).replace(/[^\u0020-\u007e]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
 }
 
 function authorizeUrl(app) {

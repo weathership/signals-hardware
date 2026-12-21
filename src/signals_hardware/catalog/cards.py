@@ -494,7 +494,15 @@ def landing_page(cards: list[dict], notice: str = "", facilities: list[dict] | N
     ).encode()
 
 
-def settings_page(types: list[dict], notice: str = "", error: str = "", auth: dict | None = None) -> bytes:
+def settings_page(
+    types: list[dict],
+    notice: str = "",
+    error: str = "",
+    auth: dict | None = None,
+    visits: list[dict] | None = None,
+    *,
+    show_visits: bool = False,
+) -> bytes:
     from html import escape
 
     from signals_hardware.kumo import button, checkbox, choices, field, text, text_input
@@ -529,7 +537,12 @@ def settings_page(types: list[dict], notice: str = "", error: str = "", auth: di
         kicker="Settings",
         summary="Deployment configuration for this peer.",
         apps=[
-            ("authentication", "Authentication", "Who may open the public site.", _authentication(auth or {})),
+            (
+                "authentication",
+                "Authentication",
+                "Who may open the public site.",
+                _authentication(auth or {}, visits if show_visits else None, show_visits),
+            ),
             ("map", "Map", "Light and dark styles for this browser.", _map_styles()),
             ("cards", "Card types", "Which events this peer shows.", card_form),
         ],
@@ -558,7 +571,7 @@ def _map_styles() -> str:
     )
 
 
-def _authentication(auth: dict) -> str:
+def _authentication(auth: dict, visits: list[dict] | None = None, show_visits: bool = False) -> str:
     from signals_hardware.kumo import button, field, secret_input, switch, tabs, text_input
 
     provider = auth.get("provider") or "github"
@@ -605,8 +618,45 @@ def _authentication(auth: dict) -> str:
         + button("Save authentication")
         + "</form>"
         + _sign_in_script()
+        + (_accounts(visits) if show_visits else "")
     )
     return body
+
+
+def _accounts(visits: list[dict] | None) -> str:
+    from html import escape
+
+    heading = "<h3>Accounts that opened the site</h3>"
+    if visits is None:
+        return f'<section class="auth-accounts">{heading}<p>Signed-in accounts could not be read.</p></section>'
+    if not visits:
+        return f'<section class="auth-accounts">{heading}<p>No account has opened the site.</p></section>'
+    rows = []
+    for row in visits:
+        pages = ", ".join(escape(page.get("path") or "") for page in (row.get("pages") or [])[-12:])
+        agent = escape(row.get("agent") or "")
+        client = escape(row.get("client") or "unknown")
+        who = client + (f" · {agent}" if agent else "")
+        rows.append(
+            "<li>"
+            f"<strong>{escape(row.get('login') or '')}</strong>"
+            f" <span>{escape(row.get('provider') or 'github')}</span>"
+            f"<div>{who}</div>"
+            f"<div>Last opened {escape(row.get('last_seen') or '')}. "
+            f"{int(row.get('sign_ins') or 0)} sign-ins. {int(row.get('views') or 0)} pages.</div>"
+            f"<div>{pages}</div>"
+            "</li>"
+        )
+    return (
+        '<section class="auth-accounts">'
+        "<h3>Accounts that opened the site</h3>"
+        "<p>Each signed-in account is kept with the pages it opens. "
+        "A browser is usually a person. A script is usually an agent or a bot that finished sign-in. "
+        "The access token is not kept.</p>"
+        "<ul>"
+        + "".join(rows)
+        + "</ul></section>"
+    )
 
 
 def _sign_in_script() -> str:
