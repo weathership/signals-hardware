@@ -3,7 +3,7 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
-import { Badge, Breadcrumbs, ClipboardText, LayerCard, Link, LinkButton, Meter, Table, Text } from "@cloudflare/kumo";
+import { Badge, Breadcrumbs, ClipboardText, Grid, LayerCard, Link, LinkButton, Meter, Table, Text } from "@cloudflare/kumo";
 import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
@@ -1303,19 +1303,35 @@ function lineupDocument(step, here, fit) {
       {layer === "hardware" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Racks</Text>
         <Text>What is deployed in each enclosure. Details opens that rack.</Text>
-        <div className="mt-3 flex flex-col gap-4">
+        <Grid variant="2up" gap="sm">
           {racks.map((key) => {
             const row = summary(key);
             const title = key === "allowance" ? "Allowance" : `Rack ${key}`;
             const formOf = (sku) => ((chassis[sku] && chassis[sku].parts) || []).find((item) => item.id === "form");
-            return <div key={key}>
-              <Text bold>{title}</Text>
-              <Text>{row.count} systems. {row.units}U{row.watts ? `. ${formatWatts(row.watts)} published` : ""}.</Text>
-              {inRack(key).map((line) => <Text key={`${line.role}~${line.sku}`}>{line.quantity} × {line.sku}. {line.role}.{formOf(line.sku) ? ` ${formOf(line.sku).spec}.` : ""}{line.power_w ? ` ${formatWatts(line.power_w)} each.` : ""}</Text>)}
-              <div className="mt-2"><LinkButton href={open(["hardware", key])} variant={rackKey === key ? "primary" : "secondary"}>Details</LinkButton></div>
-            </div>;
+            return <LayerCard key={key} className="mt-3">
+              <LayerCard.Secondary>
+                <Text bold>{title}</Text>
+                <Text>{row.count} systems. {row.units}U{row.watts ? `. ${formatWatts(row.watts)} published` : ""}.</Text>
+                {rackKey === key ? <Badge>Open</Badge> : null}
+              </LayerCard.Secondary>
+              <LayerCard.Primary>
+                <div className="flex flex-col gap-3">
+                  {inRack(key).map((line) => {
+                    const sheetFor = chassis[line.sku];
+                    const vendor = ({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheetFor && sheetFor.vendor] || "";
+                    const page = sheetFor && String(sheetFor.url || "").startsWith("http") ? sheetFor.url : "";
+                    return <div key={`${line.role}~${line.sku}`}>
+                      <Text bold>{line.quantity} × {line.sku}</Text>
+                      <Text><Badge>{line.role}</Badge>{formOf(line.sku) ? ` ${formOf(line.sku).spec}` : ""}{line.power_w ? `. ${formatWatts(line.power_w)} each` : ""}</Text>
+                      {page ? <Link href={page} target="_blank" rel="noopener noreferrer">{vendor} product page</Link> : null}
+                    </div>;
+                  })}
+                  <LinkButton href={open(["hardware", key])} variant={rackKey === key ? "primary" : "secondary"}>Details</LinkButton>
+                </div>
+              </LayerCard.Primary>
+            </LayerCard>;
           })}
-        </div>
+        </Grid>
       </LayerCard> : null}
       {layer === "hardware" && rackKey ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{rackKey === "allowance" ? "Allowance" : `Rack ${rackKey}`}</Text>
