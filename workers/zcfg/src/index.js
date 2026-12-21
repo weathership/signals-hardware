@@ -181,53 +181,18 @@ function lineupCrumbLabel(trail) {
 }
 
 function configurationCrumbs(here, step) {
+  // The configuration page is one node. Its address already carries every
+  // selection. Each lineup panel after that is its own node.
+  const config = pathFor({ ...here, summary: false, ccu: false, lineup: false, lineupTrail: [] });
+  const items = [{ href: config, label: step.title }];
+  if (!here.lineup) return items;
   const tokens = pathFor(here).split("/").filter(Boolean);
-  const items = [];
-  let index = 0;
-  const take = (count, label) => {
-    index += count;
-    items.push({ href: `/${tokens.slice(0, index).join("/")}`, label });
-  };
-  if (!tokens.length) return items;
-  if (tokens[0] === "self-support") take(1, "Self-support");
-  else if (tokens[0] === "1m" && tokens[1] === "inf") take(2, "Inference");
-  else if (tokens[0] === "1m") take(1, "Supported");
-  else if (/^\d+m$/.test(tokens[0])) take(1, step.title);
-  else return items;
-  const cloudera = new Map(CLOUDERA);
-  const ciq = new Map(CIQ);
-  const rlc = new Map(RLC);
-  while (index < tokens.length) {
-    const token = tokens[index];
-    if (cloudera.has(token)) take(1, cloudera.get(token));
-    else if (token === "rlc" && tokens[index + 1]) take(2, rlc.get(tokens[index + 1]) || tokens[index + 1]);
-    else if (ciq.has(token)) take(1, ciq.get(token));
-    else if (token === "racks" && tokens[index + 1]) take(2, `${tokens[index + 1]} racks`);
-    else if (token === "store" && tokens[index + 1]) take(2, tokens[index + 1] === "pb" ? "Petabytes" : "2 PB");
-    else if (token === "vast") take(1, "VAST");
-    else if (token === "ddn") take(1, "DDN");
-    else if (token === "liqid") take(1, "Liqid");
-    else if (token === "gpus" && tokens[index + 1]) take(2, `${tokens[index + 1]} GPUs`);
-    else if (token === "cxl" && tokens[index + 1]) take(2, `${tokens[index + 1]} CXL`);
-    else if (token === "cerebras") take(1, "Cerebras");
-    else if (token === "tenstorrent") take(1, "Tenstorrent");
-    else if (token === "workstation") take(1, "Workstation");
-    else if (token === "massed" && tokens[index + 1]) take(2, (MASSED.find((row) => row[0] === tokens[index + 1]) || [, tokens[index + 1]])[1]);
-    else if (token === "flow") take(1, "Flow management");
-    else if (token === "data-science") take(1, "Data science");
-    else if (token === "graph-analysis") take(1, "Graph analysis");
-    else if (token === "post-training") take(1, "Post-training");
-    else if (token === "summary") take(1, "Summary");
-    else if (token === "ccu") take(1, "Software rates");
-    else if (token === "lineup") {
-      take(1, "Lineup");
-      const start = index;
-      while (index < tokens.length) {
-        const trail = tokens.slice(start, index + 1);
-        index += 1;
-        items.push({ href: `/${tokens.slice(0, index).join("/")}`, label: lineupCrumbLabel(trail) });
-      }
-    } else break;
+  const lineupAt = tokens.indexOf("lineup");
+  if (lineupAt < 0) return items;
+  items.push({ href: `/${tokens.slice(0, lineupAt + 1).join("/")}`, label: "Lineup" });
+  for (let index = lineupAt + 1; index < tokens.length; index += 1) {
+    const trail = tokens.slice(lineupAt + 1, index + 1);
+    items.push({ href: `/${tokens.slice(0, index + 1).join("/")}`, label: lineupCrumbLabel(trail) });
   }
   return items;
 }
