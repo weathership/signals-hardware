@@ -108,11 +108,9 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert 'data-selection={projection}' in text
     assert "scroll-snap-type:x mandatory" in text
     assert "data-lineup" in text
-    assert "Table.Header" in text
     assert "LayerCard.Secondary" in text
     assert "LayerCard.Primary" in text
     assert 'variant="2up"' in text
-    assert "sticky=\"left\">Part" in text
     assert "ConfigurationCrumbs" in text
     assert "lineup: false, lineupTrail: []" in text
     assert 'aria-label="Configuration"' in text

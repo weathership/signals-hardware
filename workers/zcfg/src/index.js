@@ -3,7 +3,7 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
-import { Badge, Breadcrumbs, ClipboardText, Grid, LayerCard, Link, LinkButton, Meter, Table, Text } from "@cloudflare/kumo";
+import { Badge, Breadcrumbs, ClipboardText, Grid, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
 import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
@@ -1357,26 +1357,21 @@ function lineupDocument(step, here, fit) {
         <Text as="h2" bold>{server.sku}</Text>
         <Text><Badge>{server.role}</Badge> {server.quantity} in this enclosure.</Text>
         {sheet && String(sheet.url || "").startsWith("http") ? <div className="mt-2"><Link href={sheet.url} target="_blank" rel="noopener noreferrer">{({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheet.vendor] || sheet.vendor} product page</Link></div> : null}
-        <div className="mt-3 max-w-full overflow-x-auto">
-          <Table>
-            <Table.Header>
-              <Table.Row>
-                <Table.Head sticky="left">Part</Table.Head>
-                <Table.Head>Value</Table.Head>
-                <Table.Head>Record</Table.Head>
-                <Table.Head />
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {parts.map((row) => <Table.Row key={row.id} variant={part && part.id === row.id ? "selected" : "default"}>
-                <Table.Cell sticky="left">{row.label}</Table.Cell>
-                <Table.Cell>{row.id === "system_gb" && /^\d+$/.test(row.spec) ? `${row.spec} GB` : row.spec}</Table.Cell>
-                <Table.Cell><Badge>Published</Badge></Table.Cell>
-                <Table.Cell><Link href={open(["hardware", rackKey, serverKey, row.id])}>Details</Link></Table.Cell>
-              </Table.Row>)}
-            </Table.Body>
-          </Table>
-        </div>
+        <Grid variant="2up" gap="sm">
+          {parts.map((row) => <LayerCard key={row.id} className="mt-3">
+            <LayerCard.Secondary>
+              <Text bold>{row.label}</Text>
+              {part && part.id === row.id ? <Badge>Open</Badge> : null}
+            </LayerCard.Secondary>
+            <LayerCard.Primary>
+              <div className="flex flex-col gap-3">
+                <Text>{row.id === "system_gb" && /^\d+$/.test(row.spec) ? `${row.spec} GB` : row.spec}</Text>
+                <Text><Badge>Published</Badge></Text>
+                <LinkButton href={open(["hardware", rackKey, serverKey, row.id])} variant={part && part.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
+              </div>
+            </LayerCard.Primary>
+          </LayerCard>)}
+        </Grid>
       </LayerCard> : null}
       {part ? <LayerCard className="p-4" style={panel}>
         <SpecSheet sheet={sheet} part={part} server={server} here={here} step={step} />
