@@ -355,7 +355,7 @@ def test_the_settings_page_has_an_authentication_block_and_the_aegir_icon(monkey
             saved = response.read().decode()
         assert "fa-secret" not in saved
         assert "https://auth.example.com" in saved
-        assert "No account has opened the site." in saved
+        assert "No sealed session has been opened." in saved
         assert "Signed in as" not in saved
     finally:
         httpd.shutdown()
@@ -370,66 +370,82 @@ def test_a_cloudflare_setting_can_come_from_dotenv(tmp_path) -> None:
     assert _dotenv_value(env, "MISSING") == ""
 
 
-def test_a_signed_in_account_is_listed_with_its_pages() -> None:
+def test_a_sealed_session_opens_only_with_the_peer_key() -> None:
     from signals_hardware.catalog.cards import seed_types, settings_page
-    from signals_hardware.catalog.zcfg_auth import list_visits, shape_visit
-
-    kept = shape_visit(
-        {
-            "login": "octocat",
-            "provider": "github",
-            "client": "browser",
-            "agent": "Mozilla/5.0",
-            "signed_in": "2026-12-21T20:00:00.000Z",
-            "last_seen": "2026-12-21T20:04:00.000Z",
-            "sign_ins": 1,
-            "views": 2,
-            "access_token": "must-not-render",
-            "pages": [
-                {"path": "/self-support", "at": "2026-12-21T20:01:00.000Z", "client": "browser"},
-                {"path": "/self-support?token=must-not-render", "at": "2026-12-21T20:02:00.000Z", "client": "browser"},
-            ],
-        }
+    from signals_hardware.catalog.zcfg_auth import (
+        ensure_hit_key,
+        hit_public_material,
+        list_visits,
+        open_hit,
+        seal_hit,
+        sessions_from_hits,
     )
-    assert kept is not None
-    assert kept["pages"] == [
-        {"path": "/self-support", "at": "2026-12-21 20:01:00 UTC", "client": "browser"}
-    ]
-    assert "must-not-render" not in str(kept)
-    dropped = shape_visit({"login": "../admin", "pages": [{"path": "/"}]})
-    assert dropped is None
+
+    record, created = ensure_hit_key(apply(
+        {"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": ["super-secret"]},
+        None,
+    ))
+    assert created is True
+    pem = record["hit_private_pem"]
+    assert pem.startswith("-----BEGIN PRIVATE KEY-----")
+    again = apply({"provider": ["github"], "github_client_id": ["zcfg-client"], "github_client_secret": [""]}, record)
+    assert again["hit_private_pem"] == pem
+    assert "PRIVATE KEY" not in str(view(record))
+    assert "PRIVATE KEY" not in str(worker_record(record))
+    public = hit_public_material(record)
+    assert public["v"] == 1
+    assert "PRIVATE" not in public["spki"]
+
+    first = seal_hit(record, {
+        "login": "octocat",
+        "provider": "github",
+        "path": "/self-support",
+        "client": "script",
+        "agent": "python-requests/2",
+        "at": "2026-12-21T20:00:00.000Z",
+        "sign_in": True,
+        "access_token": "must-not-render",
+    })
+    second = seal_hit(record, {
+        "login": "octocat",
+        "provider": "github",
+        "path": "/racks",
+        "client": "script",
+        "agent": "python-requests/2",
+        "at": "2026-12-21T20:40:00.000Z",
+        "sign_in": False,
+    })
+    assert "octocat" not in first["ct"]
+    assert open_hit({"login": "octocat", "access_token": "must-not-render"}, pem) is None
+    opened = open_hit(first, pem)
+    assert opened is not None
+    assert opened["login"] == "octocat"
+    assert "must-not-render" not in str(opened)
+    assert len(sessions_from_hits([opened, open_hit(second, pem)])) == 2
 
     def reader(method, url, token):
         assert method == "GET"
         assert token == "test-token"
-        if url.endswith("/keys?prefix=seen%2F"):
-            return {"result": [{"name": "seen/octocat"}, {"name": "github-app"}, {"name": "seen/not a login"}]}
-        if url.endswith("/values/seen%2Foctocat"):
-            return {
-                "login": "octocat",
-                "provider": "github",
-                "client": "script",
-                "agent": "python-requests/2",
-                "signed_in": "2026-12-21T20:00:00Z",
-                "last_seen": "2026-12-21T20:05:00Z",
-                "sign_ins": 2,
-                "views": 4,
-                "pages": [{"path": "/racks", "at": "2026-12-21T20:05:00Z", "client": "script"}],
-            }
-        if "not" in url:
-            return {"login": "not a login"}
+        if "prefix=hit%2F" in url:
+            return {"result": [{"name": "hit/one"}, {"name": "hit/plain"}, {"name": "hit-key"}, {"name": "seen/octocat"}, {"name": "github-app"}]}
+        if url.endswith("/values/hit%2Fone"):
+            return first
+        if url.endswith("/values/hit%2Fplain"):
+            return {"login": "hidden-login", "access_token": "must-not-render"}
         raise AssertionError(url)
 
-    found = list_visits(request=reader, token="test-token", account="account")
+    found = list_visits(request=reader, token="test-token", account="account", private_pem=pem)
     assert found is not None
     assert [row["login"] for row in found] == ["octocat"]
-    assert found[0]["client"] == "script"
-    assert found[0]["pages"][0]["path"] == "/racks"
-    page = settings_page(seed_types(), auth=view(None), visits=found, show_visits=True).decode()
-    assert "Accounts that opened the site" in page
+    assert found[0]["pages"][0]["path"] == "/self-support"
+    assert "hidden-login" not in str(found)
+    page = settings_page(seed_types(), auth=view(record), visits=found, show_visits=True).decode()
+    assert "Signed-in sessions" in page
     assert "octocat" in page
-    assert "/racks" in page
+    assert "/self-support" in page
     assert "python-requests/2" in page
-    assert "script" in page
+    assert "PRIVATE KEY" not in page
+    assert "super-secret" not in page
     assert "must-not-render" not in page
+    assert "hidden-login" not in page
     assert "Signed in as" not in page

@@ -6,16 +6,21 @@ The page never renders a secret. The public site has no setup URL.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
 import secrets
+import subprocess
+import tempfile
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
 KV_NAMESPACE = "89fae495b0a74a848b301dff8358d846"
 KV_KEY = "github-app"
-SEEN_PREFIX = "seen/"
+HIT_PREFIX = "hit/"
+HIT_KEY = "hit-key"
+VISIT_GAP_SECONDS = 30 * 60
 CALLBACK = "https://zcfg.zndx.org/auth/callback"
 PUBLIC_SITE = "https://zcfg.zndx.org/"
 HOMEPAGE = "https://zcfg.zndx.org"
@@ -91,7 +96,15 @@ def apply(fields: dict, current: dict | None) -> dict:
             raise AuthError("GitHub needs a client id and a client secret")
         raise AuthError("FusionAuth needs an issuer, a client id, and a client secret")
     session = saved["session_secret"] or secrets.token_hex(32)
-    return {**draft, "session_secret": session, "enabled": enabled}
+    kept = {
+        **draft,
+        "session_secret": session,
+        "enabled": enabled,
+    }
+    private = str(saved.get("hit_private_pem") or "")
+    if private:
+        kept["hit_private_pem"] = private
+    return kept
 
 
 def worker_record(record: dict) -> dict:
@@ -138,14 +151,63 @@ def publish(record: dict, request=None, read=None, secrets=None, pause: float = 
     return notice(record)
 
 
-def list_visits(request=None, token: str | None = None, account: str | None = None) -> list[dict] | None:
-    """Accounts that opened the public site, newest first.
+def ensure_hit_key(record: dict | None) -> tuple[dict, bool]:
+    """Return the peer record and whether a new private key was created.
 
-    None means the record could not be read. A test run that does not pass a
-    reader gets an empty list, so the suite does not call Cloudflare.
+    The private key stays on this peer. The public worker receives only the
+    public half, and it cannot open a session it has sealed.
     """
-    if request is None and token is None and account is None and os.environ.get("PYTEST_CURRENT_TEST"):
+    current = {**empty(), **(record or {})}
+    private = str(current.get("hit_private_pem") or "")
+    if private.startswith("-----BEGIN PRIVATE KEY-----"):
+        return current, False
+    current["hit_private_pem"] = _generate_hit_key()
+    return current, True
+
+
+def hit_public_material(record: dict) -> dict:
+    """The public key the worker uses to seal a hit. No private key material."""
+    private = str(record.get("hit_private_pem") or "")
+    if not private.startswith("-----BEGIN PRIVATE KEY-----"):
+        raise AuthError("This peer has no key for sealed sessions.")
+    return {"v": 1, "spki": _spki_b64(private)}
+
+
+def publish_hit_key(record: dict, request=None, token: str | None = None, account: str | None = None) -> bool:
+    """Publish the public key. Return false when the public site was not updated."""
+    used_token = (token if token is not None else _cloudflare_setting("CLOUDFLARE_API_TOKEN")).strip()
+    used_account = (
+        account
+        if account is not None
+        else _cloudflare_setting("CLOUDFLARE_ACCOUNT_ID") or _cloudflare_setting("ZCFG_ACCOUNT_ID")
+    ).strip()
+    if not used_token or not used_account:
+        return False
+    body = json.dumps(hit_public_material(record)).encode()
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{used_account}/storage/kv/namespaces/{KV_NAMESPACE}/values/{HIT_KEY}"
+    )
+    call = request or _put
+    call(url, used_token, body)
+    return True
+
+
+def list_visits(
+    request=None,
+    token: str | None = None,
+    account: str | None = None,
+    private_pem: str | None = None,
+) -> list[dict] | None:
+    """Sealed sessions, newest first. None means they could not be opened.
+
+    A test run that does not pass a reader gets an empty list, so the suite
+    does not call Cloudflare. Plaintext records are ignored.
+    """
+    if request is None and token is None and account is None and private_pem is None and os.environ.get("PYTEST_CURRENT_TEST"):
         return []
+    if not str(private_pem or "").startswith("-----BEGIN PRIVATE KEY-----"):
+        return None
     used_token = (token if token is not None else _cloudflare_setting("CLOUDFLARE_API_TOKEN")).strip()
     used_account = (
         account
@@ -157,58 +219,83 @@ def list_visits(request=None, token: str | None = None, account: str | None = No
     call = request or _kv
     base = f"https://api.cloudflare.com/client/v4/accounts/{used_account}/storage/kv/namespaces/{KV_NAMESPACE}"
     try:
-        listed = call("GET", f"{base}/keys?prefix={quote(SEEN_PREFIX, safe='')}", used_token)
+        listed = call("GET", f"{base}/keys?prefix={quote(HIT_PREFIX, safe='')}", used_token)
     except Exception:
         return None
-    names = []
-    for row in (listed or {}).get("result") or []:
+    hits = []
+    saw_sealed = False
+    for row in ((listed or {}).get("result") or [])[:200]:
         name = str((row or {}).get("name") or "")
-        if name.startswith(SEEN_PREFIX) and name != KV_KEY:
-            names.append(name)
-    found = []
-    for name in names[:100]:
+        if not name.startswith(HIT_PREFIX) or name == HIT_KEY:
+            continue
         try:
             payload = call("GET", f"{base}/values/{quote(name, safe='')}", used_token)
         except Exception:
             continue
-        shaped = shape_visit(payload)
-        if shaped:
-            found.append(shaped)
-    found.sort(key=lambda row: row.get("last_seen") or "", reverse=True)
-    return found
+        if isinstance(payload, dict) and payload.get("v") == 1 and payload.get("ct"):
+            saw_sealed = True
+        opened = open_hit(payload, private_pem or "")
+        if opened:
+            hits.append(opened)
+    if saw_sealed and not hits:
+        return None
+    return sessions_from_hits(hits)
 
 
-def shape_visit(raw) -> dict | None:
-    """One stored account. Pages keep their path only. A secret is not a field."""
-    if isinstance(raw, str):
+def open_hit(payload, private_pem: str) -> dict | None:
+    """One sealed hit. A plaintext record does not open."""
+    if isinstance(payload, str):
         try:
-            raw = json.loads(raw)
+            payload = json.loads(payload)
         except Exception:
             return None
-    if not isinstance(raw, dict):
+    if not isinstance(payload, dict) or payload.get("v") != 1:
         return None
-    login = str(raw.get("login") or "")
-    if not re.fullmatch(r"[A-Za-z0-9@._+-]{1,64}", login):
+    try:
+        raw = base64.b64decode(str(payload.get("ct") or ""), validate=True)
+    except Exception:
         return None
-    pages = []
-    for item in raw.get("pages") or []:
-        if not isinstance(item, dict):
-            continue
-        path = str(item.get("path") or "")
-        if not re.fullmatch(r"/[A-Za-z0-9._~/-]{0,119}", path):
-            continue
-        pages.append({"path": path, "at": _stamp(item.get("at")), "client": _client(item.get("client"))})
-    return {
-        "login": login,
-        "provider": "fusionauth" if raw.get("provider") == "fusionauth" else "github",
-        "client": _client(raw.get("client")),
-        "agent": _agent(raw.get("agent")),
-        "signed_in": _stamp(raw.get("signed_in")),
-        "last_seen": _stamp(raw.get("last_seen")),
-        "sign_ins": _count(raw.get("sign_ins")),
-        "views": _count(raw.get("views")),
-        "pages": pages[-40:],
-    }
+    plain = _rsa_open(raw, private_pem)
+    if not plain:
+        return None
+    try:
+        data = json.loads(plain.decode())
+    except Exception:
+        return None
+    return _shape_hit(data)
+
+
+def seal_hit(record: dict, hit: dict) -> dict:
+    """Seal one hit with this peer's public key. Tests and the worker share the layout."""
+    plain = json.dumps(_compact_hit(hit), separators=(",", ":")).encode()
+    if len(plain) > 400:
+        raise AuthError("That hit does not fit in a sealed session.")
+    ciphertext = _rsa_seal(plain, str(record.get("hit_private_pem") or ""))
+    return {"v": 1, "ct": base64.b64encode(ciphertext).decode()}
+
+
+def sessions_from_hits(hits: list[dict]) -> list[dict]:
+    """Group hits into visits. A quiet gap of 30 minutes starts another visit."""
+    by_login: dict[str, list[dict]] = {}
+    for hit in hits:
+        by_login.setdefault(hit["login"], []).append(hit)
+    sessions = []
+    for login, rows in by_login.items():
+        rows.sort(key=lambda item: item.get("at") or "")
+        current: list[dict] = []
+        previous = None
+        for hit in rows:
+            moment = _unix(hit.get("at"))
+            if current and previous is not None and moment is not None and moment - previous >= VISIT_GAP_SECONDS:
+                sessions.append(_session(login, current))
+                current = []
+            current.append(hit)
+            if moment is not None:
+                previous = moment
+        if current:
+            sessions.append(_session(login, current))
+    sessions.sort(key=lambda item: item.get("last_seen") or "", reverse=True)
+    return sessions
 
 
 def notice(record: dict) -> str:
@@ -409,6 +496,126 @@ def _dotenv_value(path: Path, name: str) -> str:
             value = value[1:-1]
         return value
     return ""
+
+
+def _generate_hit_key() -> str:
+    proc = _openssl(
+        ["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:4096"],
+        b"",
+    )
+    if not proc.stdout.startswith(b"-----BEGIN PRIVATE KEY-----"):
+        raise AuthError("This peer could not prepare a key for sealed sessions.")
+    return proc.stdout.decode()
+
+
+def _spki_b64(private_pem: str) -> str:
+    der = _openssl(["pkey", "-pubout", "-outform", "DER"], private_pem.encode())
+    if not der.stdout:
+        raise AuthError("This peer could not prepare a key for sealed sessions.")
+    return base64.b64encode(der.stdout).decode()
+
+
+def _rsa_seal(plain: bytes, private_pem: str) -> bytes:
+    sealed = _openssl(
+        ["pkeyutl", "-encrypt", "-pkeyopt", "rsa_padding_mode:oaep", "-pkeyopt", "rsa_oaep_md:sha256", "-pkeyopt", "rsa_mgf1_md:sha256"],
+        plain,
+        private_pem=private_pem,
+        public=True,
+    )
+    if not sealed.stdout:
+        raise AuthError("This peer could not seal a session.")
+    return sealed.stdout
+
+
+def _rsa_open(ciphertext: bytes, private_pem: str) -> bytes | None:
+    opened = _openssl(
+        ["pkeyutl", "-decrypt", "-pkeyopt", "rsa_padding_mode:oaep", "-pkeyopt", "rsa_oaep_md:sha256", "-pkeyopt", "rsa_mgf1_md:sha256"],
+        ciphertext,
+        private_pem=private_pem,
+        check=False,
+    )
+    if opened.returncode != 0 or not opened.stdout:
+        return None
+    return opened.stdout
+
+
+def _openssl(args: list[str], payload: bytes, private_pem: str = "", public: bool = False, check: bool = True) -> subprocess.CompletedProcess[bytes]:
+    with tempfile.TemporaryDirectory(prefix="zcfg-hit-") as directory:
+        key_arg: list[str] = []
+        if private_pem:
+            path = Path(directory) / ("pub.pem" if public else "key.pem")
+            if public:
+                path.write_bytes(_openssl(["pkey", "-pubout"], private_pem.encode()).stdout)
+            else:
+                path.write_text(private_pem)
+            path.chmod(0o600)
+            key_arg = ["-pubin", "-inkey", str(path)] if public else ["-inkey", str(path)]
+        proc = subprocess.run(
+            ["openssl", args[0], *key_arg, *args[1:]],
+            input=payload,
+            capture_output=True,
+            check=False,
+        )
+    if check and proc.returncode != 0:
+        raise AuthError("This peer could not open a sealed session.")
+    return proc
+
+
+def _compact_hit(hit: dict) -> dict:
+    return {
+        "login": str(hit.get("login") or "")[:64],
+        "provider": "fusionauth" if hit.get("provider") == "fusionauth" else "github",
+        "path": str(hit.get("path") or "")[:120],
+        "client": _client(hit.get("client")),
+        "agent": _agent(hit.get("agent"))[:120],
+        "at": str(hit.get("at") or ""),
+        "sign_in": bool(hit.get("sign_in") or hit.get("signIn")),
+    }
+
+
+def _shape_hit(raw: dict) -> dict | None:
+    login = str(raw.get("login") or "")
+    if not re.fullmatch(r"[A-Za-z0-9@._+-]{1,64}", login):
+        return None
+    path = str(raw.get("path") or "")
+    if path and not re.fullmatch(r"/[A-Za-z0-9._~/-]{0,119}", path):
+        return None
+    at = str(raw.get("at") or "")
+    if not _stamp(at):
+        return None
+    return {
+        "login": login,
+        "provider": "fusionauth" if raw.get("provider") == "fusionauth" else "github",
+        "path": path or "/",
+        "client": _client(raw.get("client")),
+        "agent": _agent(raw.get("agent")),
+        "at": at,
+        "sign_in": bool(raw.get("sign_in")),
+    }
+
+
+def _session(login: str, hits: list[dict]) -> dict:
+    pages = [{"path": hit["path"], "at": _stamp(hit.get("at")), "client": hit["client"]} for hit in hits]
+    return {
+        "login": login,
+        "provider": hits[-1]["provider"],
+        "client": hits[-1]["client"],
+        "agent": hits[-1]["agent"],
+        "started": _stamp(hits[0].get("at")),
+        "last_seen": _stamp(hits[-1].get("at")),
+        "sign_ins": sum(1 for hit in hits if hit.get("sign_in")),
+        "pages": pages[-40:],
+    }
+
+
+def _unix(value) -> int | None:
+    text = str(value or "")
+    if not _stamp(text):
+        return None
+    from datetime import datetime, timezone
+
+    moment = datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+    return int(moment.timestamp())
 
 
 def _stamp(value) -> str:

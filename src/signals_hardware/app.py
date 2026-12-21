@@ -718,10 +718,32 @@ class Handler(BaseHTTPRequestHandler):
         return settings_page(saved, "Saved card types.", auth=self._auth_view(), visits=self._visits(), show_visits=True)
 
     def _visits(self) -> list | None:
-        from signals_hardware.catalog.zcfg_auth import list_visits
+        import os
 
+        from signals_hardware.catalog.zcfg_auth import ensure_hit_key, list_visits, publish_hit_key
+
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            return []
+        store = _auth_store()
         try:
-            return list_visits()
+            current = store.zcfg_auth()
+        except Exception:
+            current = None
+        try:
+            record, created = ensure_hit_key(current)
+        except Exception:
+            return None
+        if created:
+            try:
+                store.save_zcfg_auth(record)
+            except Exception:
+                return None
+        try:
+            publish_hit_key(record)
+        except Exception:
+            pass
+        try:
+            return list_visits(private_pem=str(record.get("hit_private_pem") or ""))
         except Exception:
             return None
 

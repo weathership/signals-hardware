@@ -2,9 +2,10 @@
 // or FusionAuth into KV. This worker does not register an app and has no setup URL.
 // A GitHub App identifies the user. It is not installed and it is not sent an
 // OAuth scope. The session cookie holds a login and an expiry. It does not hold a token.
-// The account name and the pages it opens are written under seen/{login}. The token is not.
+// Each signed-in hit is sealed with this peer's public key and stored under hit/{id}.
+// The login is not the key. The private key stays on the peer, so this worker cannot open a session.
 
-import { clientKind, foldVisit } from "./presence.js";
+import { clientKind, pagePath } from "./presence.js";
 
 const AUTHORIZE = "https://github.com/login/oauth/authorize";
 const TOKEN = "https://github.com/login/oauth/access_token";
@@ -14,7 +15,8 @@ const RECORD = "github-app";
 const SESSION = "zcfg_session";
 const STATE = "zcfg_oauth_state";
 const WEEK = 7 * 24 * 60 * 60;
-const SEEN = "seen/";
+const HIT = "hit/";
+const HIT_KEY = "hit-key";
 
 export async function gate(request, env) {
   const url = new URL(request.url);
@@ -193,26 +195,43 @@ function end() {
 
 async function remember(env, app, login, path, request, signIn) {
   if (!env || !env.GITHUB || !login) return;
-  const agent = cleanAgent(request.headers.get("user-agent") || "");
-  const event = {
+  const page = pagePath(path);
+  if (!page) return;
+  const agent = cleanAgent(request.headers.get("user-agent") || "").slice(0, 120);
+  const hit = {
     login,
-    provider: app && app.provider,
-    path,
-    agent,
+    provider: app && app.provider === "fusionauth" ? "fusionauth" : "github",
+    path: page,
     client: clientKind(agent),
+    agent,
     at: new Date().toISOString(),
-    signIn,
+    sign_in: Boolean(signIn),
   };
-  const key = SEEN + login;
   try {
-    const raw = await env.GITHUB.get(key);
-    const prior = raw ? JSON.parse(raw) : null;
-    const next = foldVisit(prior, event);
-    if (!next) return;
-    await env.GITHUB.put(key, JSON.stringify(next));
+    const key = await hitPublicKey(env);
+    if (!key) return;
+    const plain = new TextEncoder().encode(JSON.stringify(hit));
+    if (plain.length > 400) return;
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, plain));
+    await env.GITHUB.put(`${HIT}${crypto.randomUUID()}`, JSON.stringify({ v: 1, ct: bytesToBase64(sealed) }));
   } catch {
-    // The page still opens when the visit record cannot be written.
+    // The page still opens when the hit cannot be sealed.
   }
+}
+
+async function hitPublicKey(env) {
+  const raw = await env.GITHUB.get(HIT_KEY, { cacheTtl: 60 });
+  if (!raw) return null;
+  const parsed = JSON.parse(raw);
+  if (!parsed || parsed.v !== 1 || typeof parsed.spki !== "string") return null;
+  const bytes = Uint8Array.from(atob(parsed.spki), (char) => char.charCodeAt(0));
+  return crypto.subtle.importKey("spki", bytes, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]);
+}
+
+function bytesToBase64(bytes) {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text);
 }
 
 function cleanAgent(value) {

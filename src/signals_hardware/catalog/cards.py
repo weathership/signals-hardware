@@ -626,11 +626,11 @@ def _authentication(auth: dict, visits: list[dict] | None = None, show_visits: b
 def _accounts(visits: list[dict] | None) -> str:
     from html import escape
 
-    heading = "<h3>Accounts that opened the site</h3>"
+    heading = "<h3>Signed-in sessions</h3>"
     if visits is None:
-        return f'<section class="auth-accounts">{heading}<p>Signed-in accounts could not be read.</p></section>'
+        return f'<section class="auth-accounts">{heading}<p>Sealed sessions could not be opened.</p></section>'
     if not visits:
-        return f'<section class="auth-accounts">{heading}<p>No account has opened the site.</p></section>'
+        return f'<section class="auth-accounts">{heading}<p>No sealed session has been opened.</p></section>'
     rows = []
     for row in visits:
         pages = ", ".join(escape(page.get("path") or "") for page in (row.get("pages") or [])[-12:])
@@ -642,16 +642,16 @@ def _accounts(visits: list[dict] | None) -> str:
             f"<strong>{escape(row.get('login') or '')}</strong>"
             f" <span>{escape(row.get('provider') or 'github')}</span>"
             f"<div>{who}</div>"
-            f"<div>Last opened {escape(row.get('last_seen') or '')}. "
-            f"{int(row.get('sign_ins') or 0)} sign-ins. {int(row.get('views') or 0)} pages.</div>"
+            f"<div>Opened {escape(row.get('started') or '')}. Last hit {escape(row.get('last_seen') or '')}. "
+            f"{int(row.get('sign_ins') or 0)} sign-ins. {len(row.get('pages') or [])} hits.</div>"
             f"<div>{pages}</div>"
             "</li>"
         )
     return (
         '<section class="auth-accounts">'
-        "<h3>Accounts that opened the site</h3>"
-        "<p>Each signed-in account is kept with the pages it opens. "
-        "A browser is usually a person. A script is usually an agent or a bot that finished sign-in. "
+        "<h3>Signed-in sessions</h3>"
+        "<p>This peer holds the key that opens these sessions. "
+        "A browser is usually a person. A script is usually an agent. "
         "The access token is not kept.</p>"
         "<ul>"
         + "".join(rows)
