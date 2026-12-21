@@ -14,8 +14,8 @@ def _epyc() -> dict:
 
 def test_graph_analysis_climbs_the_worker_menu_and_the_floor_does_not() -> None:
     shape = _epyc()
-    quiet = allocate_role(shape, "worker", perform=False)
-    busy = allocate_role(shape, "worker", perform=True)
+    quiet = allocate_role(shape, "worker", perform=False, min_cores=16, min_gb=128)
+    busy = allocate_role(shape, "worker", perform=True, min_cores=16, min_gb=128)
     assert quiet["cores_per_socket"] == 16
     assert quiet["memory_gb"] >= 128
     assert busy["cores_per_socket"] == max(shape["menu"]["cores"])
@@ -46,12 +46,15 @@ def test_shacl_rejects_a_turin_module_the_menu_does_not_contain() -> None:
 def test_the_projection_covers_every_chart_and_matches_the_socket_menu() -> None:
     charts = json.loads(Path("workers/zcfg/src/charts.json").read_text())
     projected = project_charts()
-    assert set(projected["rows"]) >= {f"{key}|100" for key in charts}
-    busy = projected["rows"]["3|1|0|4|1|100"]
+    assert set(projected["rows"]) >= {f"{key}|1000" for key in charts}
+    busy = projected["rows"]["3|1|0|4|1|1001"]
     worker = next(row for row in busy["roles"] if row["role"] == "worker")
     menu = infer("LGA 4710", "Xeon 6")
     assert worker["cores_per_socket"] == max(menu["cores"])
     assert worker["cores_per_socket"] in menu["cores"]
-    quiet = projected["rows"]["3|1|0|4|1|000"]
+    master = next(row for row in busy["roles"] if row["role"] == "master" and row["sku"] == "S1206-01")
+    assert master["cores_per_socket"] >= 20
+    assert master["memory_gb"] >= 256
+    quiet = projected["rows"]["3|1|0|4|1|0000"]
     rested = next(row for row in quiet["roles"] if row["role"] == "worker")
     assert rested["cores_per_socket"] == 16

@@ -1,0 +1,90 @@
+{
+  "products": {
+    "base": [
+      {
+        "id": "impala-cores",
+        "role": "worker",
+        "kind": "cores",
+        "minimum": 4,
+        "recommended": 16,
+        "label": "Impala daemon CPU",
+        "detail": "Minimum 4. Recommended 16 or more.",
+        "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-impala.html",
+        "status": "published"
+      },
+      {
+        "id": "impala-memory",
+        "role": "worker",
+        "kind": "memory_gb",
+        "minimum": 32,
+        "recommended": 128,
+        "label": "Impala daemon native memory",
+        "detail": "Minimum 32 GB. Recommended 128 GB.",
+        "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-impala.html",
+        "status": "published"
+      },
+      {
+        "id": "ozone-master",
+        "role": "master",
+        "kind": "cores",
+        "minimum": 20,
+        "recommended": 20,
+        "label": "Ozone master CPU",
+        "detail": "The master row publishes 2 x 20 cores and 256 GB.",
+        "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-ozone.html",
+        "status": "published"
+      },
+      {
+        "id": "ozone-master-memory",
+        "role": "master",
+        "kind": "memory_gb",
+        "minimum": 256,
+        "recommended": 256,
+        "label": "Ozone master memory",
+        "detail": "The master row publishes 256 GB.",
+        "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-ozone.html",
+        "status": "published"
+      },
+      {
+        "id": "hbase-cores",
+        "role": "worker",
+        "kind": "cores",
+        "minimum": 4,
+        "recommended": 4,
+        "label": "HBase region server CPU",
+        "detail": "Minimum 4 dedicated cores.",
+        "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-hbase.html",
+        "status": "published"
+      }
+    ],
+    "awc": [],
+    "pro": [],
+    "apptainer": []
+  },
+  "pages": [
+    {
+      "url": "https://ciq.com/pricing",
+      "status": "read"
+    },
+    {
+      "url": "https://ciq.com/products/apptainer-pro",
+      "status": "read"
+    },
+    {
+      "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-hbase.html",
+      "status": "read"
+    },
+    {
+      "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-impala.html",
+      "status": "read"
+    },
+    {
+      "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-ozone.html",
+      "status": "read"
+    },
+    {
+      "url": "https://www.cloudera.com/products/pricing.html",
+      "status": "read"
+    }
+  ]
+}

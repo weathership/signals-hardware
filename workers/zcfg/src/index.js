@@ -11,6 +11,7 @@ import chassis from "./chassis.json" with { type: "json" };
 import software from "./software.json" with { type: "json" };
 import socketTable from "./socket.json" with { type: "json" };
 import allocation from "./allocation.json" with { type: "json" };
+import softwareRequirements from "./software_requirements.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -435,7 +436,7 @@ function projectionKey(here, step, fit) {
   const gpu = step.inference ? gpuCount(step) : 0;
   const flow = step.millions > 0 && Boolean(here.flow);
   const liqid = step.inference && here.liqid ? 1 : 0;
-  const bits = `${here.graphAnalysis ? 1 : 0}${here.postTraining ? 1 : 0}${here.dataScience ? 1 : 0}`;
+  const bits = `${here.graphAnalysis ? 1 : 0}${here.postTraining ? 1 : 0}${here.dataScience ? 1 : 0}${here.base ? 1 : 0}`;
   return `${racks}|${step.inference ? 1 : 0}|${flow ? 1 : 0}|${gpu}|${liqid}|${bits}`;
 }
 
@@ -445,6 +446,10 @@ function projection(here, step, fit) {
 
 function rolePlan(plan, role) {
   return ((plan && plan.roles) || []).find((row) => row.role === role) || null;
+}
+
+function requirementsFor(id) {
+  return (softwareRequirements.products || {})[id] || [];
 }
 
 function allocationSentence(row) {
@@ -1285,6 +1290,7 @@ function lineupDocument(step, here, fit) {
               <div className="flex flex-col gap-3">
                 <Text>{picked.length ? `${picked.length} selected. ${picked.map((row) => row.label).join(", ")}.` : "No software products are selected."}</Text>
                 {plan ? <Text>{plan.objective_roles.length ? `Graph analysis puts ${plan.objective_roles.join(", ")} in the CCU objective.` : "No workload puts a role in the CCU objective."} {plan.flash ? "Post-training or data science asks for flash." : ""}</Text> : null}
+                {here.base ? <Text>CDP Base publishes 16 cores and 128 GB for the Impala daemon on the worker, and 20 cores with 256 GB for the Ozone master.</Text> : null}
                 <LinkButton href={open(["software"])} variant={layer === "software" ? "primary" : "secondary"}>Details</LinkButton>
               </div>
             </LayerCard.Primary>
@@ -1345,6 +1351,7 @@ function lineupDocument(step, here, fit) {
             <LayerCard.Primary>
               <div className="flex flex-col gap-3">
                 <Text>{row.value}</Text>
+                {requirementsFor(row.id).length ? <Text>{requirementsFor(row.id).map((item) => item.detail).join(" ")}</Text> : <Text>No core or memory requirement is published for this product.</Text>}
                 <LinkButton href={open(["software", softwareGroup.id, row.id])} variant={softwareProduct && softwareProduct.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
               </div>
             </LayerCard.Primary>
@@ -1362,6 +1369,11 @@ function lineupDocument(step, here, fit) {
             <Text>{softwareProduct.note}</Text>
             {plan ? <Text>{plan.objective} {plan.objective_roles.length ? `Roles in the objective: ${plan.objective_roles.join(", ")}.` : "No role is in the CCU objective."} {plan.flash ? "Flash is requested." : ""}</Text> : null}
             <Text>Not on the hardware bill.</Text>
+            {requirementsFor(softwareProduct.id).length ? requirementsFor(softwareProduct.id).map((item) => <div key={item.id}>
+              <Text bold>{item.label}</Text>
+              <Text><Badge>Published</Badge> {item.detail}</Text>
+              <Link href={item.url} target="_blank" rel="noopener noreferrer">Requirement page</Link>
+            </div>) : <Text>No core or memory requirement is published for this product.</Text>}
             {String(softwareProduct.url || "").startsWith("http") ? <Link href={softwareProduct.url} target="_blank" rel="noopener noreferrer">{softwareProduct.label} product page</Link> : null}
           </div>
         </LayerCard.Primary>

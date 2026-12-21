@@ -131,7 +131,7 @@ def shacl_errors(assignment: dict, menu: dict, slots: int, min_gb: int) -> list[
     return [line.strip() for line in str(text).splitlines() if line.strip()][:8]
 
 
-def allocate_role(shape: dict, role: str, perform: bool) -> dict:
+def allocate_role(shape: dict, role: str, perform: bool, min_cores: int = 1, min_gb: int = 1) -> dict:
     """One role. A singleton legal menu is inferred. A search result is an optimum."""
     menu = shape.get("menu")
     slots = int(shape.get("dimm_slots") or 0)
@@ -140,15 +140,15 @@ def allocate_role(shape: dict, role: str, perform: bool) -> dict:
         return {"status": "missing", "gap": "The chassis has no processor-class menu for this role."}
     cores = [int(value) for value in menu["cores"]]
     modules = [int(value) for value in menu["module_gb"]]
-    legal_cores = [value for value in cores if value >= IMPALA_CORES] or cores
+    legal_cores = [value for value in cores if value >= min_cores] or cores
     floor_core = min(legal_cores)
-    _floor_total, _floor_fill, _floor_module = _minimum_memory(modules, slots, SERVICE_GB)
+    _floor_total, _floor_fill, _floor_module = _minimum_memory(modules, slots, min_gb)
     if role == "master" and sockets < 2:
         return {"status": "missing", "gap": "A master needs two published sockets."}
-    solved = _search(shape, legal_cores, modules, perform, floor_core, _floor_total)
+    solved = _search(shape, legal_cores, modules, perform, floor_core, _floor_total, min_cores, min_gb)
     if solved is None:
         return {"status": "missing", "gap": "No population fits the service floor."}
-    if shacl_errors(solved, menu, slots, SERVICE_GB):
+    if shacl_errors(solved, menu, slots, min_gb):
         return {"status": "missing", "gap": "The assignment does not match the socket menu."}
     solved["nodes"] = shape["nodes"]
     solved["sockets"] = sockets
@@ -156,7 +156,7 @@ def allocate_role(shape: dict, role: str, perform: bool) -> dict:
     return solved
 
 
-def _search(shape: dict, cores: list[int], modules: list[int], perform: bool, floor_core: int, floor_total: int) -> dict | None:
+def _search(shape: dict, cores: list[int], modules: list[int], perform: bool, floor_core: int, floor_total: int, min_cores: int, min_gb: int) -> dict | None:
     """CP-SAT confirms the population. Performance climbs the menu. A floor stays on the floor."""
     model = cp_model.CpModel()
     core = model.new_int_var(min(cores), max(cores), "cores")
@@ -166,8 +166,9 @@ def _search(shape: dict, cores: list[int], modules: list[int], perform: bool, fl
     fill = model.new_int_var(1, int(shape["dimm_slots"]), "fill")
     total = model.new_int_var(0, max(modules) * int(shape["dimm_slots"]), "memory")
     model.add_multiplication_equality(total, [module, fill])
-    model.add(core >= IMPALA_CORES) if any(value >= IMPALA_CORES for value in cores) else None
-    model.add(total >= SERVICE_GB)
+    if any(value >= min_cores for value in cores):
+        model.add(core >= min_cores)
+    model.add(total >= min_gb)
     sockets = int(shape["sockets"])
     nodes = int(shape["nodes"])
     # CCU * 12 = 2 * cores per socket * sockets + memory gigabytes, per node.
@@ -198,7 +199,7 @@ def _search(shape: dict, cores: list[int], modules: list[int], perform: bool, fl
     }
 
 
-def project_bill(lines: list[dict], workloads: dict, chassis: dict, menus: dict) -> dict:
+def project_bill(lines: list[dict], workloads: dict, chassis: dict, menus: dict, requirements: dict | None = None, products: set[str] | None = None) -> dict:
     """One chart bill under one workload flag set."""
     perform_worker = bool(workloads.get("graph_analysis"))
     flash = bool(workloads.get("post_training") or workloads.get("data_science"))
@@ -211,6 +212,11 @@ def project_bill(lines: list[dict], workloads: dict, chassis: dict, menus: dict)
         supply += quantity * int(line.get("power_w") or 0)
         shape = host_shape(sku, chassis, menus)
         perform = perform_worker and role == "worker"
+        min_cores, min_gb = (1, 1)
+        if requirements is not None:
+            from signals_hardware.catalog.software_requirements import bounds
+
+            min_cores, min_gb = bounds(role, products or set(), requirements)
         if role in {"gpu", "appliance", "amd-server"} or not shape.get("menu"):
             roles.append({
                 "role": role,
@@ -221,7 +227,7 @@ def project_bill(lines: list[dict], workloads: dict, chassis: dict, menus: dict)
                 "published_supply_w": int(line.get("power_w") or 0),
             })
             continue
-        solved = allocate_role(shape, role, perform)
+        solved = allocate_role(shape, role, perform, min_cores, min_gb)
         solved.update({"role": role, "sku": sku, "quantity": quantity, "published_supply_w": int(line.get("power_w") or 0)})
         roles.append(solved)
     return {
@@ -241,16 +247,24 @@ def project_charts() -> dict:
     rows = {}
     for key, entry in charts.items():
         lines = entry.get("lines") or []
+        requirements = {}
+        requirements_path = _ROOT / "workers" / "zcfg" / "src" / "software_requirements.json"
+        if requirements_path.is_file():
+            requirements = json.loads(requirements_path.read_text())
         for graph in (0, 1):
             for post in (0, 1):
                 for science in (0, 1):
-                    flag = f"{graph}{post}{science}"
-                    rows[f"{key}|{flag}"] = project_bill(
-                        lines,
-                        {"graph_analysis": bool(graph), "post_training": bool(post), "data_science": bool(science)},
-                        chassis,
-                        menus,
-                    )
+                    for base in (0, 1):
+                        flag = f"{graph}{post}{science}{base}"
+                        selected = {"base"} if base else set()
+                        rows[f"{key}|{flag}"] = project_bill(
+                            lines,
+                            {"graph_analysis": bool(graph), "post_training": bool(post), "data_science": bool(science)},
+                            chassis,
+                            menus,
+                            requirements,
+                            selected,
+                        )
     return {"objective": OBJECTIVE, "rows": rows}
 
 
