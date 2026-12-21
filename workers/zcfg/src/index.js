@@ -1316,16 +1316,10 @@ function lineupDocument(step, here, fit) {
               </LayerCard.Secondary>
               <LayerCard.Primary>
                 <div className="flex flex-col gap-3">
-                  {inRack(key).map((line) => {
-                    const sheetFor = chassis[line.sku];
-                    const vendor = ({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheetFor && sheetFor.vendor] || "";
-                    const page = sheetFor && String(sheetFor.url || "").startsWith("http") ? sheetFor.url : "";
-                    return <div key={`${line.role}~${line.sku}`}>
-                      <Text bold>{line.quantity} × {line.sku}</Text>
-                      <Text><Badge>{line.role}</Badge>{formOf(line.sku) ? ` ${formOf(line.sku).spec}` : ""}{line.power_w ? `. ${formatWatts(line.power_w)} each` : ""}</Text>
-                      {page ? <Link href={page} target="_blank" rel="noopener noreferrer">{vendor} product page</Link> : null}
-                    </div>;
-                  })}
+                  {inRack(key).map((line) => <div key={`${line.role}~${line.sku}`}>
+                    <Text bold>{line.quantity} × {line.sku}</Text>
+                    <Text><Badge>{line.role}</Badge>{formOf(line.sku) ? ` ${formOf(line.sku).spec}` : ""}{line.power_w ? `. ${formatWatts(line.power_w)} each` : ""}</Text>
+                  </div>)}
                   <LinkButton href={open(["hardware", key])} variant={rackKey === key ? "primary" : "secondary"}>Details</LinkButton>
                 </div>
               </LayerCard.Primary>
