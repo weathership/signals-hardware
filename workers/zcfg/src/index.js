@@ -3,7 +3,7 @@
 // Tradeoff sentences come from the same heuristics as the catalog. The page does not interview a second time.
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
-import { Badge, Breadcrumbs, ClipboardText, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
+import { Badge, Breadcrumbs, ClipboardText, LayerCard, Link, LinkButton, Meter, Table, Text } from "@cloudflare/kumo";
 import { gate } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
@@ -1320,33 +1320,63 @@ function lineupDocument(step, here, fit) {
       {layer === "hardware" && rackKey ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{rackKey === "allowance" ? "Allowance" : `Rack ${rackKey}`}</Text>
         <Text>{summary(rackKey).count} systems. {summary(rackKey).units}U{summary(rackKey).watts ? `. ${formatWatts(summary(rackKey).watts)} published` : ""}.</Text>
-        <div className="mt-3 flex flex-col gap-4">
-          {chosen.map((row) => {
-            const sheetFor = chassis[row.sku];
-            const form = sheetFor && (sheetFor.parts || []).find((item) => item.id === "form");
-            const supply = sheetFor && (sheetFor.parts || []).find((item) => item.id === "power");
-            return <div key={`${row.role}~${row.sku}`}>
-              <Text bold>{row.quantity} × {row.sku}</Text>
-              <Text><Badge>{row.role}</Badge> {ROLE_REASON[row.role] || "Deployed in this enclosure."}</Text>
-              {form ? <Text>{form.spec}</Text> : null}
-              {supply ? <Text>{supply.spec}</Text> : null}
-              {row.power_w ? <Text>{formatWatts(row.power_w)} on the placement.</Text> : null}
-              <div className="mt-2"><LinkButton href={open(["hardware", rackKey, `${row.role}~${row.sku}`])} variant={serverKey === `${row.role}~${row.sku}` ? "primary" : "secondary"}>Details</LinkButton></div>
-            </div>;
-          })}
+        <div className="mt-3 max-w-full overflow-x-auto">
+          <Table>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head sticky="left">Product</Table.Head>
+                <Table.Head>Role</Table.Head>
+                <Table.Head>Form</Table.Head>
+                <Table.Head>Supply</Table.Head>
+                <Table.Head />
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {chosen.map((row) => {
+                const key = `${row.role}~${row.sku}`;
+                const sheetFor = chassis[row.sku];
+                const form = sheetFor && (sheetFor.parts || []).find((item) => item.id === "form");
+                const supply = sheetFor && (sheetFor.parts || []).find((item) => item.id === "power");
+                const vendor = ({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheetFor && sheetFor.vendor] || "";
+                const page = sheetFor && String(sheetFor.url || "").startsWith("http") ? sheetFor.url : "";
+                return <Table.Row key={key} variant={serverKey === key ? "selected" : "default"}>
+                  <Table.Cell sticky="left">
+                    <Text bold>{row.quantity} × {row.sku}</Text>
+                    {page ? <div><Link href={page} target="_blank" rel="noopener noreferrer">{vendor} product page</Link></div> : null}
+                  </Table.Cell>
+                  <Table.Cell><Badge>{row.role}</Badge><div>{ROLE_REASON[row.role] || "Deployed in this enclosure."}</div></Table.Cell>
+                  <Table.Cell>{form ? form.spec : ""}</Table.Cell>
+                  <Table.Cell>{supply ? supply.spec : (row.power_w ? formatWatts(row.power_w) : "")}</Table.Cell>
+                  <Table.Cell><Link href={open(["hardware", rackKey, key])}>Details</Link></Table.Cell>
+                </Table.Row>;
+              })}
+            </Table.Body>
+          </Table>
         </div>
       </LayerCard> : null}
       {server ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{server.sku}</Text>
         <Text><Badge>{server.role}</Badge> {server.quantity} in this enclosure.</Text>
-        <div className="mt-3 flex flex-col gap-4">
-          {parts.map((row) => <div key={row.id}>
-            <Text bold>{row.label}</Text>
-            <Text>{row.id === "system_gb" && /^\d+$/.test(row.spec) ? `${row.spec} GB` : row.spec}</Text>
-            <div className="mt-2">
-              <LinkButton href={open(["hardware", rackKey, serverKey, row.id])} variant={part && part.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
-            </div>
-          </div>)}
+        {sheet && String(sheet.url || "").startsWith("http") ? <div className="mt-2"><Link href={sheet.url} target="_blank" rel="noopener noreferrer">{({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheet.vendor] || sheet.vendor} product page</Link></div> : null}
+        <div className="mt-3 max-w-full overflow-x-auto">
+          <Table>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head sticky="left">Part</Table.Head>
+                <Table.Head>Value</Table.Head>
+                <Table.Head>Record</Table.Head>
+                <Table.Head />
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {parts.map((row) => <Table.Row key={row.id} variant={part && part.id === row.id ? "selected" : "default"}>
+                <Table.Cell sticky="left">{row.label}</Table.Cell>
+                <Table.Cell>{row.id === "system_gb" && /^\d+$/.test(row.spec) ? `${row.spec} GB` : row.spec}</Table.Cell>
+                <Table.Cell><Badge>Published</Badge></Table.Cell>
+                <Table.Cell><Link href={open(["hardware", rackKey, serverKey, row.id])}>Details</Link></Table.Cell>
+              </Table.Row>)}
+            </Table.Body>
+          </Table>
         </div>
       </LayerCard> : null}
       {part ? <LayerCard className="p-4" style={panel}>
