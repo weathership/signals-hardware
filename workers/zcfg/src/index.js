@@ -1330,39 +1330,28 @@ function lineupDocument(step, here, fit) {
       {layer === "hardware" && rackKey ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{rackKey === "allowance" ? "Allowance" : `Rack ${rackKey}`}</Text>
         <Text>{summary(rackKey).count} systems. {summary(rackKey).units}U{summary(rackKey).watts ? `. ${formatWatts(summary(rackKey).watts)} published` : ""}.</Text>
-        <div className="mt-3 max-w-full overflow-x-auto">
-          <Table>
-            <Table.Header>
-              <Table.Row>
-                <Table.Head sticky="left">Product</Table.Head>
-                <Table.Head>Role</Table.Head>
-                <Table.Head>Form</Table.Head>
-                <Table.Head>Supply</Table.Head>
-                <Table.Head />
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {chosen.map((row) => {
-                const key = `${row.role}~${row.sku}`;
-                const sheetFor = chassis[row.sku];
-                const form = sheetFor && (sheetFor.parts || []).find((item) => item.id === "form");
-                const supply = sheetFor && (sheetFor.parts || []).find((item) => item.id === "power");
-                const vendor = ({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheetFor && sheetFor.vendor] || "";
-                const page = sheetFor && String(sheetFor.url || "").startsWith("http") ? sheetFor.url : "";
-                return <Table.Row key={key} variant={serverKey === key ? "selected" : "default"}>
-                  <Table.Cell sticky="left">
-                    <Text bold>{row.quantity} × {row.sku}</Text>
-                    {page ? <div><Link href={page} target="_blank" rel="noopener noreferrer">{vendor} product page</Link></div> : null}
-                  </Table.Cell>
-                  <Table.Cell><Badge>{row.role}</Badge><div>{ROLE_REASON[row.role] || "Deployed in this enclosure."}</div></Table.Cell>
-                  <Table.Cell>{form ? form.spec : ""}</Table.Cell>
-                  <Table.Cell>{supply ? supply.spec : (row.power_w ? formatWatts(row.power_w) : "")}</Table.Cell>
-                  <Table.Cell><Link href={open(["hardware", rackKey, key])}>Details</Link></Table.Cell>
-                </Table.Row>;
-              })}
-            </Table.Body>
-          </Table>
-        </div>
+        <Grid variant="2up" gap="sm">
+          {chosen.map((row) => {
+            const key = `${row.role}~${row.sku}`;
+            const sheetFor = chassis[row.sku];
+            const form = sheetFor && (sheetFor.parts || []).find((item) => item.id === "form");
+            const supply = sheetFor && (sheetFor.parts || []).find((item) => item.id === "power");
+            return <LayerCard key={key} className="mt-3">
+              <LayerCard.Secondary>
+                <Text bold>{row.quantity} × {row.sku}</Text>
+                {serverKey === key ? <Badge>Open</Badge> : null}
+              </LayerCard.Secondary>
+              <LayerCard.Primary>
+                <div className="flex flex-col gap-3">
+                  <Text><Badge>{row.role}</Badge> {ROLE_REASON[row.role] || "Deployed in this enclosure."}</Text>
+                  {form ? <Text>{form.spec}</Text> : null}
+                  {supply ? <Text>{supply.spec}</Text> : (row.power_w ? <Text>{formatWatts(row.power_w)} on the placement.</Text> : null)}
+                  <LinkButton href={open(["hardware", rackKey, key])} variant={serverKey === key ? "primary" : "secondary"}>Details</LinkButton>
+                </div>
+              </LayerCard.Primary>
+            </LayerCard>;
+          })}
+        </Grid>
       </LayerCard> : null}
       {server ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{server.sku}</Text>

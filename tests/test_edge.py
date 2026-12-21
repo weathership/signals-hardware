@@ -112,7 +112,6 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "LayerCard.Secondary" in text
     assert "LayerCard.Primary" in text
     assert 'variant="2up"' in text
-    assert "sticky=\"left\">Product" in text
     assert "sticky=\"left\">Part" in text
     assert "ConfigurationCrumbs" in text
     assert "lineup: false, lineupTrail: []" in text
