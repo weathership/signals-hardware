@@ -114,6 +114,12 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "data-crumbs" in text
     assert "Breadcrumbs" in text
     assert "The placement uses this spec." in text
+    assert "no module size is inferred" in text
+    assert "not an installed DIMM" in text
+    assert "not an installed core count" in text
+    assert 'Badge>Published' in text
+    assert 'Badge>Inferred' in text
+    assert 'Badge>Missing' in text
     assert "chassis.json" in text
     assert "software.json" in text
     assert "Not on the hardware bill." in text

@@ -9,6 +9,7 @@ import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
 import chassis from "./chassis.json" with { type: "json" };
 import software from "./software.json" with { type: "json" };
+import socketTable from "./socket.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -1098,6 +1099,99 @@ function softwareSelected(here) {
   return ids.map((id) => ({ id, ...software.products[id] })).filter((row) => row.label);
 }
 
+function classifyCpu(text) {
+  const low = String(text || "").toLowerCase();
+  if (low.includes("epyc 9005") && !low.includes("epyc 9004") && !low.includes("9004/9005")) return socketTable.epyc9005;
+  if ((low.includes("xeon 6") || low.includes("lga 4710")) && !low.includes("epyc")) return socketTable.xeon6;
+  return null;
+}
+
+function publishedSpec(row) {
+  if (row.id === "system_gb" && /^\d+$/.test(row.spec)) return `${row.spec} GB`;
+  return row.spec;
+}
+
+function undividedMemory(parts) {
+  const total = parts.find((row) => row.id === "system_gb");
+  const sockets = parts.find((row) => row.id === "memory");
+  if (!total || !sockets || !/^\d+$/.test(total.spec)) return null;
+  const match = String(sockets.spec).match(/(\d+)\s+DDR5/);
+  if (!match) return null;
+  const count = Number(match[1]);
+  const gb = Number(total.spec);
+  if (!count || gb % count === 0) return null;
+  return { gb, count };
+}
+
+function configurationSentence(here, step) {
+  const picks = [];
+  for (const [slug, label] of CLOUDERA) if (here[slug]) picks.push(label);
+  if (here.rlc) picks.push((RLC.find((row) => row[0] === here.rlc) || [])[1] || here.rlc);
+  for (const [slug, label] of CIQ) if (here[slug]) picks.push(label);
+  picks.push(`${here.racks} ${String(here.racks) === "1" ? "rack" : "racks"}`);
+  if (here.liqid && here.gpus) picks.push(`Liqid ${here.gpus} GPUs`);
+  if (here.cxl) picks.push(`${here.cxl} CXL`);
+  if (here.graphAnalysis) picks.push("graph analysis");
+  if (here.postTraining) picks.push("post-training");
+  if (here.dataScience) picks.push("data science");
+  if (here.flow) picks.push("flow management");
+  return `${step.title}. ${picks.join(", ")}.`;
+}
+
+function SpecSheet({ sheet, part, server, here, step }) {
+  const parts = (sheet && sheet.parts) || [];
+  const cpu = parts.find((row) => row.id === "cpu");
+  const entailed = classifyCpu(cpu && cpu.spec);
+  const gap = undividedMemory(parts);
+  const vendor = ({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheet && sheet.vendor] || (sheet && sheet.vendor) || "Vendor";
+  const opened = publishedSpec(part);
+  return <>
+    <Text as="h2" bold>{part.label}</Text>
+    <Text>{server.quantity} × {server.sku}. {ROLE_REASON[server.role] || "Deployed in this enclosure."} {server.rack === 0 || server.rack === "allowance" ? "Allowance." : `Rack ${server.rack}.`}</Text>
+    <Text>{configurationSentence(here, step)}</Text>
+    <div className="mt-3 flex flex-col gap-4">
+      <div>
+        <Text bold>{part.label}</Text>
+        <Text><Badge>Published</Badge> {opened}</Text>
+        {part.used ? <Text>The placement uses this spec.</Text> : <Text>The vendor card publishes this. The placement does not select it.</Text>}
+      </div>
+      {gap && part.id === "system_gb" ? <div>
+        <Text bold>Module size</Text>
+        <Text><Badge>Missing</Badge> Not published.</Text>
+        <Text>{gap.gb} GB does not divide across {gap.count} sockets, so no module size is inferred.</Text>
+      </div> : null}
+      {entailed ? <>
+        <div>
+          <Text bold>Supported memory kinds</Text>
+          <Text><Badge>Inferred</Badge> {entailed.memory_kinds.join(", ")}.</Text>
+          <Text>The {entailed.socket} socket entails these kinds for {entailed.processor}. This is not an installed DIMM.</Text>
+        </div>
+        <div>
+          <Text bold>Supported module capacities</Text>
+          <Text><Badge>Inferred</Badge> {entailed.module_gb.join(", ")} GB.</Text>
+          <Text>The processor class supports these capacities. None of them is the installed module.</Text>
+        </div>
+        <div>
+          <Text bold>Supported core counts</Text>
+          <Text><Badge>Inferred</Badge> {entailed.cores.join(", ")}.</Text>
+          <Text>The processor class supports these counts. This is not an installed core count.</Text>
+        </div>
+      </> : null}
+      {parts.filter((row) => row.id !== part.id).map((row) => <div key={row.id}>
+        <Text bold>{row.label}</Text>
+        <Text><Badge>Published</Badge> {publishedSpec(row)}</Text>
+      </div>)}
+      {server.power_w ? <div>
+        <Text bold>Placement supply</Text>
+        <Text><Badge>Published</Badge> {formatWatts(server.power_w)}</Text>
+        <Text>The captured chassis card publishes this supply. It is not split into the part.</Text>
+      </div> : null}
+    </div>
+    {sheet && String(sheet.url || "").startsWith("http") ? <div className="mt-3"><Link href={sheet.url} target="_blank" rel="noopener noreferrer">{vendor} product page</Link></div> : null}
+    {entailed ? <Text>Inferred rows come from the SDG hardware socket module.</Text> : null}
+  </>;
+}
+
 function lineupDocument(step, here, fit) {
   const lines = allocatedLines(here);
   const trail = canonicalTrail(here);
@@ -1237,13 +1331,7 @@ function lineupDocument(step, here, fit) {
         </div>
       </LayerCard> : null}
       {part ? <LayerCard className="p-4" style={panel}>
-        <Text as="h2" bold>{part.label}</Text>
-        <Text>{part.id === "system_gb" && /^\d+$/.test(part.spec) ? `${part.spec} GB` : part.spec}</Text>
-        {(part.spec.match(/[\d,.]+\s*MT\/s/g) || []).length ? <Text>Speed {(part.spec.match(/[\d,.]+\s*MT\/s/g) || []).join(", ")}.</Text> : null}
-        {/\bIntel\b/.test(part.spec) ? <Text>Vendor Intel.</Text> : null}
-        {/\bAMD\b/.test(part.spec) ? <Text>Vendor AMD.</Text> : null}
-        {part.used ? <Text>The placement uses this spec.</Text> : null}
-        {sheet && String(sheet.url || "").startsWith("http") ? <div className="mt-3"><Link href={sheet.url} target="_blank" rel="noopener noreferrer">{({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheet.vendor] || sheet.vendor} product page</Link></div> : null}
+        <SpecSheet sheet={sheet} part={part} server={server} here={here} step={step} />
       </LayerCard> : null}
       {layer === "resources" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Resources</Text>

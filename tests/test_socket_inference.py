@@ -1,6 +1,21 @@
 from signals_hardware.catalog.socket_inference import can_host_base, certificate, classify_listing, infer
 
 
+def test_the_public_sheet_uses_the_same_socket_entailments() -> None:
+    import json
+    from pathlib import Path
+
+    sheet = json.loads(Path("workers/zcfg/src/socket.json").read_text())
+    epyc = infer("SP5", "EPYC 9005")
+    xeon = infer("LGA 4710", "Xeon 6")
+    assert sheet["epyc9005"]["memory_kinds"] == epyc["memory_kinds"]
+    assert sheet["epyc9005"]["module_gb"] == epyc["module_gb"]
+    assert sheet["epyc9005"]["cores"] == epyc["cores"]
+    assert sheet["xeon6"]["cores"] == xeon["cores"]
+    assert sheet["xeon6"]["module_gb"] == xeon["module_gb"]
+    assert 96 not in sheet["epyc9005"]["module_gb"]
+
+
 def test_an_sp5_epyc_9005_server_inherits_the_turin_menu_and_the_socket_memory() -> None:
     found = infer("SP5", "EPYC 9005")
     assert found["supported"] is True
