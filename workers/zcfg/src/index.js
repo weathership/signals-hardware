@@ -1141,10 +1141,11 @@ function configurationSentence(here, step) {
 function SpecSheet({ sheet, part, server, here, step }) {
   const parts = (sheet && sheet.parts) || [];
   const cpu = parts.find((row) => row.id === "cpu");
-  const entailed = classifyCpu(cpu && cpu.spec);
+  const entailed = classifyCpu((part.id === "cpu" ? part.spec : cpu && cpu.spec) || "");
   const gap = undividedMemory(parts);
   const vendor = ({ colfax: "Colfax", icc: "ICC", liqid: "Liqid", vast: "VAST", tenstorrent: "Tenstorrent" })[sheet && sheet.vendor] || (sheet && sheet.vendor) || "Vendor";
   const opened = publishedSpec(part);
+  const bearer = entailed ? `${entailed.processor} on ${entailed.socket}` : "";
   return <>
     <Text as="h2" bold>{part.label}</Text>
     <Text>{server.quantity} × {server.sku}. {ROLE_REASON[server.role] || "Deployed in this enclosure."} {server.rack === 0 || server.rack === "allowance" ? "Allowance." : `Rack ${server.rack}.`}</Text>
@@ -1155,40 +1156,58 @@ function SpecSheet({ sheet, part, server, here, step }) {
         <Text><Badge>Published</Badge> {opened}</Text>
         {part.used ? <Text>The placement uses this spec.</Text> : <Text>The vendor card publishes this. The placement does not select it.</Text>}
       </div>
-      {gap && part.id === "system_gb" ? <div>
-        <Text bold>Module size</Text>
-        <Text><Badge>Missing</Badge> Not published.</Text>
-        <Text>{gap.gb} GB does not divide across {gap.count} sockets, so no module size is inferred.</Text>
+      {part.id === "tdp" ? <div>
+        <Text bold>Processor class</Text>
+        {bearer ? <Text><Badge>Inferred</Badge> {bearer}.</Text> : <Text><Badge>Missing</Badge> This CPU line is not a processor class in the socket module.</Text>}
+        <Text bold>Thermal design power</Text>
+        <Text><Badge>Missing</Badge> The module has no thermal design power on that class.</Text>
+        <Text>Supply watts is a different property. Other systems carry it. It is not this ceiling, and the printed ceiling is not copied onto the class.</Text>
       </div> : null}
-      {entailed ? <>
-        <div>
-          <Text bold>Supported memory kinds</Text>
-          <Text><Badge>Inferred</Badge> {entailed.memory_kinds.join(", ")}.</Text>
-          <Text>The {entailed.socket} socket entails these kinds for {entailed.processor}. This is not an installed DIMM.</Text>
-        </div>
-        <div>
+      {part.id === "cpu" && entailed ? <div>
+        <Text bold>Processor class</Text>
+        <Text><Badge>Inferred</Badge> {bearer}.</Text>
+        <Text bold>Supported core counts</Text>
+        <Text><Badge>Inferred</Badge> {entailed.cores.join(", ")}.</Text>
+        <Text>The processor class supports these counts. This is not an installed core count.</Text>
+      </div> : null}
+      {part.id === "memory" && entailed ? <div>
+        <Text bold>Memory kind</Text>
+        <Text><Badge>Inferred</Badge> {entailed.memory_kinds.join(", ")}.</Text>
+        <Text>The {entailed.socket} socket entails these kinds for {entailed.processor}. This is not an installed DIMM.</Text>
+      </div> : null}
+      {part.id === "system_gb" ? <>
+        {gap ? <div>
+          <Text bold>Module size</Text>
+          <Text><Badge>Missing</Badge> Not published.</Text>
+          <Text>{gap.gb} GB does not divide across {gap.count} sockets, so no module size is inferred.</Text>
+        </div> : null}
+        {entailed ? <div>
           <Text bold>Supported module capacities</Text>
           <Text><Badge>Inferred</Badge> {entailed.module_gb.join(", ")} GB.</Text>
           <Text>The processor class supports these capacities. None of them is the installed module.</Text>
-        </div>
-        <div>
-          <Text bold>Supported core counts</Text>
-          <Text><Badge>Inferred</Badge> {entailed.cores.join(", ")}.</Text>
-          <Text>The processor class supports these counts. This is not an installed core count.</Text>
-        </div>
+        </div> : null}
       </> : null}
-      {parts.filter((row) => row.id !== part.id).map((row) => <div key={row.id}>
-        <Text bold>{row.label}</Text>
-        <Text><Badge>Published</Badge> {publishedSpec(row)}</Text>
-      </div>)}
-      {server.power_w ? <div>
-        <Text bold>Placement supply</Text>
-        <Text><Badge>Published</Badge> {formatWatts(server.power_w)}</Text>
-        <Text>The captured chassis card publishes this supply. It is not split into the part.</Text>
+      {part.id === "power" ? <div>
+        <Text bold>Supply watts</Text>
+        <Text><Badge>Missing</Badge> This chassis is not an individual in the socket module.</Text>
+        <Text>The module has supply watts on other systems. It does not carry this chassis.</Text>
+      </div> : null}
+      {part.id === "form" ? <div>
+        <Text bold>Rack units</Text>
+        <Text><Badge>Missing</Badge> This chassis is not an individual in the socket module.</Text>
+        <Text>The module has rack units on other systems. It does not carry this chassis.</Text>
+      </div> : null}
+      {part.id === "drives" ? <div>
+        <Text bold>Drive bays</Text>
+        <Text><Badge>Missing</Badge> This chassis is not an individual in the socket module.</Text>
+        <Text>The module has a drive-bay count. It does not carry this chassis.</Text>
+      </div> : null}
+      {!["tdp", "cpu", "memory", "system_gb", "power", "form", "drives"].includes(part.id) ? <div>
+        <Text bold>Ontology</Text>
+        <Text><Badge>Missing</Badge> The socket module has no class for this part.</Text>
       </div> : null}
     </div>
     {sheet && String(sheet.url || "").startsWith("http") ? <div className="mt-3"><Link href={sheet.url} target="_blank" rel="noopener noreferrer">{vendor} product page</Link></div> : null}
-    {entailed ? <Text>Inferred rows come from the SDG hardware socket module.</Text> : null}
   </>;
 }
 

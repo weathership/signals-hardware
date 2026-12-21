@@ -115,6 +115,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "Breadcrumbs" in text
     assert "The placement uses this spec." in text
     assert "no module size is inferred" in text
+    assert "thermal design power" in text
+    assert "Supply watts is a different property" in text
     assert "not an installed DIMM" in text
     assert "not an installed core count" in text
     assert 'Badge>Published' in text
