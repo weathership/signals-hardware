@@ -1275,60 +1275,96 @@ function lineupDocument(step, here, fit) {
         <div className="mt-3"><Link href={back}>Configuration</Link></div>
         <Text as="h2" bold>{step.title}</Text>
         <Text>What this configuration already includes.</Text>
-        <div className="mt-3 flex flex-col gap-4">
-          <div>
-            <Text bold>Software layer</Text>
-            <Text>{picked.length ? `${picked.length} selected. ${picked.map((row) => row.label).join(", ")}.` : "No software products are selected."}</Text>
-            {plan ? <Text>{plan.objective_roles.length ? `Graph analysis puts ${plan.objective_roles.join(", ")} in the CCU objective.` : "No workload puts a role in the CCU objective."} {plan.flash ? "Post-training or data science asks for flash." : ""}</Text> : null}
-            <div className="mt-2"><LinkButton href={open(["software"])} variant={layer === "software" ? "primary" : "secondary"}>Details</LinkButton></div>
-          </div>
-          <div>
-            <Text bold>Hardware layer</Text>
-            <Text>{`${racks.filter((key) => key !== "allowance").length} budgeted ${racks.filter((key) => key !== "allowance").length === 1 ? "rack" : "racks"}. ${lines.reduce((sum, row) => sum + row.quantity, 0)} systems. ${lines.reduce((sum, row) => sum + row.quantity * (row.rack_u || 0), 0)}U${lines.some((row) => row.power_w) ? `. ${formatWatts(lines.reduce((sum, row) => sum + row.quantity * (row.power_w || 0), 0))} published.` : "."}`}</Text>
-            {rolePlan(plan, "worker") ? <Text>Worker. {allocationSentence(rolePlan(plan, "worker"))}</Text> : null}
-            <div className="mt-2"><LinkButton href={open(["hardware"])} variant={layer === "hardware" ? "primary" : "secondary"}>Details</LinkButton></div>
-          </div>
-          <div>
-            <Text bold>Resources layer</Text>
-            <Text>{power.watts ? `Published supply ${formatWatts(power.watts)}.` : "No published supply."} {power.graph.filter((row) => row.estimated && row.estimated_w).map((row) => `${row.label} estimated ${formatWatts(row.estimated_w)}.`).join(" ")}</Text>
-            <div className="mt-2"><LinkButton href={open(["resources"])} variant={layer === "resources" ? "primary" : "secondary"}>Details</LinkButton></div>
-          </div>
-        </div>
+        <Grid variant="2up" gap="sm">
+          <LayerCard className="mt-3">
+            <LayerCard.Secondary>
+              <Text bold>Software layer</Text>
+              {layer === "software" ? <Badge>Open</Badge> : null}
+            </LayerCard.Secondary>
+            <LayerCard.Primary>
+              <div className="flex flex-col gap-3">
+                <Text>{picked.length ? `${picked.length} selected. ${picked.map((row) => row.label).join(", ")}.` : "No software products are selected."}</Text>
+                {plan ? <Text>{plan.objective_roles.length ? `Graph analysis puts ${plan.objective_roles.join(", ")} in the CCU objective.` : "No workload puts a role in the CCU objective."} {plan.flash ? "Post-training or data science asks for flash." : ""}</Text> : null}
+                <LinkButton href={open(["software"])} variant={layer === "software" ? "primary" : "secondary"}>Details</LinkButton>
+              </div>
+            </LayerCard.Primary>
+          </LayerCard>
+          <LayerCard className="mt-3">
+            <LayerCard.Secondary>
+              <Text bold>Hardware layer</Text>
+              {layer === "hardware" ? <Badge>Open</Badge> : null}
+            </LayerCard.Secondary>
+            <LayerCard.Primary>
+              <div className="flex flex-col gap-3">
+                <Text>{`${racks.filter((key) => key !== "allowance").length} budgeted ${racks.filter((key) => key !== "allowance").length === 1 ? "rack" : "racks"}. ${lines.reduce((sum, row) => sum + row.quantity, 0)} systems. ${lines.reduce((sum, row) => sum + row.quantity * (row.rack_u || 0), 0)}U${lines.some((row) => row.power_w) ? `. ${formatWatts(lines.reduce((sum, row) => sum + row.quantity * (row.power_w || 0), 0))} published.` : "."}`}</Text>
+                {rolePlan(plan, "worker") ? <Text>Worker. {allocationSentence(rolePlan(plan, "worker"))}</Text> : null}
+                <LinkButton href={open(["hardware"])} variant={layer === "hardware" ? "primary" : "secondary"}>Details</LinkButton>
+              </div>
+            </LayerCard.Primary>
+          </LayerCard>
+          <LayerCard className="mt-3">
+            <LayerCard.Secondary>
+              <Text bold>Resources layer</Text>
+              {layer === "resources" ? <Badge>Open</Badge> : null}
+            </LayerCard.Secondary>
+            <LayerCard.Primary>
+              <div className="flex flex-col gap-3">
+                <Text>{power.watts ? `Published supply ${formatWatts(power.watts)}.` : "No published supply."} {power.graph.filter((row) => row.estimated && row.estimated_w).map((row) => `${row.label} estimated ${formatWatts(row.estimated_w)}.`).join(" ")}</Text>
+                <LinkButton href={open(["resources"])} variant={layer === "resources" ? "primary" : "secondary"}>Details</LinkButton>
+              </div>
+            </LayerCard.Primary>
+          </LayerCard>
+        </Grid>
       </LayerCard>
       {layer === "software" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Selected products</Text>
         <Text>Prices stay off the hardware bill.</Text>
-        <div className="mt-3 flex flex-col gap-4">
-          {softwareGroups.length ? softwareGroups.map((group) => <div key={group.id}>
-            <Text bold>{group.label}</Text>
-            {group.products.map((row) => <Text key={row.id}>{row.label}. {row.value}</Text>)}
-            <div className="mt-2">
-              <LinkButton href={open(["software", group.id])} variant={softwareGroup && softwareGroup.id === group.id ? "primary" : "secondary"}>Details</LinkButton>
-            </div>
-          </div>) : <Text>No software products are selected.</Text>}
-        </div>
+        {softwareGroups.length ? <Grid variant="2up" gap="sm">
+          {softwareGroups.map((group) => <LayerCard key={group.id} className="mt-3">
+            <LayerCard.Secondary>
+              <Text bold>{group.label}</Text>
+              {softwareGroup && softwareGroup.id === group.id ? <Badge>Open</Badge> : null}
+            </LayerCard.Secondary>
+            <LayerCard.Primary>
+              <div className="flex flex-col gap-3">
+                <Text>{group.products.map((row) => row.label).join(", ")}.</Text>
+                <LinkButton href={open(["software", group.id])} variant={softwareGroup && softwareGroup.id === group.id ? "primary" : "secondary"}>Details</LinkButton>
+              </div>
+            </LayerCard.Primary>
+          </LayerCard>)}
+        </Grid> : <Text>No software products are selected.</Text>}
       </LayerCard> : null}
       {softwareGroup ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>{softwareGroup.label}</Text>
-        <div className="mt-3 flex flex-col gap-4">
-          {softwareGroup.products.map((row) => <div key={row.id}>
-            <Text bold>{row.label}</Text>
-            <Text>{row.value}</Text>
-            {(row.features || []).map((feature) => <Text key={feature}>{feature}</Text>)}
-            <div className="mt-2">
-              <LinkButton href={open(["software", softwareGroup.id, row.id])} variant={softwareProduct && softwareProduct.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
-            </div>
-          </div>)}
-        </div>
+        <Grid variant="2up" gap="sm">
+          {softwareGroup.products.map((row) => <LayerCard key={row.id} className="mt-3">
+            <LayerCard.Secondary>
+              <Text bold>{row.label}</Text>
+              {softwareProduct && softwareProduct.id === row.id ? <Badge>Open</Badge> : null}
+            </LayerCard.Secondary>
+            <LayerCard.Primary>
+              <div className="flex flex-col gap-3">
+                <Text>{row.value}</Text>
+                <LinkButton href={open(["software", softwareGroup.id, row.id])} variant={softwareProduct && softwareProduct.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
+              </div>
+            </LayerCard.Primary>
+          </LayerCard>)}
+        </Grid>
       </LayerCard> : null}
       {softwareProduct ? <LayerCard className="p-4" style={panel}>
-        <Text as="h2" bold>{softwareProduct.label}</Text>
-        <Text>{softwareProduct.value}</Text>
-        {(softwareProduct.features || []).map((feature) => <Text key={feature}>{feature}</Text>)}
-        <Text>{softwareProduct.note}</Text>
-        {plan ? <Text>{plan.objective} {plan.objective_roles.length ? `Roles in the objective: ${plan.objective_roles.join(", ")}.` : "No role is in the CCU objective."} {plan.flash ? "Flash is requested." : ""}</Text> : null}
-        <Text>Not on the hardware bill.</Text>
-        {String(softwareProduct.url || "").startsWith("http") ? <div className="mt-3"><Link href={softwareProduct.url} target="_blank" rel="noopener noreferrer">{softwareProduct.label} product page</Link></div> : null}
+        <LayerCard.Secondary>
+          <Text as="h2" bold>{softwareProduct.label}</Text>
+        </LayerCard.Secondary>
+        <LayerCard.Primary>
+          <div className="flex flex-col gap-3">
+            <Text>{softwareProduct.value}</Text>
+            {(softwareProduct.features || []).map((feature) => <Text key={feature}>{feature}</Text>)}
+            <Text>{softwareProduct.note}</Text>
+            {plan ? <Text>{plan.objective} {plan.objective_roles.length ? `Roles in the objective: ${plan.objective_roles.join(", ")}.` : "No role is in the CCU objective."} {plan.flash ? "Flash is requested." : ""}</Text> : null}
+            <Text>Not on the hardware bill.</Text>
+            {String(softwareProduct.url || "").startsWith("http") ? <Link href={softwareProduct.url} target="_blank" rel="noopener noreferrer">{softwareProduct.label} product page</Link> : null}
+          </div>
+        </LayerCard.Primary>
       </LayerCard> : null}
       {layer === "hardware" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Racks</Text>
