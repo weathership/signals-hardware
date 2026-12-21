@@ -109,6 +109,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "scroll-snap-type:x mandatory" in text
     assert "data-lineup" in text
     assert "LayerCard.Secondary" in text
+    assert "Applied cores and memory" in text
+    assert "cores per socket" in text
     assert "LayerCard.Primary" in text
     assert 'variant="2up"' in text
     assert "ConfigurationCrumbs" in text

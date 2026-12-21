@@ -10,6 +10,7 @@ import charts from "./charts.json" with { type: "json" };
 import chassis from "./chassis.json" with { type: "json" };
 import software from "./software.json" with { type: "json" };
 import socketTable from "./socket.json" with { type: "json" };
+import allocation from "./allocation.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -427,6 +428,30 @@ function heuristicDraw(pop) {
     cpu: cpu && cpu.tdp_w ? sockets * cpu.tdp_w : 0,
     memory: dimm && dimm.watts ? slots * dimm.watts : 0,
   };
+}
+
+function projectionKey(here, step, fit) {
+  const racks = Number(fit.racks);
+  const gpu = step.inference ? gpuCount(step) : 0;
+  const flow = step.millions > 0 && Boolean(here.flow);
+  const liqid = step.inference && here.liqid ? 1 : 0;
+  const bits = `${here.graphAnalysis ? 1 : 0}${here.postTraining ? 1 : 0}${here.dataScience ? 1 : 0}`;
+  return `${racks}|${step.inference ? 1 : 0}|${flow ? 1 : 0}|${gpu}|${liqid}|${bits}`;
+}
+
+function projection(here, step, fit) {
+  return (allocation.rows || {})[projectionKey(here, step, fit)] || null;
+}
+
+function rolePlan(plan, role) {
+  return ((plan && plan.roles) || []).find((row) => row.role === role) || null;
+}
+
+function allocationSentence(row) {
+  if (!row) return "";
+  if (row.status === "missing") return row.gap || "";
+  const mark = row.status === "inferred" ? "Inferred" : "Optimum";
+  return `${row.cores_per_socket} cores per socket. ${row.memory_gb} GB allocated. ${mark}.`;
 }
 
 function clusterChart(step, fit, here) {
@@ -1138,7 +1163,7 @@ function configurationSentence(here, step) {
   return `${step.title}. ${picks.join(", ")}.`;
 }
 
-function SpecSheet({ sheet, part, server, here, step }) {
+function SpecSheet({ sheet, part, server, here, step, fit }) {
   const parts = (sheet && sheet.parts) || [];
   const cpu = parts.find((row) => row.id === "cpu");
   const entailed = classifyCpu((part.id === "cpu" ? part.spec : cpu && cpu.spec) || "");
@@ -1150,6 +1175,7 @@ function SpecSheet({ sheet, part, server, here, step }) {
     <Text as="h2" bold>{part.label}</Text>
     <Text>{server.quantity} × {server.sku}. {ROLE_REASON[server.role] || "Deployed in this enclosure."} {server.rack === 0 || server.rack === "allowance" ? "Allowance." : `Rack ${server.rack}.`}</Text>
     <Text>{configurationSentence(here, step)}</Text>
+    {allocationSentence(rolePlan(projection(here, step, fit), server.role)) ? <Text>Applied cores and memory. {allocationSentence(rolePlan(projection(here, step, fit), server.role))}</Text> : null}
     <div className="mt-3 flex flex-col gap-4">
       <div>
         <Text bold>{part.label}</Text>
@@ -1212,6 +1238,7 @@ function SpecSheet({ sheet, part, server, here, step }) {
 }
 
 function lineupDocument(step, here, fit) {
+  const plan = projection(here, step, fit);
   const lines = allocatedLines(here);
   const trail = canonicalTrail(here);
   const layer = trail[0];
@@ -1252,11 +1279,13 @@ function lineupDocument(step, here, fit) {
           <div>
             <Text bold>Software layer</Text>
             <Text>{picked.length ? `${picked.length} selected. ${picked.map((row) => row.label).join(", ")}.` : "No software products are selected."}</Text>
+            {plan ? <Text>{plan.objective_roles.length ? `Graph analysis puts ${plan.objective_roles.join(", ")} in the CCU objective.` : "No workload puts a role in the CCU objective."} {plan.flash ? "Post-training or data science asks for flash." : ""}</Text> : null}
             <div className="mt-2"><LinkButton href={open(["software"])} variant={layer === "software" ? "primary" : "secondary"}>Details</LinkButton></div>
           </div>
           <div>
             <Text bold>Hardware layer</Text>
             <Text>{`${racks.filter((key) => key !== "allowance").length} budgeted ${racks.filter((key) => key !== "allowance").length === 1 ? "rack" : "racks"}. ${lines.reduce((sum, row) => sum + row.quantity, 0)} systems. ${lines.reduce((sum, row) => sum + row.quantity * (row.rack_u || 0), 0)}U${lines.some((row) => row.power_w) ? `. ${formatWatts(lines.reduce((sum, row) => sum + row.quantity * (row.power_w || 0), 0))} published.` : "."}`}</Text>
+            {rolePlan(plan, "worker") ? <Text>Worker. {allocationSentence(rolePlan(plan, "worker"))}</Text> : null}
             <div className="mt-2"><LinkButton href={open(["hardware"])} variant={layer === "hardware" ? "primary" : "secondary"}>Details</LinkButton></div>
           </div>
           <div>
@@ -1297,6 +1326,7 @@ function lineupDocument(step, here, fit) {
         <Text>{softwareProduct.value}</Text>
         {(softwareProduct.features || []).map((feature) => <Text key={feature}>{feature}</Text>)}
         <Text>{softwareProduct.note}</Text>
+        {plan ? <Text>{plan.objective} {plan.objective_roles.length ? `Roles in the objective: ${plan.objective_roles.join(", ")}.` : "No role is in the CCU objective."} {plan.flash ? "Flash is requested." : ""}</Text> : null}
         <Text>Not on the hardware bill.</Text>
         {String(softwareProduct.url || "").startsWith("http") ? <div className="mt-3"><Link href={softwareProduct.url} target="_blank" rel="noopener noreferrer">{softwareProduct.label} product page</Link></div> : null}
       </LayerCard> : null}
@@ -1319,6 +1349,7 @@ function lineupDocument(step, here, fit) {
                   {inRack(key).map((line) => <div key={`${line.role}~${line.sku}`}>
                     <Text bold>{line.quantity} × {line.sku}</Text>
                     <Text><Badge>{line.role}</Badge>{formOf(line.sku) ? ` ${formOf(line.sku).spec}` : ""}{line.power_w ? `. ${formatWatts(line.power_w)} each` : ""}</Text>
+                    {allocationSentence(rolePlan(plan, line.role)) ? <Text>{allocationSentence(rolePlan(plan, line.role))}</Text> : null}
                   </div>)}
                   <LinkButton href={open(["hardware", key])} variant={rackKey === key ? "primary" : "secondary"}>Details</LinkButton>
                 </div>
@@ -1344,6 +1375,7 @@ function lineupDocument(step, here, fit) {
               <LayerCard.Primary>
                 <div className="flex flex-col gap-3">
                   <Text><Badge>{row.role}</Badge> {ROLE_REASON[row.role] || "Deployed in this enclosure."}</Text>
+                  {allocationSentence(rolePlan(plan, row.role)) ? <Text>{allocationSentence(rolePlan(plan, row.role))}</Text> : null}
                   {form ? <Text>{form.spec}</Text> : null}
                   {supply ? <Text>{supply.spec}</Text> : (row.power_w ? <Text>{formatWatts(row.power_w)} on the placement.</Text> : null)}
                   <LinkButton href={open(["hardware", rackKey, key])} variant={serverKey === key ? "primary" : "secondary"}>Details</LinkButton>
@@ -1366,6 +1398,7 @@ function lineupDocument(step, here, fit) {
             <LayerCard.Primary>
               <div className="flex flex-col gap-3">
                 <Text>{row.id === "system_gb" && /^\d+$/.test(row.spec) ? `${row.spec} GB` : row.spec}</Text>
+                {row.id === "cpu" || row.id === "memory" || row.id === "system_gb" ? <Text>{allocationSentence(rolePlan(plan, server.role))}</Text> : null}
                 <Text><Badge>Published</Badge></Text>
                 <LinkButton href={open(["hardware", rackKey, serverKey, row.id])} variant={part && part.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
               </div>
@@ -1374,7 +1407,7 @@ function lineupDocument(step, here, fit) {
         </Grid>
       </LayerCard> : null}
       {part ? <LayerCard className="p-4" style={panel}>
-        <SpecSheet sheet={sheet} part={part} server={server} here={here} step={step} />
+        <SpecSheet sheet={sheet} part={part} server={server} here={here} step={step} fit={fit} />
       </LayerCard> : null}
       {layer === "resources" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Resources</Text>

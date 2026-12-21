@@ -24,6 +24,7 @@ dependencies = [
   "rdflib>=7",
   "pyiceberg>=0.12.0",
   "pyarrow>=26.0.1",
+  "pyshacl>=0.40.2",
 ]
 
 [project.optional-dependencies]
