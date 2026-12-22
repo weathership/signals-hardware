@@ -31,16 +31,32 @@ def test_the_software_platform_module_keeps_drift_unasserted() -> None:
 
     path = Path("components/sdg-corpora/ontology/extensions/software-platform.owl").resolve()
     world = World()
-    onto = world.get_ontology(path.as_uri()).load()
+    world.get_ontology(path.as_uri()).load()
     sync_reasoner_hermit(world)
+    onto = world.get_ontology("https://signals.zndx.org/sdg")
     assert list(world.inconsistent_classes()) == []
     assert list(onto.FeatureDrift.instances()) == []
     assert list(onto.RecoveryDrift.instances()) == []
     assert [row.name for row in onto.DataWarehouseTrino.realizes] == ["ApacheTrino"]
     fields = clairic_fields()
-    assert fields["engines"]["class"].endswith("DataEngine")
-    assert fields["feature_drift"]["class"].endswith("FeatureDrift")
+    assert fields["engines"]["class"] == "https://signals.zndx.org/sdg#DataEngine"
+    assert fields["feature_drift"]["class"] == "https://signals.zndx.org/sdg#FeatureDrift"
     assert onto.DataEngine.definition[0] == fields["engines"]["instructions"]
+    assert onto.SoftwarePlatform.iri == "https://signals.zndx.org/sdg#SoftwarePlatform"
+
+    def iris(cls):
+        return {parent.iri for parent in cls.ancestors()}
+
+    prescriptive = "https://www.commoncoreontologies.org/ont00000965"
+    descriptive = "https://www.commoncoreontologies.org/ont00000853"
+    assert prescriptive in iris(onto.SoftwarePlatform)
+    assert "https://www.commoncoreontologies.org/ont00000653" in iris(onto.DataEngine)
+    assert "http://purl.obolibrary.org/obo/BFO_0000031" in iris(onto.DataEngine)
+    assert descriptive in iris(onto.Capability)
+    assert descriptive in iris(onto.FeatureDrift)
+    assert descriptive in iris(onto.RecoveryDrift)
+    assert "http://purl.obolibrary.org/obo/BFO_0000051" in {parent.iri for parent in onto.offers.is_a}
+    assert "https://www.commoncoreontologies.org/ont00001808" in {parent.iri for parent in onto.realizes.is_a}
 
 
 def test_the_sitemap_picks_the_highest_base_version_and_drops_a_renamed_path() -> None:

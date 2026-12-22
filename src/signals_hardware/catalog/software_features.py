@@ -17,7 +17,7 @@ from signals_hardware.catalog.discover import (
     unexpected,
 )
 
-SOFTWARE = "https://signals.zndx.org/sdg/software#"
+SOFTWARE = "https://signals.zndx.org/sdg#"
 
 
 def clairic_fields() -> dict:
