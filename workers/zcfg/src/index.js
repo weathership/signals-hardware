@@ -14,6 +14,7 @@ import allocation from "./allocation.json" with { type: "json" };
 import rack from "./rack.json" with { type: "json" };
 import softwareRequirements from "./software_requirements.json" with { type: "json" };
 import openWeights from "./models.json" with { type: "json" };
+import massedOffers from "./massed.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -297,10 +298,9 @@ function galaxyDetail(allowed, unlocked) {
   return "Tenstorrent is allowed. The solver places Galaxy systems from the certified specification and the intended workload. HermiT certifies one system as 6U, with 1,024 GB of GDDR6 and 6.2 GB of SRAM. Mistral Large 4 is the inference workload with a published checkpoint. The model card lists 1.05 trillion parameters and 52 billion active, with a 1 million token context. The FP8 checkpoint is about 1,061 GB. The active parameters at 4 bits are 26 GB. Graph analysis, data science, and post-training publish no Galaxy memory figure. The published eight-Galaxy gpt-oss-120b result is a smaller model and is not this size. A Galaxy lists at $160,000. That price stays off the bill, and the 12 kW maximum stays off the HVAC figure.";
 }
 
-function cerebrasDetail(allowed, unlocked) {
-  if (!unlocked) return "Cerebras is rarer than VAST. It is an extension past the inference card, so this stop does not offer it.";
-  if (!allowed) return "Allow Cerebras to pair a CS-3 for decode with AMD Instinct GPUs from Colfax for prefill. The published result is GPT-OSS-120B, which is not the sizing model. The CS-3 count for Mistral Large 4 is not published, and the allowance stays off the bill.";
-  return "Cerebras disaggregated inference is allowed. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. The CS-3 count for the 1,061 GB checkpoint is not published. No Colfax Instinct price is in this schedule, and the allowance stays off the bill.";
+function cerebrasDetail(allowed) {
+  if (!allowed) return "Allow Cerebras as an inference API beside the hourly GPUs. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The published result is GPT-OSS-120B, which is not the sizing model. The CS-3 count for Mistral Large 4 is not published, and the allowance stays off the bill.";
+  return "Cerebras inference API is selected. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. The CS-3 count for the 1,061 GB checkpoint is not published. No Colfax Instinct price is in this schedule, and the allowance stays off the bill.";
 }
 
 const RLC = [
@@ -428,13 +428,7 @@ function clouderaTitle(slug, step) {
   return undefined;
 }
 
-const MASSED = [
-  ["a6000", "1× A6000 48GB", 57],
-  ["l40s", "1× L40S 48GB", 97],
-  ["a100", "1× A100 80GB", 135],
-  ["pro6000", "1× PRO 6000 96GB", 219],
-  ["h100", "1× H100 80GB", 273],
-];
+const MASSED = (massedOffers.offers || []).map((row) => [row.slug, row.label, row.cents_per_hour]);
 
 function formatWatts(watts) {
   if (watts >= 1000 && watts % 1000 === 0) return `${watts / 1000} kW`;
@@ -654,7 +648,7 @@ function pathFor(state) {
     const cxl = Number(state.cxl) || 0;
     if (CXL_STOPS.includes(cxl)) parts.push("cxl", String(cxl));
   }
-  if (step.inference && step.millions >= 1 && state.cerebrasAllowed) parts.push("cerebras");
+  if (state.cerebrasAllowed) parts.push("cerebras");
   const tenstorrent = tenstorrentSelected(state.tenstorrent);
   if (!tenstorrent.length && state.galaxyAllowed && !Array.isArray(state.tenstorrent)) tenstorrent.push("servers");
   if (tenstorrent.length) parts.push("tenstorrent", ...tenstorrent);
@@ -1116,8 +1110,8 @@ function summaryDocument(step, here) {
   if (enterprise) {
     rows.push(["Inference", "Inference system", "https://www.liqid.com/products/ultrastack-amd-mi350p", "Published card for this stop. Tenstorrent and Cerebras are separate allowances. TPUs are the same class and are not listed here."]);
   }
-  if (enterprise && here.cerebrasAllowed) {
-    rows.push(["Extensions", "Cerebras CS-3", "https://www.cerebras.ai/blog/cerebras-launches-disaggregated-inference", "Allowance. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."]);
+  if (here.cerebrasAllowed) {
+    rows.push(["API", "Cerebras", "https://www.cerebras.ai/blog/cerebras-launches-disaggregated-inference", "Inference API. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."]);
   }
   if (enterprise && here.galaxyAllowed) {
     rows.push(["Extensions", "Tenstorrent", "https://tenstorrent.com/hardware/galaxy", "Allowance. The solver places Galaxy systems from the certified specification and the intended workload. The $160,000 list stays off the bill."]);
@@ -1824,7 +1818,6 @@ function page(answer) {
     ? (here.workstationAllowed ? "Workstation on" : "Workstation, recommended")
     : (here.workstationAllowed ? "Workstation allowed" : "Allow workstation");
   const workstationChoice = { href: pathFor({ ...here, workstationAllowed: !here.workstationAllowed }), on: here.workstationAllowed, label: workstationLabel };
-  const summaryHref = pathFor({ ...here, summary: true });
   const rslChoice = (deployment) => ({
     href: pathFor({ ...here, rsl: here.rsl === deployment ? "" : deployment }),
     on: here.rsl === deployment,
@@ -1982,7 +1975,7 @@ function page(answer) {
         : "Workstation inference is the recommended path on this stop. It stays off the published total until you allow it.";
   tradeoffs.push({ heuristic: "workstation_step", detail: workstationDetail });
   if (enterprise) {
-    tradeoffs.push({ heuristic: "cerebras_step", detail: cerebrasDetail(here.cerebrasAllowed, true) });
+    tradeoffs.push({ heuristic: "cerebras_step", detail: cerebrasDetail(here.cerebrasAllowed) });
     tradeoffs.push({ heuristic: "galaxy_step", detail: galaxyDetail(here.galaxyAllowed, true) });
   }
   if (answer.summary) return summaryDocument(step, here);
@@ -2140,15 +2133,6 @@ function page(answer) {
           {((openWeights.providers.find((row) => row.slug === "prime-intellect") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("prime-intellect", model.token).href} on={modelChoice("prime-intellect", model.token).on}>{model.label}</ChoiceLink>)}
         </div>
         {flowNote ? <Text>{flowNote}</Text> : null}
-        {enterprise ? <>
-          <Text as="h2" bold>Extensions</Text>
-          <div className="flex flex-wrap gap-2">
-            <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
-          </div>
-        </> : null}
-        <div className="mt-3">
-          <LinkButton href={summaryHref} variant="secondary" className="shrink-0">Summary</LinkButton>
-        </div>
       </LayerCard>
       <LayerCard className="p-4">
         <Text as="h2" bold>Tradeoffs</Text>
@@ -2170,9 +2154,13 @@ function page(answer) {
       </Grid>
       <LayerCard className="p-4">
         <Text as="h2" bold>Massed Compute</Text>
-        <Text>Hourly capacity with machines free at the last read. One GPU at a time. The monthly total does not include it yet.</Text>
-        <div className="flex flex-wrap gap-2">
+        <Text>Hourly GPU configurations from the last inventory read. One configuration at a time. The monthly total does not include it yet.</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Massed Compute">
           {MASSED.map(([slug, label, cents]) => <ChoiceLink key={slug} href={pathFor({ ...here, massed: here.massed === slug ? "" : slug })} on={here.massed === slug}>{label} {massedHourly(cents)}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>Cerebras</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Cerebras">
+          <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
         </div>
       </LayerCard>
       <div>

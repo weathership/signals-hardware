@@ -212,6 +212,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert ">DDN<" in text
     assert "DDN fits at Exabytes." in text
     assert text.index(">Capabilities<") < text.index(">Models<")
+    assert text.index(">Massed Compute<") < text.index('aria-label="Cerebras"')
+    assert ">Summary<" not in text
     assert text.index(">Models<") < text.index(">Tradeoffs<")
     assert text.index(">Models<") < text.index(">Nvidia<")
     models = text[text.index(">Models<"): text.index(">Tradeoffs<")]

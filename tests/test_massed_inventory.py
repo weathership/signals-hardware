@@ -68,16 +68,31 @@ def test_inventory_keeps_offers_and_drops_the_key(monkeypatch, tmp_path: Path) -
     assert "read-only-key" not in path.read_text()
 
 
-def test_the_control_surface_uses_the_targeted_hourly_gpus() -> None:
+def test_the_control_surface_uses_the_inventory_catalog() -> None:
+    from signals_hardware.catalog.massed_inventory import control_offers
     from signals_hardware.catalog.massed_offers import OFFERS
 
     page = Path("workers/zcfg/src/index.js").read_text()
+    catalog = json.loads(Path("workers/zcfg/src/massed.json").read_text())
+    assert "massed.json" in page
     assert "Massed Compute" in page
+    assert 'aria-label="Cerebras"' in page
+    assert ">Summary<" not in page
     assert "The monthly total does not include it yet." in page
-    for row in OFFERS:
-        assert row["slug"] in page
-        assert row["label"] in page
-        assert str(row["cents_per_hour"]) in page
+    assert catalog["offers"]
+    assert all(row["slug"].startswith("gpu_") for row in catalog["offers"])
+    assert [row["slug"] for row in OFFERS] == [row["slug"] for row in catalog["offers"]]
+    kept = control_offers(
+        {
+            "offers": [
+                {"sku": "cpu_mini_amd_epyc", "instance_type": {"name": "cpu_mini_amd_epyc", "description": "Mini AMD EPYC", "price_cents_per_hour": 12, "specs": {}}},
+                {"sku": "gpu_1x_h100", "instance_type": {"name": "gpu_1x_h100", "description": "1x H100 (80GB)", "price_cents_per_hour": 310, "specs": {"gpu_count": 1, "gpu_vram_gb": 80}}},
+            ]
+        }
+    )
+    assert [row["slug"] for row in kept] == ["gpu_1x_h100"]
+    assert kept[0]["cents_per_hour"] == 310
+    assert kept[0]["vram_gb"] == 80
 
 
 def test_the_airflow_dag_follows_the_signals_rke2_pattern() -> None:

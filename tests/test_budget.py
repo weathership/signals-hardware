@@ -138,11 +138,12 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 0, "galaxy_allowed": True}) == "/self-support/tenstorrent/servers"
     assert parse_path("/self-support/tenstorrent/servers")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/galaxy") is None
-    assert parse_path("/1m/cerebras") is None
+    assert parse_path("/1m/cerebras")["cerebras_allowed"] is True
+    assert design_path({"budget": 0, "cerebras_allowed": True}) == "/self-support/cerebras"
     assert design_path({"budget": 0, "workstation_allowed": True}) == "/self-support/workstation"
-    assert design_path({"budget": 0, "massed": "h100"}) == "/self-support/massed/h100"
-    assert parse_path("/self-support/massed/a6000")["massed"] == "a6000"
-    assert parse_path("/self-support/massed/b200") is None
+    assert design_path({"budget": 0, "massed": "gpu_1x_h100"}) == "/self-support/massed/gpu_1x_h100"
+    assert parse_path("/self-support/massed/gpu_1x_a6000")["massed"] == "gpu_1x_a6000"
+    assert parse_path("/self-support/massed/not-a-gpu") is None
     assert design_path({"budget": 1, "workstation_allowed": True}) == "/1m/workstation"
     assert design_path({"budget": 2, "workstation_allowed": True}) == "/1m/inf/workstation"
     assert parse_path("/2m/workstation")["budget"] == 3

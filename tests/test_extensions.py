@@ -33,7 +33,7 @@ def test_galaxy_sizing_is_the_sram_fit_for_mistral_large_4() -> None:
 def test_extensions_stay_off_the_bill_until_inference_is_unlocked() -> None:
     below = {row.heuristic: row for row in evaluate(Snapshot(budget=0, galaxy_allowed=True, cerebras_allowed=True))}
     assert below["galaxy_step"].signature == "galaxy:below"
-    assert below["cerebras_step"].signature == "cerebras:below"
+    assert below["cerebras_step"].signature == "cerebras:open"
     assert below["galaxy_step"].evidence["published_cents"] == 0
     assert below["galaxy_step"].evidence["units"] == 0
     closed = {row.heuristic: row for row in evaluate(Snapshot(budget=2))}
@@ -66,9 +66,9 @@ def test_the_phone_page_uses_the_same_extension_sentences() -> None:
     assert 'heuristic: "cerebras_step"' in page
     rows = links_for({"budget": 2, "galaxy_allowed": True, "cerebras_allowed": True})
     assert any(row.label == "Tenstorrent" and row.note == GALAXY_LINK for row in rows)
-    assert any(row.label == "Cerebras CS-3" and row.note == CEREBRAS_LINK for row in rows)
+    assert any(row.label == "Cerebras" and row.note == CEREBRAS_LINK for row in rows)
     for row in rows:
-        if row.label in {"Tenstorrent", "Cerebras CS-3"}:
+        if row.label in {"Tenstorrent", "Cerebras"}:
             assert row.note in page
             assert row.url in page
     assert all(row.label != "Tenstorrent" for row in links_for({"budget": 0, "galaxy_allowed": True}))

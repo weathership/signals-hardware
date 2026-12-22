@@ -377,7 +377,7 @@ def shipping_container(captured_at: str) -> snap.ShippingContainer:
     measure(gpu, quantity=4)
     relate(liqid, gpu)
     relate(racks[2], liqid)
-    offer = next(row for row in OFFERS if row["slug"] == "h100")
+    offer = next(row for row in OFFERS if row["sku"] == "gpu_1x_h100")
     massed = entity(
         vendor="massed",
         sku=offer["sku"],

@@ -504,9 +504,11 @@ def _add_massed(rows: dict, record: dict | None) -> None:
         row["name"] = offer["label"]
         row["source"] = MASSED_URL
         row["workflows"].add("hardware_massed_inventory")
-        row["published"]["vram_gb"] = int(offer["vram_gb"])
+        if offer.get("vram_gb") is not None:
+            row["published"]["vram_gb"] = int(offer["vram_gb"])
         row["hourly_cents"] = int(offer["cents_per_hour"])
-        row["known"] = f"{money(offer['cents_per_hour'])}/hour · {offer['vram_gb']} GB. Not installed in a rack."
+        vram = f" · {offer['vram_gb']} GB" if offer.get("vram_gb") is not None else ""
+        row["known"] = f"{money(offer['cents_per_hour'])}/hour{vram}. Not installed in a rack."
     for item in _live_offers(record):
         sku = _offer_sku(item)
         if not sku:

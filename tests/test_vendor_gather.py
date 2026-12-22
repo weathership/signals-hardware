@@ -348,8 +348,11 @@ def test_a_shipping_container_publishes_capacity_and_keeps_massed_out_of_the_rac
     assert again.capacity.racks.value == 3
     assert again.capacity.on_prem_gpus.value == 4
     assert again.capacity.power_w.value == 3000 + 4950
+    from signals_hardware.catalog.massed_offers import OFFERS
+
+    h100 = next(row for row in OFFERS if row["sku"] == "gpu_1x_h100")
     assert again.capacity.scale_out_sku == "gpu_1x_h100"
-    assert again.capacity.scale_out_cents_per_hour.value == 273
+    assert again.capacity.scale_out_cents_per_hour.value == h100["cents_per_hour"]
     assert {row.name: row.sdg_iri for row in again.capabilities} == {
         "on-prem inference": MFG_REQUIREMENT,
         "hourly gpu scale-out": MFG_REQUIREMENT,

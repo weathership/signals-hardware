@@ -43,4 +43,4 @@ def test_summary_links_follow_the_selections_and_the_assumptions() -> None:
             assert row.note in page
             if row.url:
                 assert row.url in page
-    assert ">Summary<" in page
+    assert ">Summary<" not in page

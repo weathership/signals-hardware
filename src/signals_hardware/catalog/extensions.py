@@ -124,22 +124,20 @@ GALAXY_LINK = (
     "The $160,000 list stays off the bill."
 )
 
-CEREBRAS_BELOW = (
-    "Cerebras is rarer than VAST. It is an extension past the inference card, so this stop does not offer it."
-)
 CEREBRAS_CLOSED = (
-    "Allow Cerebras to pair a CS-3 for decode with AMD Instinct GPUs from Colfax for prefill. "
+    "Allow Cerebras as an inference API beside the hourly GPUs. "
+    "A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. "
     "The published result is GPT-OSS-120B, which is not the sizing model. "
     "The CS-3 count for Mistral Large 4 is not published, and the allowance stays off the bill."
 )
 CEREBRAS_OPEN = (
-    "Cerebras disaggregated inference is allowed. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. "
+    "Cerebras inference API is selected. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. "
     "The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. "
     "The CS-3 count for the 1,061 GB checkpoint is not published. "
     "No Colfax Instinct price is in this schedule, and the allowance stays off the bill."
 )
 CEREBRAS_LINK = (
-    "Allowance. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."
+    "Inference API. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."
 )
 
 
@@ -152,8 +150,8 @@ def galaxy_detail(allowed: bool, index: int) -> str:
 
 
 def cerebras_detail(allowed: bool, index: int) -> str:
-    if not enterprise_unlocked(index):
-        return CEREBRAS_BELOW
+    """Cerebras is an inference API on every stop. The index does not hide it."""
+    del index
     if not allowed:
         return CEREBRAS_CLOSED
     return CEREBRAS_OPEN

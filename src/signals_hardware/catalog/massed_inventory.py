@@ -31,6 +31,8 @@ FORBIDDEN_TOOLS = frozenset(
     }
 )
 SNAPSHOT = Path(__file__).resolve().parent / "inspections" / "massed-latest.json"
+CATALOG = Path(__file__).resolve().parents[3] / "workers" / "zcfg" / "src" / "massed.json"
+INVENTORY_URL = "https://vm.massedcompute.com/api/v1/gpu-inventory"
 _SECRET_KEYS = {"password", "passwd", "token", "secret", "api_key", "authorization", "bearer"}
 
 
@@ -72,6 +74,62 @@ def read_inventory(transport=None) -> dict:
         "offer_count": len(offers),
         "offers": offers,
     }
+
+
+def control_offers(record: dict) -> list[dict]:
+    """GPU configurations from one inventory read. CPU machines are not GPU options."""
+    rows = []
+    for item in record.get("offers") or []:
+        if not isinstance(item, dict):
+            continue
+        instance = item.get("instance_type") if isinstance(item.get("instance_type"), dict) else {}
+        specs = instance.get("specs") if isinstance(instance.get("specs"), dict) else {}
+        sku = str(item.get("sku") or instance.get("name") or "")
+        if not sku.startswith("gpu_") or not sku.replace("_", "").isalnum():
+            continue
+        try:
+            hourly = int(instance.get("price_cents_per_hour", item.get("price_cents_per_hour")))
+        except (TypeError, ValueError):
+            continue
+        label = str(instance.get("description") or instance.get("name") or sku)
+        try:
+            vram_gb = int(specs["gpu_vram_gb"]) if specs.get("gpu_vram_gb") is not None else None
+        except (TypeError, ValueError):
+            vram_gb = None
+        try:
+            gpu_count = int(specs["gpu_count"]) if specs.get("gpu_count") is not None else None
+        except (TypeError, ValueError):
+            gpu_count = None
+        rows.append(
+            {
+                "slug": sku,
+                "sku": sku,
+                "label": label,
+                "cents_per_hour": hourly,
+                "vram_gb": vram_gb,
+                "gpu_count": gpu_count,
+            }
+        )
+    return rows
+
+
+def write_catalog(record: dict, path: Path | None = None) -> Path:
+    """The configuration page reads this file. The flow rewrites it after each inventory read."""
+    target = Path(path) if path is not None else CATALOG
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(
+            {
+                "source": INVENTORY_URL,
+                "captured_at": record.get("captured_at"),
+                "offers": control_offers(record),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return target
 
 
 def write_snapshot(record: dict, path: Path | None = None) -> Path:
@@ -167,6 +225,7 @@ def _post(body: dict, key: str) -> str:
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
+            "User-Agent": "signals-hardware-catalog/1.0",
         },
         method="POST",
     )

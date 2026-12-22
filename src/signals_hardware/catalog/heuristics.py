@@ -261,14 +261,11 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         )
     )
     galaxy_on = bool(snapshot.galaxy_allowed) and unlocked
-    cerebras_on = bool(snapshot.cerebras_allowed) and unlocked
+    cerebras_on = bool(snapshot.cerebras_allowed)
     # The heuristic records the memory fit. The solver places the systems.
     counted = 0
-    if not unlocked:
-        galaxy_sig, cerebras_sig = "galaxy:below", "cerebras:below"
-    else:
-        galaxy_sig = "galaxy:open" if galaxy_on else "galaxy:closed"
-        cerebras_sig = "cerebras:open" if cerebras_on else "cerebras:closed"
+    galaxy_sig = "galaxy:below" if not unlocked else ("galaxy:open" if galaxy_on else "galaxy:closed")
+    cerebras_sig = "cerebras:open" if cerebras_on else "cerebras:closed"
     out.append(
         Firing(
             "galaxy_step",

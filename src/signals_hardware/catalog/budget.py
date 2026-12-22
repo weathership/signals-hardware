@@ -262,7 +262,7 @@ def design_path(state: dict) -> str:
         cxl = int(state.get("cxl") or 0)
         if cxl in CXL_STOPS:
             parts += ["cxl", str(cxl)]
-    if step.inference and step.millions >= 1 and state.get("cerebras_allowed"):
+    if state.get("cerebras_allowed"):
         parts.append("cerebras")
     tenstorrent = _tenstorrent_selected(state)
     if tenstorrent:

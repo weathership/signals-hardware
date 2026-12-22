@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from metaflow import FlowSpec, schedule, step
 
-from signals_hardware.catalog.massed_inventory import read_inventory, write_snapshot
+from signals_hardware.catalog.massed_inventory import read_inventory, write_catalog, write_snapshot
 
 
 @schedule(hourly=True)
@@ -23,6 +23,7 @@ class MassedInventoryFlow(FlowSpec):
         if self.record["status"] != "ok":
             raise RuntimeError(self.record.get("reason") or "inventory unavailable")
         self.path = str(write_snapshot(self.record))
+        self.catalog = str(write_catalog(self.record))
         self.product = refresh()
         self.next(self.end)
 
@@ -30,7 +31,7 @@ class MassedInventoryFlow(FlowSpec):
     def end(self):
         quality = self.product["quality"]
         print(
-            f"MassedInventoryFlow {self.record['offer_count']} offers -> {self.path} "
+            f"MassedInventoryFlow {self.record['offer_count']} offers -> {self.path} catalog={self.catalog} "
             f"inventory={quality['complete']}/{quality['lines']} complete"
         )
 
