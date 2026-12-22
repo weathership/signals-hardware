@@ -102,6 +102,16 @@ FAMILY_HOME = {
 # Twelve pages is the crawl budget. Depth 0 and a pause still have to stay
 # inside the shared Workers daily cap.
 MAX_SEEDS = 12
+# Declared crawl targets. They are not recovered from a Cloudera sitemap.
+COGUARD_PAGES = (
+    "https://www.coguard.io/developer",
+    "https://www.coguard.io/",
+)
+
+
+def coguard_seeds() -> list[dict]:
+    """The CoGuard pages the feature crawl reads for drift against SDG offerings."""
+    return [_seed("coguard", url) for url in COGUARD_PAGES]
 
 
 def _seed(product: str, url: str) -> dict:
@@ -251,14 +261,24 @@ def _sentences(pages: list[dict]) -> list[dict]:
 
 
 def instruction(product: str, sentences: list[dict]) -> str:
+    shape = '{"features":[{"label":"","n":1}]}'
+    drift = []
+    if product == "coguard":
+        shape = '{"features":[{"label":"","n":1}],"drift":[{"label":"","n":1}]}'
+        drift = [
+            "For drift, choose a sentence that states a difference between CoGuard and an SDG software offering the sentence names.",
+            "An SDG offering is a supported product, an upstream project, or a capability already defined for that product.",
+            "Leave drift empty when no sentence states a difference.",
+        ]
     return "\n".join(
         [
             "Choose the sentences that name a product capability.",
             "A capability is an engine, a model, a pipeline, or a workload the sentence states.",
             "Use only the sentence numbers below. Do not add a sentence.",
             "Do not choose a sentence that is only a core count or a memory size.",
+            *drift,
             "Reply with one JSON object of the form",
-            '{"features":[{"label":"","n":1}]}',
+            shape,
             f"Product: {product}",
             "Sentences:",
             json.dumps(sentences),
@@ -343,12 +363,48 @@ def _ranked(records: list[dict], seed_url: str) -> list[dict]:
     return chosen
 
 
+def accept_drift(payload: dict, sentences: list[dict]) -> list[dict]:
+    """A feature-drift row only when its sentence number was on the crawled page."""
+    by_number = {row["n"]: row for row in sentences}
+    kept = []
+    seen = set()
+    for row in payload.get("drift") or []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            number = int(row.get("n"))
+        except (TypeError, ValueError):
+            continue
+        sentence = by_number.get(number)
+        label = " ".join(str(row.get("label") or "").split())
+        if sentence is None or not label:
+            continue
+        key = label.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(
+            {
+                "id": key.replace(" ", "-")[:48],
+                "label": label[:80],
+                "detail": sentence["text"],
+                "url": sentence["url"],
+                "status": "published",
+                "class": SOFTWARE + "FeatureDrift",
+            }
+        )
+    return kept
+
+
 def extract(product: str, records: list[dict], complete, seed_url: str = "") -> list[dict]:
     sentences = _sentences(_ranked(records, seed_url))
     if not sentences:
         return []
     payload = _features_payload(complete(instruction(product, sentences)))
-    return accept(product, payload, sentences)
+    found = accept(product, payload, sentences)
+    if product == "coguard":
+        found.extend(accept_drift(payload, sentences))
+    return found
 
 
 # One page, no link expansion. A wider pattern returned 50 records and then 429.
@@ -463,7 +519,7 @@ def survey(fetch=None) -> dict:
         index = read(DOCS_SITEMAP)
     except Exception as exc:
         _note(drift, seen, "unread", DOCS_SITEMAP, f"The docs sitemap was not read ({exc.__class__.__name__}).")
-        return {"seeds": [], "drift": drift}
+        return {"seeds": coguard_seeds(), "drift": drift}
     chosen = latest_sitemaps(index)
     pages: dict[str, str] = {}
     blocked = set()
@@ -507,7 +563,9 @@ def survey(fetch=None) -> dict:
         if home == "www" and not www_read:
             continue
         _note(drift, seen, "missing", family, "The current sitemap has no page for this stem.")
-    return {"seeds": seeds_from_maps(index, pages, www), "drift": drift}
+    seeds = seeds_from_maps(index, pages, www)
+    seeds.extend(coguard_seeds())
+    return {"seeds": seeds, "drift": drift}
 
 
 def current_seeds(fetch=None) -> list[dict]:

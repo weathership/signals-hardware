@@ -104,6 +104,13 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert parse_path("/1m/inf/base/cai/tenstorrent")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/cerebras/tenstorrent")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/tenstorrent/cerebras") is None
+    assert design_path({"budget": 0, "coguard_cli": True, "coguard_github": True}) == "/self-support/coguard/cli/github"
+    assert parse_path("/self-support/coguard/cli")["coguard_cli"] is True
+    assert parse_path("/self-support/coguard/github/cli") is None
+    assert parse_path("/self-support/coguard/cloudera") is None
+    assert design_path({"budget": 1, "base": True, "coguard_cloudera": True, "coguard_cli": True}) == "/1m/base/coguard/cli/cloudera"
+    assert parse_path("/1m/base/coguard/cloudera")["coguard_cloudera"] is True
+    assert design_path({"budget": 0, "weathership": True, "coguard_cloudera": True}) == "/self-support/weathership"
     assert design_path({"budget": 0, "rsl": "hosted"}) == "/self-support/rsl/hosted"
     assert parse_path("/self-support/rsl/hosted")["rsl"] == "hosted"
     assert design_path({"budget": 0, "rsl": "onsite"}) == "/self-support/rsl/onsite"

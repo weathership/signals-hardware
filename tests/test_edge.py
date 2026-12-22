@@ -98,7 +98,11 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "Cloudera Streaming Analytics" not in text
     assert "kubernetes-operators" not in text
     assert text.index(">Cloudera<") < text.index(">Operators<")
-    assert text.index(">Operators<") < text.index(">CIQ<")
+    assert text.index(">Operators<") < text.index(">CoGuard ISPM<")
+    group = text[text.index(">CoGuard ISPM<"):]
+    assert group.index(">CLI<") < group.index(">GitHub<")
+    assert group.index(">GitHub<") < group.index(">Cloudera<")
+    assert group.index(">Cloudera<") < group.index(">CIQ<")
     assert text.index(">CIQ<") < text.index(">Orchestration<")
     assert text.index(">Orchestration<") < text.index(">Automation<")
     assert text.index(">Automation<") < text.index("not on this bill")

@@ -137,6 +137,18 @@ def _ciq_keep(state: dict) -> list[str]:
     return [slug for slug in ORDER if state.get(slug)]
 
 
+def _coguard_keep(state: dict, step) -> list[str]:
+    """CLI and GitHub are independent. Cloudera requires one selected Cloudera product."""
+    picked = []
+    if state.get("coguard_cli"):
+        picked.append("cli")
+    if state.get("coguard_github"):
+        picked.append("github")
+    if state.get("coguard_cloudera") and any(slug != "weathership" for slug in _cloudera_keep(state, step)):
+        picked.append("cloudera")
+    return ["coguard", *picked] if picked else []
+
+
 def _cloudera_keep(state: dict, step) -> list[str]:
     from signals_hardware.catalog.cloudera import ORDER, allowed
 
@@ -168,6 +180,7 @@ def design_path(state: dict) -> str:
     else:
         parts = [f"{step.millions}m"]
     parts += _cloudera_keep(state, step)
+    parts += _coguard_keep(state, step)
     rlc = str(state.get("rlc") or "")
     if rlc and _rlc_allowed(rlc, step):
         parts += ["rlc", rlc]
@@ -250,6 +263,9 @@ def _defaults() -> dict:
         "apptainer": False,
         "warewulf": False,
         "ascender": False,
+        "coguard_cli": False,
+        "coguard_github": False,
+        "coguard_cloudera": False,
         "summary": False,
         "ccu": False,
         "lineup": False,
@@ -299,6 +315,20 @@ def parse_path(path: str) -> dict | None:
         parts = parts[1:]
     if seen != [slug for slug in ORDER if slug in seen]:
         return None
+    if parts[:1] == ["coguard"]:
+        parts = parts[1:]
+        order = ("cli", "github", "cloudera")
+        selected = []
+        while parts and parts[0] in order:
+            selected.append(parts[0])
+            parts = parts[1:]
+        if not selected or selected != sorted(set(selected), key=order.index) or len(selected) != len(set(selected)):
+            return None
+        if "cloudera" in selected and not any(slug != "weathership" and state.get(slug) for slug in ("awc", "base", "cai", "efm", "cfm", "csa", "csm")):
+            return None
+        state["coguard_cli"] = "cli" in selected
+        state["coguard_github"] = "github" in selected
+        state["coguard_cloudera"] = "cloudera" in selected
     if len(parts) >= 2 and parts[0] == "rlc":
         from signals_hardware.catalog.rlc import SLUGS
 

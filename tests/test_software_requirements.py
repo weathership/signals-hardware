@@ -136,7 +136,23 @@ def test_a_requirements_flood_and_a_blog_do_not_become_seeds() -> None:
     assert not any("impala-requirements" in url for url in urls)
 
 
-def test_an_unread_sitemap_adds_no_seed() -> None:
+def test_coguard_drift_is_kept_only_when_the_sentence_was_crawled() -> None:
+    from signals_hardware.catalog.software_features import SOFTWARE, accept_drift
+
+    sentences = [{"n": 1, "text": "CoGuard scans GitHub repositories.", "url": "https://www.coguard.io/developer"}]
+    kept = accept_drift({"drift": [{"label": "GitHub scan", "n": 1}, {"label": "Invented", "n": 9}]}, sentences)
+    assert kept == [{
+        "id": "github-scan",
+        "label": "GitHub scan",
+        "detail": "CoGuard scans GitHub repositories.",
+        "url": "https://www.coguard.io/developer",
+        "status": "published",
+        "class": SOFTWARE + "FeatureDrift",
+    }]
+    assert accept_drift({"drift": [{"label": "Missing", "n": 2}]}, sentences) == []
+
+
+def test_an_unread_cloudera_sitemap_keeps_the_coguard_pages() -> None:
     from signals_hardware.catalog.software_features import current_seeds
 
     index = """
@@ -177,11 +193,14 @@ def test_an_unread_sitemap_adds_no_seed() -> None:
 
     from signals_hardware.catalog.software_features import DOCS_SITEMAP, survey
 
+    from signals_hardware.catalog.software_features import COGUARD_PAGES
+
     report = survey(down)
-    assert report["seeds"] == []
+    assert [row["url"] for row in report["seeds"]] == list(COGUARD_PAGES)
+    assert all(row["product"] == "coguard" for row in report["seeds"])
     assert [(row["kind"], row["target"]) for row in report["drift"]] == [("unread", DOCS_SITEMAP)]
     assert report["drift"][0]["detail"] == "The docs sitemap was not read (OSError)."
-    assert current_seeds(lambda _url: "") == []
+    assert [row["url"] for row in current_seeds(lambda _url: "")] == list(COGUARD_PAGES)
 
 
 def test_a_missing_stem_and_an_unread_page_are_drift() -> None:

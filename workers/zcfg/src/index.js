@@ -368,6 +368,11 @@ function selectionProjection(step, here, answer) {
   if (cloudera.length) parts.push(`Cloudera: ${cloudera.join(", ")}`);
   const operators = named(["cfm", "csa", "csm"], CLOUDERA);
   if (operators.length) parts.push(`Operators: ${operators.join(", ")}`);
+  const coguard = [];
+  if (here.coguardCli) coguard.push("CLI");
+  if (here.coguardGithub) coguard.push("GitHub");
+  if (here.coguardCloudera) coguard.push("Cloudera");
+  if (coguard.length) parts.push(`CoGuard ISPM: ${coguard.join(", ")}`);
   if (here.rlc) parts.push(RLC.find((row) => row[0] === here.rlc)[1]);
   const orchestration = CIQ_ORCHESTRATION.filter(([slug]) => here[slug]).map((row) => row[1]);
   if (orchestration.length) parts.push(`Orchestration: ${orchestration.join(", ")}`);
@@ -592,6 +597,11 @@ function pathFor(state) {
   for (const [slug] of CLOUDERA) {
     if (state[slug] && clouderaEnabled(slug, step, covered)) parts.push(slug);
   }
+  const coguard = [];
+  if (state.coguardCli) coguard.push("cli");
+  if (state.coguardGithub) coguard.push("github");
+  if (state.coguardCloudera && CLOUDERA.some(([slug]) => slug !== "weathership" && state[slug] && clouderaEnabled(slug, step, covered))) coguard.push("cloudera");
+  if (coguard.length) parts.push("coguard", ...coguard);
   if (RLC.some((row) => row[0] === state.rlc) && rlcEnabled(state.rlc, step)) parts.push("rlc", state.rlc);
   for (const [slug] of CIQ) {
     if (state[slug]) parts.push(slug);
@@ -632,7 +642,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
     material: "tb",
   };
   if (!parts.length) return state;
@@ -651,6 +661,17 @@ function stateFromPath(pathname) {
     if (!clouderaEnabled(slug, budgetOf(state.budget), covered)) break;
     state[slug] = true;
     parts.shift();
+  }
+  if (parts[0] === "coguard") {
+    parts.shift();
+    const order = ["cli", "github", "cloudera"];
+    const selected = [];
+    while (parts[0] && order.includes(parts[0])) selected.push(parts.shift());
+    const clouderaOn = ["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => state[slug]);
+    if (!selected.length || selected.join() !== [...new Set(selected)].sort((a, b) => order.indexOf(a) - order.indexOf(b)).join() || (selected.includes("cloudera") && !clouderaOn)) return state;
+    state.coguardCli = selected.includes("cli");
+    state.coguardGithub = selected.includes("github");
+    state.coguardCloudera = selected.includes("cloudera");
   }
   if (parts[0] === "rlc" && RLC.some((row) => row[0] === parts[1]) && rlcEnabled(parts[1], budgetOf(state.budget))) {
     state.rlc = parts[1];
@@ -1680,6 +1701,9 @@ function page(answer) {
     workstationAllowed: Boolean(answer.workstationAllowed),
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
     galaxyAllowed: Boolean(answer.galaxyAllowed),
+    coguardCli: Boolean(answer.coguardCli),
+    coguardGithub: Boolean(answer.coguardGithub),
+    coguardCloudera: Boolean(answer.coguardCloudera) && ["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => answer[slug]),
     massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
     rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
     weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base)),
@@ -1922,6 +1946,12 @@ function page(answer) {
             const enabled = clouderaEnabled(slug, step, here.base);
             return <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]} disabled={!enabled} title={enabled ? undefined : clouderaTitle(slug, step)}>{label}</ChoiceLink>;
           })}
+        </div>
+        <Text as="h2" bold>CoGuard ISPM</Text>
+        <div className="flex flex-wrap gap-2" aria-label="CoGuard ISPM">
+          <ChoiceLink href={pathFor({ ...here, coguardCli: !here.coguardCli })} on={here.coguardCli}>CLI</ChoiceLink>
+          <ChoiceLink href={pathFor({ ...here, coguardGithub: !here.coguardGithub })} on={here.coguardGithub}>GitHub</ChoiceLink>
+          <ChoiceLink href={pathFor({ ...here, coguardCloudera: !here.coguardCloudera })} on={here.coguardCloudera} disabled={!["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => here[slug])} title={["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => here[slug]) ? undefined : "Select a Cloudera product to enable CoGuard for Cloudera."}>Cloudera</ChoiceLink>
         </div>
         <Text as="h2" bold>CIQ</Text>
         <div className="flex flex-wrap gap-2">
