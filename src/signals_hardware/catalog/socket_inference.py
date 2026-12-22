@@ -2,10 +2,12 @@
 
 The axioms live in components/sdg-corpora/ontology/extensions/hardware-socket.omn.
 The reasoner loads the realized RDF/XML twin, hardware-socket.owl.
-A server is classified by its socket and processor class. Property chains
-carry the class's witnessed configurations onto the server. The result is
-what that class supports. It is not an installed DIMM and not an installed
-core count.
+A server is classified by its socket, its processor, and any installed DIMM.
+Property chains carry the class's witnessed configurations onto the server.
+A processor the socket does not accept, or a DIMM whose bus speed that
+processor class does not publish, makes the server unsatisfiable. The menu
+result is what that class supports. It is not an installed DIMM and not an
+installed core count.
 """
 
 from __future__ import annotations
@@ -109,8 +111,52 @@ def certificate() -> dict:
     }
 
 
+def assemble(socket: str, processor: str, bus: str | None = None) -> dict:
+    """A server built from these components. An illegal part is unsatisfiable."""
+    from owlready2 import World
+
+    if socket not in SOCKETS or processor not in PROCESSORS:
+        return {"consistent": False, "hosts": []}
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        server = onto.Server("specimen")
+        server.hasSocket = [getattr(onto, SOCKETS[socket])]
+        server.hasProcessorClass = [getattr(onto, PROCESSORS[processor])]
+        if bus is not None:
+            module = onto.MemoryModule("dimm")
+            module.hasBusSpeed = [getattr(onto, bus)]
+            server.hasModule = [module]
+    if not _reason(world):
+        return {"consistent": False, "hosts": []}
+    names = ("SP5Host", "LGA4710Host", "GenoaHost", "TurinHost", "Xeon6Host")
+    hosts = [name for name in names if server in getattr(onto, name).instances()]
+    return {"consistent": True, "hosts": hosts}
+
+
+def _reason(world) -> bool:
+    """Run HermiT. False when the assembled server is unsatisfiable."""
+    from owlready2 import OwlReadyInconsistentOntologyError, sync_reasoner_hermit
+
+    # The host JDK links libjvm against the system libc. A devenv
+    # LD_LIBRARY_PATH that points at a newer libstdc++ makes that JVM fail
+    # before HermiT starts.
+    saved = os.environ.get("LD_LIBRARY_PATH")
+    os.environ["LD_LIBRARY_PATH"] = ""
+    try:
+        sync_reasoner_hermit(world, infer_property_values=True, debug=0)
+    except OwlReadyInconsistentOntologyError:
+        return False
+    finally:
+        if saved is None:
+            os.environ.pop("LD_LIBRARY_PATH", None)
+        else:
+            os.environ["LD_LIBRARY_PATH"] = saved
+    return True
+
+
 def _infer(socket: str, processor: str) -> dict:
-    from owlready2 import World, sync_reasoner_hermit
+    from owlready2 import World
 
     if socket not in SOCKETS or processor not in PROCESSORS:
         return {"supported": False, "reason": "socket or processor class is not in the module"}
@@ -120,18 +166,8 @@ def _infer(socket: str, processor: str) -> dict:
         server = onto.Server("observed")
         server.hasSocket = [getattr(onto, SOCKETS[socket])]
         server.hasProcessorClass = [getattr(onto, PROCESSORS[processor])]
-    # The host JDK links libjvm against the system libc. A devenv
-    # LD_LIBRARY_PATH that points at a newer libstdc++ makes that JVM fail
-    # before HermiT starts.
-    saved = os.environ.get("LD_LIBRARY_PATH")
-    os.environ["LD_LIBRARY_PATH"] = ""
-    try:
-        sync_reasoner_hermit(world, infer_property_values=True, debug=0)
-    finally:
-        if saved is None:
-            os.environ.pop("LD_LIBRARY_PATH", None)
-        else:
-            os.environ["LD_LIBRARY_PATH"] = saved
+    if not _reason(world):
+        return {"supported": False, "reason": "the socket does not accept this processor"}
     def _number(item, attr: str) -> int:
         value = getattr(item, attr)
         return int(value[0] if not isinstance(value, int) else value)

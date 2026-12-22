@@ -1,4 +1,4 @@
-from signals_hardware.catalog.socket_inference import can_host_base, certificate, classify_listing, infer
+from signals_hardware.catalog.socket_inference import assemble, can_host_base, certificate, classify_listing, infer
 
 
 def test_the_public_sheet_uses_the_same_socket_entailments() -> None:
@@ -45,6 +45,20 @@ def test_an_icc_epyc_9005_listing_entails_the_turin_core_counts() -> None:
 
 def test_an_unknown_socket_is_not_inferred() -> None:
     assert infer("SP3", "EPYC 9005")["supported"] is False
+
+
+def test_a_server_is_its_socket_its_processor_and_its_dimm() -> None:
+    turin = assemble("SP5", "EPYC 9005", "bus-6400")
+    xeon = assemble("LGA 4710", "Xeon 6", "bus-5600")
+    assert turin["consistent"] is True
+    assert turin["hosts"] == ["SP5Host", "TurinHost"]
+    assert xeon["consistent"] is True
+    assert xeon["hosts"] == ["LGA4710Host", "Xeon6Host"]
+    assert assemble("SP5", "EPYC 9004", "bus-6400")["consistent"] is False
+    assert assemble("SP5", "EPYC 9005", "bus-4800")["consistent"] is False
+    assert assemble("SP5", "Xeon 6")["consistent"] is False
+    assert assemble("LGA 4710", "EPYC 9005")["consistent"] is False
+    assert infer("SP5", "Xeon 6")["supported"] is False
 
 
 def test_hermit_certifies_the_socket_module_and_the_base_services() -> None:
