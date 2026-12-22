@@ -55,27 +55,28 @@ def clairic_fields() -> dict:
     }
 
 
+# Current Cloudera Runtime. 7.3.4 was released 1 December 2026. 7.1.9 is the
+# earlier release Cloudera named as long-term support.
+BASE_RUNTIME = "7.3.4"
+
+
+def _seed(product: str, url: str) -> dict:
+    return {"product": product, "url": url, "include": [url]}
+
+
 SEEDS: tuple[dict, ...] = (
-    {
-        "product": "awc",
-        "url": "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html",
-        "include": ["https://www.cloudera.com/products/open-data-lakehouse/**"],
-    },
-    {
-        "product": "awc",
-        "url": "https://docs.cloudera.com/mistral-ai-suite/2.0/mai-awc-overview/topics/mistral-ai-suite-requirements.html",
-        "include": ["https://docs.cloudera.com/mistral-ai-suite/**"],
-    },
-    {
-        "product": "base",
-        "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-impala.html",
-        "include": ["https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/**"],
-    },
-    {
-        "product": "apptainer",
-        "url": "https://ciq.com/products/apptainer-pro",
-        "include": ["https://ciq.com/products/apptainer-pro"],
-    },
+    _seed("awc", "https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/index.html"),
+    _seed("awc", "https://www.cloudera.com/products/anywhere-cloud.html"),
+    _seed("awc", "https://www.cloudera.com/products/pricing/anywhere-cloud-service-rates.html"),
+    _seed("awc", "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html"),
+    _seed("awc", "https://docs.cloudera.com/cloudera-data-engineering/2.0/overview/topics/cde-on-awc.html"),
+    _seed("awc", "https://docs.cloudera.com/cloudera-ai/2.0/product-overview/topics/cai-cloudera-ai-on-anywhere-cloud.html"),
+    _seed("awc", "https://docs.cloudera.com/mistral-ai-suite/2.0/mai-awc-overview/topics/mistral-ai-suite-requirements.html"),
+    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.4/cdp-private-cloud-base-installation/topics/cdpdc-runtime-version-information.html"),
+    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.4/private-release-notes/topics/rt-runtime-component-versions-734.html"),
+    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-impala.html"),
+    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-ozone.html"),
+    _seed("apptainer", "https://ciq.com/products/apptainer-pro"),
 )
 
 

@@ -37,6 +37,16 @@ def test_the_software_platform_module_keeps_drift_unasserted() -> None:
     assert onto.DataEngine.definition[0] == fields["engines"]["instructions"]
 
 
+def test_the_suite_covers_anywhere_cloud_and_the_current_base_runtime() -> None:
+    from signals_hardware.catalog.software_features import BASE_RUNTIME, SEEDS
+
+    urls = [row["url"] for row in SEEDS]
+    assert BASE_RUNTIME == "7.3.4"
+    assert any("cloudera-anywhere-cloud/2.0" in url for url in urls)
+    assert any("7.3.4" in url and "component-versions" in url for url in urls)
+    assert all(row["include"] == [row["url"]] for row in SEEDS)
+
+
 def test_the_engine_field_rejects_site_search_widgets() -> None:
     from signals_hardware.catalog.software_features import clairic_fields
 
