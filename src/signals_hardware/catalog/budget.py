@@ -170,6 +170,12 @@ def ddn_fits(material: str) -> bool:
     return material == "2pb"
 
 
+def _massed_architectures() -> tuple[str, ...]:
+    from signals_hardware.catalog.massed_offers import SLUGS
+
+    return SLUGS
+
+
 def _cerebras_order() -> list[str]:
     from signals_hardware.catalog.cerebras_models import load_models
 
@@ -282,16 +288,21 @@ def design_path(state: dict) -> str:
         cxl = int(state.get("cxl") or 0)
         if cxl in CXL_STOPS:
             parts += ["cxl", str(cxl)]
-    cerebras = _cerebras_selected(state)
-    if cerebras:
-        parts += ["cerebras", *cerebras]
+    deployment = state.get("deployment") or ""
+    if deployment == "air-gap":
+        parts.append("air-gap")
+    elif deployment == "neo-cloud":
+        parts.append("neo-cloud")
+        cerebras = _cerebras_selected(state)
+        if cerebras:
+            parts += ["cerebras", *cerebras]
     tenstorrent = _tenstorrent_selected(state)
     if tenstorrent:
         parts += ["tenstorrent", *tenstorrent]
     if state.get("workstation_allowed"):
         parts.append("workstation")
     massed = str(state.get("massed") or "")
-    if massed:
+    if deployment == "neo-cloud" and massed in _massed_architectures():
         parts += ["massed", massed]
     if state.get("flow"):
         parts.append("flow")
@@ -324,6 +335,7 @@ def _defaults() -> dict:
         "vast_allowed": False,
         "ddn": False,
         "workstation_allowed": False,
+        "deployment": "",
         "cerebras_allowed": False,
         "cerebras": [],
         "galaxy_allowed": False,
@@ -455,7 +467,15 @@ def parse_path(path: str) -> dict | None:
         if len(parts) >= 2 and parts[0] == "cxl" and parts[1].isdigit() and int(parts[1]) in CXL_STOPS:
             state["cxl"] = int(parts[1])
             parts = parts[2:]
+    if parts[:1] == ["air-gap"]:
+        state["deployment"] = "air-gap"
+        parts = parts[1:]
+    elif parts[:1] == ["neo-cloud"]:
+        state["deployment"] = "neo-cloud"
+        parts = parts[1:]
     if parts[:1] == ["cerebras"]:
+        if state["deployment"] != "neo-cloud":
+            return None
         parts = parts[1:]
         selected = []
         order = _cerebras_order()
@@ -481,9 +501,7 @@ def parse_path(path: str) -> dict | None:
         state["workstation_allowed"] = True
         parts = parts[1:]
     if len(parts) >= 2 and parts[0] == "massed":
-        from signals_hardware.catalog.massed_offers import SLUGS
-
-        if parts[1] not in SLUGS:
+        if state["deployment"] != "neo-cloud" or parts[1] not in _massed_architectures():
             return None
         state["massed"] = parts[1]
         parts = parts[2:]

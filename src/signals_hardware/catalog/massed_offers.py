@@ -23,7 +23,29 @@ def load_offers(path: Path | None = None) -> tuple[dict, ...]:
 
 
 OFFERS: tuple[dict, ...] = load_offers()
-SLUGS = tuple(row["slug"] for row in OFFERS)
+
+
+def available_architectures(offers: tuple[dict, ...] | None = None) -> tuple[str, ...]:
+    """Architectures that have at least one GPU in the inventory, newest first."""
+    from signals_hardware.catalog.massed_inventory import ARCHITECTURES
+
+    present = {row.get("architecture") for row in (OFFERS if offers is None else offers)}
+    return tuple(name for name in ARCHITECTURES if name in present)
+
+
+def optimize_offer(architecture: str, offers: tuple[dict, ...] | None = None) -> dict | None:
+    """The part the optimizer keeps for one architecture.
+
+    The inventory order is newest chip, then the smaller GPU count. The
+    configuration screen names the architecture. This is the part.
+    """
+    from signals_hardware.catalog.massed_inventory import _sort_offers
+
+    rows = _sort_offers([row for row in (OFFERS if offers is None else offers) if row.get("architecture") == architecture])
+    return rows[0] if rows else None
+
+
+SLUGS = tuple(name.lower() for name in available_architectures())
 
 
 def hourly_label(row: dict) -> str:

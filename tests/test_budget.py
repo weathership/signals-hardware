@@ -100,14 +100,17 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 5, "material": "pb", "ddn": True, "vast_allowed": True}) == "/5m/store/pb/vast"
     assert parse_path("/self-support/vast") is None
     assert parse_path("/5m/vast") is None
-    assert design_path({"budget": 2, "cerebras": ["qwen-3.8-27b", "gpt-oss-120b"], "galaxy_allowed": True}) == "/1m/inf/cerebras/gpt-oss-120b/qwen-3.8-27b/tenstorrent/servers"
+    assert design_path({"budget": 2, "deployment": "neo-cloud", "cerebras": ["qwen-3.8-27b", "gpt-oss-120b"], "galaxy_allowed": True}) == "/1m/inf/neo-cloud/cerebras/gpt-oss-120b/qwen-3.8-27b/tenstorrent/servers"
     assert design_path({"budget": 2, "base": True, "cai": True, "weathership": True, "galaxy_allowed": True}) == "/1m/inf/weathership/base/cai/tenstorrent/servers"
     assert design_path({"budget": 2, "racks": 2, "base": True, "cai": True, "galaxy_allowed": True}) == "/1m/inf/base/cai/racks/2/tenstorrent/servers"
     assert parse_path("/1m/inf/base/cai/racks/2/tenstorrent/servers")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/base/cai/tenstorrent/servers")["tenstorrent"] == ["servers"]
-    assert parse_path("/1m/inf/cerebras/gpt-oss-120b/tenstorrent/workstations")["tenstorrent"] == ["workstations"]
-    assert parse_path("/1m/inf/cerebras/qwen-3.8-27b/gpt-oss-120b") is None
-    assert parse_path("/self-support/cerebras/gpt-oss-120b/clusters")["cerebras"] == ["gpt-oss-120b", "clusters"]
+    assert parse_path("/1m/inf/neo-cloud/cerebras/gpt-oss-120b/tenstorrent/workstations")["tenstorrent"] == ["workstations"]
+    assert parse_path("/1m/inf/cerebras/gpt-oss-120b") is None
+    assert parse_path("/1m/inf/neo-cloud/cerebras/qwen-3.8-27b/gpt-oss-120b") is None
+    assert parse_path("/self-support/neo-cloud/cerebras/gpt-oss-120b/clusters")["cerebras"] == ["gpt-oss-120b", "clusters"]
+    assert parse_path("/self-support/air-gap/neo-cloud") is None
+    assert design_path({"budget": 0, "deployment": "air-gap", "massed": "blackwell", "cerebras": ["clusters"]}) == "/self-support/air-gap"
     assert parse_path("/1m/inf/tenstorrent/cards")["tenstorrent"] == ["cards"]
     assert parse_path("/1m/inf/tenstorrent/servers/workstations/cards")["tenstorrent"] == ["servers", "workstations", "cards"]
     assert parse_path("/1m/inf/tenstorrent/servers/cards")["galaxy_allowed"] is True
@@ -141,11 +144,12 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert parse_path("/self-support/tenstorrent/servers")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/galaxy") is None
     assert parse_path("/1m/cerebras") is None
-    assert design_path({"budget": 0, "cerebras": ["clusters"]}) == "/self-support/cerebras/clusters"
+    assert design_path({"budget": 0, "deployment": "neo-cloud", "cerebras": ["clusters"]}) == "/self-support/neo-cloud/cerebras/clusters"
     assert design_path({"budget": 0, "workstation_allowed": True}) == "/self-support/workstation"
-    assert design_path({"budget": 0, "massed": "gpu_1x_h100"}) == "/self-support/massed/gpu_1x_h100"
-    assert parse_path("/self-support/massed/gpu_1x_a6000")["massed"] == "gpu_1x_a6000"
-    assert parse_path("/self-support/massed/not-a-gpu") is None
+    assert design_path({"budget": 0, "deployment": "neo-cloud", "massed": "blackwell"}) == "/self-support/neo-cloud/massed/blackwell"
+    assert parse_path("/self-support/neo-cloud/massed/hopper")["massed"] == "hopper"
+    assert parse_path("/self-support/massed/blackwell") is None
+    assert parse_path("/self-support/neo-cloud/massed/not-an-architecture") is None
     assert design_path({"budget": 1, "workstation_allowed": True}) == "/1m/workstation"
     assert design_path({"budget": 2, "workstation_allowed": True}) == "/1m/inf/workstation"
     assert parse_path("/2m/workstation")["budget"] == 3

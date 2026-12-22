@@ -400,6 +400,8 @@ function selectionProjection(step, here, answer) {
   if (here.graphAnalysis) parts.push("Graph analysis");
   if (here.postTraining) parts.push("Post-training");
   if (here.flow) parts.push("Flow management");
+  if (here.deployment === "air-gap") parts.push("Air-Gap");
+  if (here.deployment === "neo-cloud") parts.push("Neo-Cloud");
   const cerebrasNames = cerebrasSelected(here.cerebras).map((id) => {
     if (id === "clusters") return cerebrasCatalog.clusters.label;
     const model = (cerebrasCatalog.models || []).find((row) => row.id === id);
@@ -591,6 +593,14 @@ function gpuFootprint(gpus) {
   return { rackU: chassis * 4 + 2, kw: hundredths / 100, hbmGb: gpus * 144 };
 }
 
+function massedArchitectures() {
+  return ["Blackwell", "Hopper", "Ada", "Ampere"].filter((name) => MASSED.some((row) => row.architecture === name));
+}
+
+function optimizedMassed(slug) {
+  return MASSED.find((row) => row.architecture.toLowerCase() === slug) || null;
+}
+
 function cerebrasOrder() {
   return [...(cerebrasCatalog.models || []).map((row) => row.id), "clusters"];
 }
@@ -663,13 +673,17 @@ function pathFor(state) {
     const cxl = Number(state.cxl) || 0;
     if (CXL_STOPS.includes(cxl)) parts.push("cxl", String(cxl));
   }
-  const cerebras = cerebrasSelected(state.cerebras);
-  if (cerebras.length) parts.push("cerebras", ...cerebras);
+  if (state.deployment === "air-gap") parts.push("air-gap");
+  else if (state.deployment === "neo-cloud") {
+    parts.push("neo-cloud");
+    const cerebras = cerebrasSelected(state.cerebras);
+    if (cerebras.length) parts.push("cerebras", ...cerebras);
+  }
   const tenstorrent = tenstorrentSelected(state.tenstorrent);
   if (!tenstorrent.length && state.galaxyAllowed && !Array.isArray(state.tenstorrent)) tenstorrent.push("servers");
   if (tenstorrent.length) parts.push("tenstorrent", ...tenstorrent);
   if (state.workstationAllowed) parts.push("workstation");
-  if (MASSED.some((row) => row.slug === state.massed)) parts.push("massed", state.massed);
+  if (state.deployment === "neo-cloud" && massedArchitectures().some((name) => name.toLowerCase() === state.massed)) parts.push("massed", state.massed);
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
@@ -688,7 +702,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, cerebras: [], galaxyAllowed: false, tenstorrent: [], models: {}, coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, deployment: "", cerebrasAllowed: false, cerebras: [], galaxyAllowed: false, tenstorrent: [], models: {}, coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
     material: "tb",
   };
   if (!parts.length) return state;
@@ -758,7 +772,15 @@ function stateFromPath(pathname) {
       parts.splice(0, 2);
     }
   }
+  if (parts[0] === "air-gap") {
+    state.deployment = "air-gap";
+    parts.shift();
+  } else if (parts[0] === "neo-cloud") {
+    state.deployment = "neo-cloud";
+    parts.shift();
+  }
   if (parts[0] === "cerebras") {
+    if (state.deployment !== "neo-cloud") return state;
     parts.shift();
     const order = cerebrasOrder();
     const selected = [];
@@ -780,7 +802,7 @@ function stateFromPath(pathname) {
     state.workstationAllowed = true;
     parts.shift();
   }
-  if (parts[0] === "massed" && MASSED.some((row) => row.slug === parts[1])) {
+  if (parts[0] === "massed" && state.deployment === "neo-cloud" && massedArchitectures().some((name) => name.toLowerCase() === parts[1])) {
     state.massed = parts[1];
     parts.splice(0, 2);
   }
@@ -1352,6 +1374,7 @@ const ROLE_REASON = {
   master: "HA masters are dual-socket one-node servers.",
   gpu: "Racked GPUs. Liqid composes the PCIe server. Otherwise this is the Colfax HGX.",
   appliance: "Tenstorrent Galaxy is not a GPU. CAI serves its model to Cloudera or Weathership.",
+  rental: "The optimizer selects this Massed Compute part for the chosen architecture. It is not installed in a rack.",
 };
 
 function allocatedLines(state) {
@@ -1365,6 +1388,10 @@ function allocatedLines(state) {
   }
   if (state.ddn && material === "2pb") {
     lines.push({ sku: "DDN", role: "appliance", quantity: 1, rack_u: 0, power_w: 0, rack: 0 });
+  }
+  if (state.deployment === "neo-cloud" && state.massed) {
+    const offer = optimizedMassed(state.massed);
+    if (offer) lines.push({ sku: offer.sku, role: "rental", quantity: 1, rack_u: 0, power_w: 0, rack: 0, name: offer.label });
   }
   return lines;
 }
@@ -1775,15 +1802,16 @@ function page(answer) {
     gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
     workstationAllowed: Boolean(answer.workstationAllowed),
-    cerebras: cerebrasSelected(answer.cerebras),
-    cerebrasAllowed: cerebrasSelected(answer.cerebras).length > 0,
+    deployment: answer.deployment === "air-gap" || answer.deployment === "neo-cloud" ? answer.deployment : "",
+    cerebras: answer.deployment === "neo-cloud" ? cerebrasSelected(answer.cerebras) : [],
+    cerebrasAllowed: answer.deployment === "neo-cloud" && cerebrasSelected(answer.cerebras).length > 0,
     tenstorrent: tenstorrentSelected(answer.tenstorrent).length ? tenstorrentSelected(answer.tenstorrent) : (answer.galaxyAllowed ? ["servers"] : []),
     galaxyAllowed: tenstorrentSelected(answer.tenstorrent).includes("servers") || Boolean(answer.galaxyAllowed),
     models: selectedModels(answer.models),
     coguardCli: Boolean(answer.coguardCli),
     coguardGithub: Boolean(answer.coguardGithub),
     coguardCloudera: Boolean(answer.coguardCloudera) && ["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => answer[slug]),
-    massed: MASSED.some((row) => row.slug === answer.massed) ? answer.massed : "",
+    massed: answer.deployment === "neo-cloud" && massedArchitectures().some((name) => name.toLowerCase() === answer.massed) ? answer.massed : "",
     rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
     weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base)),
     awc: Boolean(answer.awc) && clouderaEnabled("awc", step, Boolean(answer.base)),
@@ -1818,11 +1846,31 @@ function page(answer) {
   }));
   const vastHref = pathFor({ ...here, vastAllowed: !here.vastAllowed, ddn: false });
   const ddnHref = pathFor({ ...here, ddn: !here.ddn, vastAllowed: false });
+  const deploymentChoice = (value) => ({
+    href: pathFor({ ...here, deployment: here.deployment === value ? "" : value, massed: "", cerebras: [], cerebrasAllowed: false }),
+    on: here.deployment === value,
+    label: value === "air-gap" ? "Air-Gap" : "Neo-Cloud",
+  });
   const cerebrasChoice = (id) => {
     const selected = cerebrasSelected(here.cerebras);
     const next = selected.includes(id) ? selected.filter((item) => item !== id) : selected.concat(id);
-    return { href: pathFor({ ...here, cerebras: next, cerebrasAllowed: next.length > 0 }), on: selected.includes(id) };
+    const enabled = here.deployment === "neo-cloud";
+    return {
+      href: enabled ? pathFor({ ...here, cerebras: next, cerebrasAllowed: next.length > 0 }) : pathFor(here),
+      on: enabled && selected.includes(id),
+      disabled: !enabled,
+    };
   };
+  const massedChoice = (name) => {
+    const slug = name.toLowerCase();
+    const enabled = here.deployment === "neo-cloud";
+    return {
+      href: enabled ? pathFor({ ...here, massed: here.massed === slug ? "" : slug }) : pathFor(here),
+      on: enabled && here.massed === slug,
+      disabled: !enabled,
+    };
+  };
+  const massedOffer = here.deployment === "neo-cloud" ? optimizedMassed(here.massed) : null;
   const tenstorrentChoice = (category) => {
     const selected = tenstorrentSelected(here.tenstorrent);
     const next = selected.includes(category) ? selected.filter((item) => item !== category) : selected.concat(category);
@@ -2139,6 +2187,8 @@ function page(answer) {
         <Text as="h2" bold>Capabilities</Text>
         <div className="flex flex-wrap gap-2">
           {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+          <ChoiceLink href={deploymentChoice("air-gap").href} on={deploymentChoice("air-gap").on}>Air-Gap</ChoiceLink>
+          <ChoiceLink href={deploymentChoice("neo-cloud").href} on={deploymentChoice("neo-cloud").on}>Neo-Cloud</ChoiceLink>
         </div>
         <Text as="h2" bold>Models</Text>
         <Text>Open-weight models from the Hugging Face Hub. A selected model stays off the bill.</Text>
@@ -2167,6 +2217,7 @@ function page(answer) {
       <LayerCard className="p-4">
         <Text as="h2" bold>Hardware</Text>
         <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
+        {massedOffer ? <Text>The optimizer selects {massedOffer.label} for {massedOffer.architecture}. {massedHourly(massedOffer.cents_per_hour)}. The monthly total does not include it yet.</Text> : null}
         {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
       </LayerCard>
       <LayerCard className="p-4">
@@ -2180,31 +2231,21 @@ function page(answer) {
       </Grid>
       <LayerCard className="p-4">
         <Text as="h2" bold>Massed Compute</Text>
-        <Text>Hourly GPU configurations from the last inventory read, newest architecture first. One configuration at a time. The monthly total does not include it yet.</Text>
-        <Text as="h3" bold>Blackwell</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Blackwell">
-          {MASSED.filter((row) => row.architecture === "Blackwell").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
-        </div>
-        <Text as="h3" bold>Hopper</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Hopper">
-          {MASSED.filter((row) => row.architecture === "Hopper").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
-        </div>
-        <Text as="h3" bold>Ada</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Ada">
-          {MASSED.filter((row) => row.architecture === "Ada").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
-        </div>
-        <Text as="h3" bold>Ampere</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Ampere">
-          {MASSED.filter((row) => row.architecture === "Ampere").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
+        <Text>Architectures with a part in the last inventory read. Newest first. The optimizer selects the part. The monthly total does not include it yet.</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Massed Compute">
+          {MASSED.some((row) => row.architecture === "Blackwell") ? <ChoiceLink href={massedChoice("Blackwell").href} on={massedChoice("Blackwell").on} disabled={massedChoice("Blackwell").disabled} title={here.deployment === "neo-cloud" ? undefined : "Select Neo-Cloud to enable Massed Compute."}>Blackwell</ChoiceLink> : null}
+          {MASSED.some((row) => row.architecture === "Hopper") ? <ChoiceLink href={massedChoice("Hopper").href} on={massedChoice("Hopper").on} disabled={massedChoice("Hopper").disabled} title={here.deployment === "neo-cloud" ? undefined : "Select Neo-Cloud to enable Massed Compute."}>Hopper</ChoiceLink> : null}
+          {MASSED.some((row) => row.architecture === "Ada") ? <ChoiceLink href={massedChoice("Ada").href} on={massedChoice("Ada").on} disabled={massedChoice("Ada").disabled} title={here.deployment === "neo-cloud" ? undefined : "Select Neo-Cloud to enable Massed Compute."}>Ada</ChoiceLink> : null}
+          {MASSED.some((row) => row.architecture === "Ampere") ? <ChoiceLink href={massedChoice("Ampere").href} on={massedChoice("Ampere").on} disabled={massedChoice("Ampere").disabled} title={here.deployment === "neo-cloud" ? undefined : "Select Neo-Cloud to enable Massed Compute."}>Ampere</ChoiceLink> : null}
         </div>
         <Text as="h2" bold>Cerebras</Text>
         <Text>Shared inference models. A selected model stays off the bill.</Text>
         <div className="flex flex-wrap gap-2" aria-label="Cerebras">
-          {(cerebrasCatalog.models || []).map((model) => <ChoiceLink key={model.id} href={cerebrasChoice(model.id).href} on={cerebrasChoice(model.id).on}>{model.preview ? `${model.name} Preview` : model.name}</ChoiceLink>)}
+          {(cerebrasCatalog.models || []).map((model) => <ChoiceLink key={model.id} href={cerebrasChoice(model.id).href} on={cerebrasChoice(model.id).on} disabled={cerebrasChoice(model.id).disabled} title={here.deployment === "neo-cloud" ? undefined : "Select Neo-Cloud to enable Cerebras models."}>{model.preview ? `${model.name} Preview` : model.name}</ChoiceLink>)}
         </div>
         <Text bold>By request</Text>
         <div className="flex flex-wrap gap-2" aria-label="Cerebras clusters">
-          <ChoiceLink href={cerebrasChoice("clusters").href} on={cerebrasChoice("clusters").on}>Clusters by request</ChoiceLink>
+          <ChoiceLink href={cerebrasChoice("clusters").href} on={cerebrasChoice("clusters").on} disabled={cerebrasChoice("clusters").disabled} title={here.deployment === "neo-cloud" ? undefined : "Select Neo-Cloud to enable Cerebras models."}>Clusters by request</ChoiceLink>
         </div>
       </LayerCard>
       <div>

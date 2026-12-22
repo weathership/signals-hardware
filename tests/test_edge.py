@@ -211,7 +211,9 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert ">VAST<" in text
     assert ">DDN<" in text
     assert "DDN fits at Exabytes." in text
-    assert text.index(">Capabilities<") < text.index(">Models<")
+    assert text.index(">Capabilities<") < text.index(">Air-Gap<")
+    assert text.index(">Air-Gap<") < text.index(">Neo-Cloud<")
+    assert text.index(">Neo-Cloud<") < text.index(">Models<")
     panel = text[text.index(">Massed Compute<"):]
     assert panel.index(">Blackwell<") < panel.index(">Hopper<")
     assert panel.index(">Hopper<") < panel.index(">Ada<")

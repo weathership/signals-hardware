@@ -104,6 +104,12 @@ def test_the_control_surface_uses_the_inventory_catalog() -> None:
         }
     )
     assert [row["architecture"] for row in ordered] == ["Blackwell", "Hopper", "Ampere"]
+    from signals_hardware.catalog.massed_offers import optimize_offer
+
+    chosen = optimize_offer("Blackwell", tuple(ordered))
+    assert chosen["sku"] == "gpu_8x_b300_SXM6"
+    assert "Air-Gap" in page and "Neo-Cloud" in page
+    assert "gpu_8x_b300_SXM6" not in page
 
 
 def test_the_airflow_dag_follows_the_signals_rke2_pattern() -> None:
