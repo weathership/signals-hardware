@@ -17,6 +17,25 @@ def test_a_requirement_is_dropped_when_the_page_does_not_state_it() -> None:
     assert bounds("worker", set(), record) == (1, 1)
 
 
+def test_the_software_platform_module_keeps_drift_unasserted() -> None:
+    from pathlib import Path
+
+    from owlready2 import World, sync_reasoner_hermit
+
+    from signals_hardware.catalog.software_features import clairic_fields
+
+    path = Path("components/sdg-corpora/ontology/extensions/software-platform.owl").resolve()
+    world = World()
+    onto = world.get_ontology(path.as_uri()).load()
+    sync_reasoner_hermit(world)
+    assert list(world.inconsistent_classes()) == []
+    assert list(onto.FeatureDrift.instances()) == []
+    assert [row.name for row in onto.DataWarehouseTrino.realizes] == ["ApacheTrino"]
+    fields = clairic_fields()
+    assert fields["upstream_projects"]["class"].endswith("UpstreamProject")
+    assert fields["feature_drift"]["class"].endswith("FeatureDrift")
+
+
 def test_a_crawled_feature_is_kept_only_when_its_sentence_was_crawled() -> None:
     from signals_hardware.catalog.software_features import accept
 

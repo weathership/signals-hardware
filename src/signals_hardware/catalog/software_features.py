@@ -16,6 +16,39 @@ from signals_hardware.catalog.discover import (
     unexpected,
 )
 
+SOFTWARE = "https://signals.zndx.org/sdg/software#"
+
+
+def clairic_fields() -> dict:
+    """Clairic fields. Each field is an SDG class. The spans are the individuals the page names."""
+    return {
+        "supported_offerings": {
+            "type": "list",
+            "items": "text",
+            "instructions": "Each supported product or engine the page names.",
+            "class": SOFTWARE + "SupportedOffering",
+        },
+        "upstream_projects": {
+            "type": "list",
+            "items": "text",
+            "instructions": "Each upstream open-source project the page names. Do not invent a difference from the supported offering.",
+            "class": SOFTWARE + "UpstreamProject",
+        },
+        "capabilities": {
+            "type": "list",
+            "items": "text",
+            "instructions": "Each capability the page states for the supported offering.",
+            "class": SOFTWARE + "Capability",
+        },
+        "feature_drift": {
+            "type": "list",
+            "items": "text",
+            "instructions": "Each difference the page states between the supported offering and the upstream project. Return nothing when the page does not state a difference.",
+            "class": SOFTWARE + "FeatureDrift",
+        },
+    }
+
+
 SEEDS: tuple[dict, ...] = (
     {
         "product": "awc",
