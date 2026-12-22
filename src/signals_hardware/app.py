@@ -691,7 +691,7 @@ class Handler(BaseHTTPRequestHandler):
                 types = loaded
         except Exception:
             error = error or "Card types were not loaded from the engine."
-        return settings_page(types, notice, error, self._auth_view(), self._visits(), show_visits=True)
+        return settings_page(types, notice, error, self._auth_view(), self._visits(), self._synopsis(), show_visits=True)
 
     def _save_settings(self, fields: dict) -> bytes:
         ids = fields.get("id") or []
@@ -715,7 +715,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._settings_page(error="The engine did not save the card types.")
         from signals_hardware.catalog.cards import settings_page
 
-        return settings_page(saved, "Saved card types.", auth=self._auth_view(), visits=self._visits(), show_visits=True)
+        return settings_page(saved, "Saved card types.", auth=self._auth_view(), visits=self._visits(), synopsis=self._synopsis(), show_visits=True)
+
+    def _synopsis(self) -> list | None:
+        import os
+
+        from signals_hardware.catalog.zcfg_auth import list_synopsis
+
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            return []
+        try:
+            return list_synopsis()
+        except Exception:
+            return None
 
     def _visits(self) -> list | None:
         import os

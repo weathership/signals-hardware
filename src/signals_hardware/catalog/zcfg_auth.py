@@ -19,6 +19,7 @@ from urllib.parse import quote, urlparse
 KV_NAMESPACE = "89fae495b0a74a848b301dff8358d846"
 KV_KEY = "github-app"
 HIT_PREFIX = "hit/"
+SYNOPSIS_PREFIX = "synopsis/"
 HIT_KEY = "hit-key"
 VISIT_GAP_SECONDS = 30 * 60
 CALLBACK = "https://zcfg.zndx.org/auth/callback"
@@ -240,6 +241,77 @@ def list_visits(
     if saw_sealed and not hits:
         return None
     return sessions_from_hits(hits)
+
+
+def list_synopsis(
+    request=None,
+    token: str | None = None,
+    account: str | None = None,
+) -> list[dict] | None:
+    """Synopsis form events, newest first. The address is not stored.
+
+    A test run that does not pass a reader gets an empty list.
+    """
+    if request is None and token is None and account is None and os.environ.get("PYTEST_CURRENT_TEST"):
+        return []
+    used_token = (token if token is not None else _cloudflare_setting("CLOUDFLARE_API_TOKEN")).strip()
+    used_account = (
+        account
+        if account is not None
+        else _cloudflare_setting("CLOUDFLARE_ACCOUNT_ID") or _cloudflare_setting("ZCFG_ACCOUNT_ID")
+    ).strip()
+    if not used_token or not used_account:
+        return None
+    call = request or _kv
+    base = f"https://api.cloudflare.com/client/v4/accounts/{used_account}/storage/kv/namespaces/{KV_NAMESPACE}"
+    try:
+        listed = call("GET", f"{base}/keys?prefix={quote(SYNOPSIS_PREFIX, safe='')}", used_token)
+    except Exception:
+        return None
+    events = []
+    for row in ((listed or {}).get("result") or [])[:200]:
+        name = str((row or {}).get("name") or "")
+        if not name.startswith(SYNOPSIS_PREFIX):
+            continue
+        try:
+            payload = call("GET", f"{base}/values/{quote(name, safe='')}", used_token)
+        except Exception:
+            continue
+        event = _synopsis_event(payload)
+        if event:
+            events.append(event)
+    events.sort(key=lambda item: item["at"], reverse=True)
+    return events
+
+
+def synopsis_tally(events: list[dict] | None) -> dict[str, int]:
+    counts = {name: 0 for name in ("sent", "not_onboarded", "destination", "unconfigured", "failed", "invalid", "unknown")}
+    for event in events or []:
+        outcome = str(event.get("outcome") or "")
+        if outcome in counts:
+            counts[outcome] += 1
+        else:
+            counts["failed"] += 1
+    counts["total"] = sum(counts.values())
+    return counts
+
+
+def _synopsis_event(payload) -> dict | None:
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except Exception:
+            return None
+    if not isinstance(payload, dict) or payload.get("v") != 1:
+        return None
+    if any(key in payload for key in ("email", "to", "address")):
+        return None
+    outcome = str(payload.get("outcome") or "")
+    path = str(payload.get("path") or "")
+    at = str(payload.get("at") or "")
+    if not outcome or not at or "@" in outcome or "@" in path:
+        return None
+    return {"at": at, "outcome": outcome, "path": path.split("?", 1)[0][:240]}
 
 
 def open_hit(payload, private_pem: str) -> dict | None:

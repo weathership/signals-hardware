@@ -449,3 +449,30 @@ def test_a_sealed_session_opens_only_with_the_peer_key() -> None:
     assert "must-not-render" not in page
     assert "hidden-login" not in page
     assert "Signed in as" not in page
+
+
+def test_a_synopsis_event_counts_the_outcome_and_drops_an_address() -> None:
+    from signals_hardware.catalog.cards import seed_types, settings_page
+    from signals_hardware.catalog.zcfg_auth import list_synopsis, synopsis_tally
+
+    kept = {"v": 1, "at": "2026-12-22T12:00:00Z", "outcome": "not_onboarded", "path": "/1m/racks/2"}
+    leaked = {"v": 1, "at": "2026-12-22T12:01:00Z", "outcome": "sent", "path": "/1m", "email": "person@example.com"}
+
+    def reader(method, url, token):
+        assert method == "GET"
+        if "prefix=synopsis%2F" in url:
+            return {"result": [{"name": "synopsis/one"}, {"name": "synopsis/two"}]}
+        if url.endswith("/values/synopsis%2Fone"):
+            return kept
+        if url.endswith("/values/synopsis%2Ftwo"):
+            return leaked
+        raise AssertionError(url)
+
+    found = list_synopsis(request=reader, token="test-token", account="account")
+    assert found == [{"at": kept["at"], "outcome": "not_onboarded", "path": "/1m/racks/2"}]
+    assert synopsis_tally(found)["not_onboarded"] == 1
+    assert synopsis_tally(found)["total"] == 1
+    page = settings_page(seed_types(), auth=view({}), visits=[], synopsis=found, show_visits=True).decode()
+    assert "Synopsis requests" in page
+    assert "1 not onboarded" in page
+    assert "person@example.com" not in page

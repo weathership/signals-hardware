@@ -864,19 +864,20 @@ async function synopsisResponse(request, env) {
     const posted = String(fields.get("pathname") || "");
     pathname = posted.startsWith("/") ? posted : "/";
   }
-  const reply = (status, message) => {
+  const reply = async (status, message, outcome) => {
+    await noteSynopsis(env, outcome, pathname);
     if (json) return new Response(JSON.stringify({ ok: status < 400, message }), { status, headers: { "content-type": "application/json" } });
     const back = pathname.startsWith("/") && !pathname.includes("?") ? pathname : "/";
     return new Response(`<!DOCTYPE html><html lang="en"><body><p>${message}</p><p><a href="${back}">Back to the configuration</a></p></body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8" } });
   };
   if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) || email.length > 254) {
-    return reply(400, "Enter an email address.");
+    return reply(400, "Enter an email address.", "invalid");
   }
   const answer = pathname === "/" ? stateFromPath("/self-support") : stateFromPath(pathname);
-  if (pathname !== "/" && pathFor(answer) !== pathname) return reply(404, "That configuration was not found.");
+  if (pathname !== "/" && pathFor(answer) !== pathname) return reply(404, "That configuration was not found.", "unknown");
   const pdf = pdfBytes(synopsisLines(answer));
   if (!env || !env.EMAIL || typeof env.EMAIL.send !== "function") {
-    return reply(503, "The synopsis was built. Mail is not configured on this worker.");
+    return reply(503, "The synopsis was built. Mail is not configured on this worker.", "unconfigured");
   }
   try {
     await env.EMAIL.send({
@@ -894,14 +895,29 @@ async function synopsisResponse(request, env) {
   } catch (err) {
     const code = err && err.code;
     if (code === "E_SENDER_DOMAIN_NOT_AVAILABLE" || code === "E_SENDER_DOMAIN_NOT_CONFIGURED" || code === "E_EMAIL_SENDING_NOT_READY") {
-      return reply(502, "The synopsis was built. zcfg.dev is not onboarded for Email Sending yet.");
+      return reply(502, "The synopsis was built. zcfg.dev is not onboarded for Email Sending yet.", "not_onboarded");
     }
     if (code === "E_RECIPIENT_PLAN_RESTRICTED" || code === "E_RECIPIENT_NOT_ALLOWED") {
-      return reply(502, "The synopsis was built. That address is not a verified destination.");
+      return reply(502, "The synopsis was built. That address is not a verified destination.", "destination");
     }
-    return reply(502, "The synopsis was built. The message was not sent.");
+    return reply(502, "The synopsis was built. The message was not sent.", "failed");
   }
-  return reply(200, "The synopsis was sent.");
+  return reply(200, "The synopsis was sent.", "sent");
+}
+
+async function noteSynopsis(env, outcome, path) {
+  if (!env || !env.GITHUB || typeof env.GITHUB.put !== "function" || !outcome) return;
+  const event = {
+    v: 1,
+    at: new Date().toISOString(),
+    outcome: String(outcome).slice(0, 32),
+    path: String(path || "/").split("?")[0].slice(0, 240),
+  };
+  try {
+    await env.GITHUB.put(`synopsis/${crypto.randomUUID()}`, JSON.stringify(event));
+  } catch (err) {
+    // The form still answers when the event cannot be stored.
+  }
 }
 
 async function estimateResponse(request, env) {

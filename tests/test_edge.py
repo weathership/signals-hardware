@@ -141,6 +141,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert 'action="/synopsis"' in text
     assert "CCU times 12" in text
     assert "hello@zcfg.dev" in text
+    assert "synopsis/${crypto.randomUUID()}" in text
+    assert 'outcome: String(outcome)' in text
     assert "EmailMessage" not in text
     assert "cloudflare:email" not in text
     assert "software.json" in text
