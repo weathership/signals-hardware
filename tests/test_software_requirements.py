@@ -36,6 +36,28 @@ def test_the_software_platform_module_keeps_drift_unasserted() -> None:
     assert fields["feature_drift"]["class"].endswith("FeatureDrift")
 
 
+def test_a_crawl_request_stays_on_the_seed_url() -> None:
+    from signals_hardware.catalog.software_features import limited_crawl_request
+
+    body = limited_crawl_request({"product": "awc", "url": "https://example.test/warehouse", "include": ["https://example.test/**"]})
+    assert body["depth"] == 0
+    assert body["limit"] == 1
+    assert body["options"]["includePatterns"] == ["https://example.test/warehouse"]
+
+
+def test_clairic_spans_that_are_not_in_the_page_are_dropped() -> None:
+    from signals_hardware.catalog.software_features import confirm_spans
+
+    state = "Tour Apache Trino for federated SQL."
+    answers = {
+        "upstream_projects": {"type": "list", "value": ["Apache Trino", "Mistral Medium 3.5"]},
+        "feature_drift": {"type": "list", "value": None, "p_null": 1},
+    }
+    kept = confirm_spans(state, answers)
+    assert kept["upstream_projects"] == ["Apache Trino"]
+    assert kept["feature_drift"] == []
+
+
 def test_a_crawled_feature_is_kept_only_when_its_sentence_was_crawled() -> None:
     from signals_hardware.catalog.software_features import accept
 

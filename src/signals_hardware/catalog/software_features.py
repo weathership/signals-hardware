@@ -189,14 +189,37 @@ def extract(product: str, records: list[dict], complete, seed_url: str = "") -> 
     return accept(product, payload, sentences)
 
 
+# One page, no link expansion. A wider pattern returned 50 records and then 429.
+CRAWL_LIMIT = 1
+CRAWL_DEPTH = 0
+CRAWL_PAUSE_SECONDS = 30
+
+
+def limited_crawl_request(seed: dict) -> dict:
+    """A crawl of the seed URL only. Depth 0 does not follow links."""
+    body = crawl_request({"url": seed["url"], "include": [seed["url"]]}, limit=CRAWL_LIMIT)
+    body["depth"] = CRAWL_DEPTH
+    body["options"]["includePatterns"] = [seed["url"]]
+    body["options"]["includeExternalLinks"] = False
+    return body
+
+
 def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = SEEDS) -> dict:
-    """Crawl each product seed and return quoted features."""
+    """Crawl each product seed and return quoted features. Stop when the quota answers 429."""
     from signals_hardware.catalog.discover import _wait
 
     features: dict[str, list[dict]] = {}
     jobs = []
-    for seed in seeds:
-        started = post("/browser-run/crawl", crawl_request(seed, limit=12))
+    for index, seed in enumerate(seeds):
+        if index:
+            sleep(CRAWL_PAUSE_SECONDS)
+        try:
+            started = post("/browser-run/crawl", limited_crawl_request(seed))
+        except DiscoveryError as exc:
+            if "429" in str(exc):
+                jobs.append({"product": seed["product"], "job": "", "records": 0, "features": 0, "stopped": "429"})
+                break
+            raise
         job = str(started.get("result") or "")
         if not job:
             raise DiscoveryError(f"{seed['product']} crawl did not return a job id")
@@ -238,6 +261,61 @@ def live_crawl(complete=None, seeds: tuple[dict, ...] = SEEDS):
         return body.get("result") or body
 
     return crawl_seeds(post, get, call, time.sleep, seeds)
+
+
+def workers_ai_token() -> str:
+    """The Workers AI token. The browser crawl token is a different key."""
+    from signals_hardware.catalog.zcfg_auth import _cloudflare_setting
+
+    token = _cloudflare_setting("CLOUDFLARE_WORKERS_AI")
+    if not token:
+        raise DiscoveryError("CLOUDFLARE_WORKERS_AI is unset")
+    return token
+
+
+def confirm_spans(state: str, answers: dict) -> dict:
+    """Keep a list item only when it is a span of the crawled text."""
+    kept = {}
+    for name, answer in (answers or {}).items():
+        if not isinstance(answer, dict):
+            continue
+        values = answer.get("value")
+        if values is None:
+            kept[name] = []
+            continue
+        if isinstance(values, str):
+            values = [values]
+        confirmed = []
+        for item in values:
+            text = " ".join(str(item).split())
+            if text and text in state:
+                confirmed.append(text)
+        kept[name] = confirmed
+    return kept
+
+
+def clairic_extract(state: str, token: str | None = None) -> dict:
+    """Ask Clairic for instances of the SDG classes. Drop any phrase not in the state."""
+    import json as _json
+    import urllib.request
+
+    from signals_hardware.catalog.discover import API, _account
+
+    used = token or workers_ai_token()
+    account = _account(used)
+    fields = {name: {key: value for key, value in spec.items() if key != "class"} for name, spec in clairic_fields().items()}
+    url = f"{API}/accounts/{account}/ai/run/@cf/cloudflare/clairic"
+    request = urllib.request.Request(
+        url,
+        data=_json.dumps({"model": "clairic", "state": state, "fields": fields}).encode(),
+        method="POST",
+        headers={"Authorization": f"Bearer {used}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        payload = _json.loads(response.read().decode() or "{}")
+    result = payload.get("result") or payload
+    answers = result.get("answers") or result.get("fields") or result
+    return {"answers": answers, "confirmed": confirm_spans(state, answers if isinstance(answers, dict) else {})}
 
 
 def _account(token: str) -> str:
