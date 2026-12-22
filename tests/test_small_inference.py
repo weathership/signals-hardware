@@ -37,10 +37,11 @@ def test_workstation_inference_stays_available_and_is_recommended_until_enterpri
     assert unlocked["workstation_step"].signature == "workstation:enterprise"
     assert extra["workstation_step"].signature == "workstation:extra"
     page = Path("workers/zcfg/src/index.js").read_text()
-    for allowed, index in ((False, 0), (True, 0), (False, 2), (True, 2)):
-        assert workstation_detail(allowed, index) in page
-    assert "Workstation, recommended" in page
-    assert "Summary" in page
+    assert "Workstation, recommended" not in page
+    assert "Allow workstation" not in page
+    assert ">Workstation<" not in page
+    assert "summaryDocument" in page
+    assert ">Summary<" not in page
     design = respond(5, workstation_allowed=True)
     assert design["workstation_allowed"] is True
     assert design["workstation_included"] is False

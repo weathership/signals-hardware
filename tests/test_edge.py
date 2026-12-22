@@ -201,7 +201,9 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     group = text[text.index('aria-label="Tenstorrent"'):]
     assert group.index(">Servers<") < group.index(">Workstations<")
     assert group.index(">Workstations<") < group.index(">Cards<")
-    assert text.index(">Tenstorrent<") < text.index(">Workstation<")
+    assert ">Workstation<" not in text
+    assert "Workstation, recommended" not in text
+    assert "Allow workstation" not in text
     assert text.index("not on this bill") < text.index("data-selection={projection}")
     assert "word-break:break-word" in text
     assert "min-width:0 !important" in text
@@ -223,13 +225,23 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert panel.index('aria-label="Cerebras"') < panel.index(">By request<")
     assert "Clusters by request" in panel
     assert ">Summary<" not in text
-    assert text.index(">Models<") < text.index(">Tradeoffs<")
+    assert ">Tradeoffs<" not in text
+    assert ">Hardware</Text>" not in text
+    assert ">Software</Text>" not in text
+    assert text.index(">Models<") < text.index(">Decision support<")
     assert text.index(">Models<") < text.index(">Nvidia<")
-    models = text[text.index(">Models<"): text.index(">Tradeoffs<")]
+    models = text[text.index(">Models<"): text.index(">Decision support<")]
     assert models.index(">Nvidia<") < models.index(">Mistral<")
     assert models.index(">Mistral<") < models.index(">Thinking Machines<")
     assert models.index(">Thinking Machines<") < models.index(">Prime Intellect<")
-    assert text.index(">Tradeoffs<") < text.index(">Hardware</Text>")
+    support = text[text.index(">Decision support<"):]
+    assert support.index('title="Software estimate"') < support.index('title="Published hardware"')
+    assert support.index('title="Published hardware"') < support.index('title="Inference fit"')
+    assert support.index('title="Inference fit"') < support.index('title="Storage layout"')
+    assert support.index('variant="1-2"') < support.index('aria-label="Decision support"')
+    assert support.index('title="Object store"') < support.index('title="Data under management"')
+    assert support.index('title="Data under management"') < support.index('title="VAST"')
+    assert support.index('title="VAST"') < support.index('title="DDN"')
     assert 'name="viewport"' in text
     assert 'id="app"' in text
     assert "history.pushState" in text
@@ -255,7 +267,6 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "860 W" in text
     assert "0.5" in text
     assert "Software budget" in text
-    assert text.index(">Hardware</Text>") < text.index(">Software</Text>")
     assert "Separate from the hardware" in text
     assert "925650" in text
     assert "257433" in text

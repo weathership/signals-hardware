@@ -1767,6 +1767,16 @@ function lineupDocument(step, here, fit) {
   </>);
 }
 
+function DecisionCard({ title, figure, heuristic, children }) {
+  return (
+    <LayerCard className="p-4" data-heuristic={heuristic || undefined}>
+      <Text as="h2" bold>{title}</Text>
+      {figure ? <div className="mt-2"><Badge>{figure}</Badge></div> : null}
+      <div className="mt-2">{children}</div>
+    </LayerCard>
+  );
+}
+
 function page(answer) {
   const step = budgetOf(answer.budget);
   const askedRacks = String(Math.min(3, Math.max(1, Number(answer.racks) || 1)));
@@ -1858,10 +1868,6 @@ function page(answer) {
     return { href: pathFor({ ...here, models }), on: current.includes(token) };
   };
   const enterprise = step.inference && step.millions >= 1;
-  const workstationLabel = !enterprise
-    ? (here.workstationAllowed ? "Workstation on" : "Workstation, recommended")
-    : (here.workstationAllowed ? "Workstation allowed" : "Allow workstation");
-  const workstationChoice = { href: pathFor({ ...here, workstationAllowed: !here.workstationAllowed }), on: here.workstationAllowed, label: workstationLabel };
   const rslChoice = (deployment) => ({
     href: pathFor({ ...here, rsl: here.rsl === deployment ? "" : deployment }),
     on: here.rsl === deployment,
@@ -1958,70 +1964,37 @@ function page(answer) {
     : { cents: 938929, note: "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks." };
   const hbm = (units) => units * 144;
   const fits = (units) => hbm(units) >= 1061;
-  const tradeoffs = [];
   const softwareDetail = step.millions === 0
     ? "The software estimate is $0. Self-support does not buy a Cloudera subscription."
     : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${step.millions >= 1 ? "Ozone for ECS and Data Services" : "Ceph"}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
-  tradeoffs.push({ heuristic: "software_estimate", detail: softwareDetail });
-  if (!gpus) {
-    tradeoffs.push({ heuristic: "inference_card", detail: "This stop does not price a Liqid card." });
-  } else if (fits(gpus)) {
-    tradeoffs.push({
-      heuristic: "inference_card",
-      detail: `${gpus} inference units hold ${hbm(gpus).toLocaleString("en-US")} GB. The checkpoint is about 1,061 GB, so this card holds Mistral Large 4. The Liqid list price is ${money(liqidCents(gpus))}.`,
-    });
-  } else {
-    tradeoffs.push({
-      heuristic: "inference_card",
-      detail: `${gpus} inference units hold ${hbm(gpus).toLocaleString("en-US")} GB. The checkpoint is about 1,061 GB, so this card does not hold Mistral Large 4. The list price of this card is ${money(liqidCents(gpus))}.`,
-    });
-  }
-  if (here.postTraining) {
-    tradeoffs.push({
-      heuristic: "post_training",
-      detail: fits(gpus)
-        ? "Adapter post-training reuses this inference system. Added capital is $0. Full post-training is 16,000 GB. Thirty units hold 4,320 GB, so that job does not fit a priced card."
-        : `Post-training needs 8 units, 1,152 GB, to hold the 1,061 GB checkpoint. This stop prices ${gpus} units. That gap is hardware, not a Cloudera allocation.`,
-    });
-  }
-  tradeoffs.push({
-    heuristic: "ceph_shelf",
-    detail: step.millions >= 1
-      ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
-      : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`,
-  });
+  const inferenceDetail = !gpus
+    ? "This stop does not price a Liqid card."
+    : fits(gpus)
+      ? `${gpus} inference units hold ${hbm(gpus).toLocaleString("en-US")} GB. The checkpoint is about 1,061 GB, so this card holds Mistral Large 4. The Liqid list price is ${money(liqidCents(gpus))}.`
+      : `${gpus} inference units hold ${hbm(gpus).toLocaleString("en-US")} GB. The checkpoint is about 1,061 GB, so this card does not hold Mistral Large 4. The list price of this card is ${money(liqidCents(gpus))}.`;
+  const postTrainingDetail = here.postTraining
+    ? (fits(gpus)
+      ? "Adapter post-training reuses this inference system. Added capital is $0. Full post-training is 16,000 GB. Thirty units hold 4,320 GB, so that job does not fit a priced card."
+      : `Post-training needs 8 units, 1,152 GB, to hold the 1,061 GB checkpoint. This stop prices ${gpus} units. That gap is hardware, not a Cloudera allocation.`)
+    : "";
+  const objectStoreDetail = step.millions >= 1
+    ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
+    : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`;
   const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, here.vastAllowed && (material === "pb" || material === "2pb"));
-  tradeoffs.push({ heuristic: "storage_class", detail: storeChoice.detail });
-  tradeoffs.push({
-    heuristic: "data_under_management",
-    detail: dumDetail(step, storeChoice, here.vastAllowed && (material === "pb" || material === "2pb")),
-  });
-  tradeoffs.push({
-    heuristic: "vast_step",
-    detail: material !== "pb" && material !== "2pb"
-      ? "VAST fits at Petabytes."
-      : here.vastAllowed
-        ? "VAST is a step, not a slope. Its price is not in the schedule."
-        : "VAST fits from Petabytes up. It will need to be priced in.",
-  });
-  tradeoffs.push({
-    heuristic: "ddn_step",
-    detail: here.ddn
-      ? "DDN is selected. Its price is not in the schedule."
-      : "DDN fits at Exabytes.",
-  });
-  const workstationDetail = enterprise && here.workstationAllowed
-    ? "Enterprise inference is unlocked. The Liqid card is that system. Workstation inference is an additional step, not part of the published total. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
-    : enterprise
-      ? "Enterprise inference is unlocked on this stop. Workstation inference remains an allowance and stays off the published total."
-      : here.workstationAllowed
-        ? "Workstation inference is the recommended path until enterprise inference is unlocked. A Mac Studio starts at $2,499 for M5 Max, up to 128 GB, or $5,499 for M5 Ultra, up to 512 GB. A Tinybox is made to order from its configurator, so its price stays out of this schedule. Neither is added to the published total, and neither changes the software stop."
-        : "Workstation inference is the recommended path on this stop. It stays off the published total until you allow it.";
-  tradeoffs.push({ heuristic: "workstation_step", detail: workstationDetail });
-  if (enterprise) {
-    tradeoffs.push({ heuristic: "cerebras_step", detail: cerebrasDetail(here.cerebrasAllowed) });
-    tradeoffs.push({ heuristic: "galaxy_step", detail: galaxyDetail(here.galaxyAllowed, true) });
-  }
+  const dumText = dumDetail(step, storeChoice, here.vastAllowed && (material === "pb" || material === "2pb"));
+  const vastDetail = material !== "pb" && material !== "2pb"
+    ? "VAST fits at Petabytes."
+    : here.vastAllowed
+      ? "VAST is a step, not a slope. Its price is not in the schedule."
+      : "VAST fits from Petabytes up. It will need to be priced in.";
+  const ddnDetail = here.ddn
+    ? "DDN is selected. Its price is not in the schedule."
+    : "DDN fits at Exabytes.";
+  const lineCards = priceRows.filter((row) => row[0] !== "Ceph shelf" && row[0] !== "Inference system");
+  const extensionCards = enterprise ? [
+    { heuristic: "cerebras_step", title: "Cerebras allowance", detail: cerebrasDetail(here.cerebrasAllowed) },
+    { heuristic: "galaxy_step", title: "Galaxy allowance", detail: galaxyDetail(here.galaxyAllowed, true) },
+  ] : [];
   if (answer.summary) return summaryDocument(step, here);
   if (answer.lineup) return lineupDocument(step, { ...here, lineup: true, lineupTrail: answer.lineupTrail || [] }, fit);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
@@ -2149,54 +2122,84 @@ function page(answer) {
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet. {shares.length ? `${Number.isInteger(selectedShares) ? selectedShares : selectedShares.toFixed(1)} of ${shares.length} unbudgeted options fill ${Number.isInteger(extraFill) ? extraFill : extraFill.toFixed(1)} of ${dark.length} extra racks. Liqid at ${GPU_STOPS[GPU_STOPS.length - 1]} GPUs and CXL at ${CXL_STOPS[CXL_STOPS.length - 1]}, with every other available option on, fills them. A share can be part of a rack. This does not change the power.` : ""}</Text> : null}
       </LayerCard>
-      <Grid variant="1-2-4up" gap="base">
-      <LayerCard className="p-4">
-        <Text as="h2" bold>Workstation</Text>
-        <div className="flex flex-wrap gap-2">
-          <ChoiceLink href={workstationChoice.href} on={workstationChoice.on}>{workstationChoice.label}</ChoiceLink>
-        </div>
-        <Text as="h2" bold>Capabilities</Text>
-        <div className="flex flex-wrap gap-2">
-          {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-        </div>
-        <Text as="h2" bold>Models</Text>
-        <Text>Vendor collections from the Hugging Face Hub. A selected collection stays off the bill.</Text>
-        <Text as="h3" bold>Nvidia</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Nvidia">
-          {((openWeights.providers.find((row) => row.slug === "nvidia") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("nvidia", model.token).href} on={modelChoice("nvidia", model.token).on}>{model.label}</ChoiceLink>)}
-        </div>
-        <Text as="h3" bold>Mistral</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Mistral">
-          {((openWeights.providers.find((row) => row.slug === "mistral") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("mistral", model.token).href} on={modelChoice("mistral", model.token).on}>{model.label}</ChoiceLink>)}
-        </div>
-        <Text as="h3" bold>Thinking Machines</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Thinking Machines">
-          {((openWeights.providers.find((row) => row.slug === "thinking-machines") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("thinking-machines", model.token).href} on={modelChoice("thinking-machines", model.token).on}>{model.label}</ChoiceLink>)}
-        </div>
-        <Text as="h3" bold>Prime Intellect</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Prime Intellect">
-          {((openWeights.providers.find((row) => row.slug === "prime-intellect") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("prime-intellect", model.token).href} on={modelChoice("prime-intellect", model.token).on}>{model.label}</ChoiceLink>)}
-        </div>
-        {flowNote ? <Text>{flowNote}</Text> : null}
-      </LayerCard>
-      <LayerCard className="p-4">
-        <Text as="h2" bold>Tradeoffs</Text>
-        {tradeoffs.map((row) => <Text key={row.heuristic}>{row.detail}</Text>)}
-      </LayerCard>
-      <LayerCard className="p-4">
-        <Text as="h2" bold>Hardware</Text>
-        <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
-        {massedOffer ? <Text>The optimizer selects {massedOffer.label} for {massedOffer.architecture}. {massedHourly(massedOffer.cents_per_hour)}. The monthly total does not include it yet.</Text> : null}
-        {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
-      </LayerCard>
-      <LayerCard className="p-4">
-        <Text as="h2" bold>Software</Text>
-        <Text>Separate from the hardware. Annual subscription.</Text>
-        {softwareRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1]}. {row[2]}</Text>)}
-        <div className="mt-3">
-          <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary" className="shrink-0">Software rates</LinkButton>
-        </div>
-      </LayerCard>
+      <Grid variant="2up" gap="base">
+        <LayerCard className="p-4">
+          <Text as="h2" bold>Capabilities</Text>
+          <div className="flex flex-wrap gap-2">
+            {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+          </div>
+          {flowNote ? <Text>{flowNote}</Text> : null}
+        </LayerCard>
+        <LayerCard className="p-4">
+          <Text as="h2" bold>Models</Text>
+          <Text>Vendor collections from the Hugging Face Hub. A selected collection stays off the bill.</Text>
+          <Text as="h3" bold>Nvidia</Text>
+          <div className="flex flex-wrap gap-2" aria-label="Nvidia">
+            {((openWeights.providers.find((row) => row.slug === "nvidia") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("nvidia", model.token).href} on={modelChoice("nvidia", model.token).on}>{model.label}</ChoiceLink>)}
+          </div>
+          <Text as="h3" bold>Mistral</Text>
+          <div className="flex flex-wrap gap-2" aria-label="Mistral">
+            {((openWeights.providers.find((row) => row.slug === "mistral") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("mistral", model.token).href} on={modelChoice("mistral", model.token).on}>{model.label}</ChoiceLink>)}
+          </div>
+          <Text as="h3" bold>Thinking Machines</Text>
+          <div className="flex flex-wrap gap-2" aria-label="Thinking Machines">
+            {((openWeights.providers.find((row) => row.slug === "thinking-machines") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("thinking-machines", model.token).href} on={modelChoice("thinking-machines", model.token).on}>{model.label}</ChoiceLink>)}
+          </div>
+          <Text as="h3" bold>Prime Intellect</Text>
+          <div className="flex flex-wrap gap-2" aria-label="Prime Intellect">
+            {((openWeights.providers.find((row) => row.slug === "prime-intellect") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("prime-intellect", model.token).href} on={modelChoice("prime-intellect", model.token).on}>{model.label}</ChoiceLink>)}
+          </div>
+        </LayerCard>
+      </Grid>
+      <Text as="h2" bold>Decision support</Text>
+      <Grid variant="2-1" gap="base">
+        <DecisionCard title="Software estimate" figure={step.millions === 0 ? "$0" : money(budgetCents)} heuristic="software_estimate">
+          <Text>{softwareDetail}</Text>
+          <Text>Separate from the hardware. Annual subscription.</Text>
+          <div className="mt-3">
+            <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary" className="shrink-0">Software rates</LinkButton>
+          </div>
+        </DecisionCard>
+        <DecisionCard title="Published hardware" figure={money(publishedCents)}>
+          <Text>CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."} Unpublished prices stay off this figure.</Text>
+        </DecisionCard>
+      </Grid>
+      <Grid variant="1-2" gap="base">
+        <DecisionCard title="Inference fit" figure={gpus ? `${hbm(gpus).toLocaleString("en-US")} GB` : "Not priced"} heuristic="inference_card">
+          <Text>{inferenceDetail}</Text>
+        </DecisionCard>
+        <DecisionCard title="Storage layout" figure={storeChoice.sku} heuristic="storage_class">
+          <Text>{storeChoice.detail}</Text>
+        </DecisionCard>
+      </Grid>
+      <Grid variant="1-2-4up" gap="base" aria-label="Decision support">
+        <DecisionCard title="Object store" figure={step.millions >= 1 ? "Ozone" : money(shelf.cents)} heuristic="ceph_shelf">
+          <Text>{objectStoreDetail}</Text>
+        </DecisionCard>
+        <DecisionCard title="Data under management" figure={step.millions === 0 ? "$0" : "Not published"} heuristic="data_under_management">
+          <Text>{dumText}</Text>
+        </DecisionCard>
+        <DecisionCard title="VAST" figure={here.vastAllowed ? "Selected" : "Not in the schedule"} heuristic="vast_step">
+          <Text>{vastDetail}</Text>
+        </DecisionCard>
+        <DecisionCard title="DDN" figure={here.ddn ? "Selected" : "Exabytes"} heuristic="ddn_step">
+          <Text>{ddnDetail}</Text>
+        </DecisionCard>
+        {postTrainingDetail ? <DecisionCard title="Post-training" figure={fits(gpus) ? "$0 added" : `${gpus} units`} heuristic="post_training">
+          <Text>{postTrainingDetail}</Text>
+        </DecisionCard> : null}
+        {extensionCards.map((row) => <DecisionCard key={row.heuristic} title={row.title} figure="Off the bill" heuristic={row.heuristic}>
+          <Text>{row.detail}</Text>
+        </DecisionCard>)}
+        {massedOffer ? <DecisionCard title="Massed part" figure={massedHourly(massedOffer.cents_per_hour)}>
+          <Text>The optimizer selects {massedOffer.label} for {massedOffer.architecture}. The monthly total does not include it yet.</Text>
+        </DecisionCard> : null}
+        {lineCards.map((row) => <DecisionCard key={row[0]} title={row[0]} figure={row[1] == null ? "Not published" : money(row[1])}>
+          <Text>{row[2]}</Text>
+        </DecisionCard>)}
+        {softwareRows.slice(1).map((row) => <DecisionCard key={row[0]} title={row[0]} figure={row[1]}>
+          <Text>{row[2]}</Text>
+        </DecisionCard>)}
       </Grid>
       <LayerCard className="p-4">
         <Text as="h2" bold>Massed Compute</Text>

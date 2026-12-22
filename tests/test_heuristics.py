@@ -29,8 +29,9 @@ def test_the_page_renders_the_same_heuristic_names() -> None:
     from pathlib import Path
 
     text = Path("workers/zcfg/src/index.js").read_text()
-    for name in ("software_estimate", "inference_card", "post_training", "ceph_shelf", "vast_step", "workstation_step", "storage_class", "data_under_management", "galaxy_step", "cerebras_step"):
+    for name in ("software_estimate", "inference_card", "post_training", "ceph_shelf", "vast_step", "storage_class", "data_under_management", "galaxy_step", "cerebras_step"):
         assert name in text
+    assert "workstation_step" not in text
 
 
 def test_post_training_on_the_eight_unit_card_adds_no_capital() -> None:
