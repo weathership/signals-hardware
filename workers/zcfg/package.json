@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/index.js --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/index.js --loader:.js=jsx --loader:.css=text --external:cloudflare:email --define:process.env.NODE_ENV=\\\"production\\\""
+    "build": "esbuild src/index.js --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/index.js --loader:.js=jsx --loader:.css=text --define:process.env.NODE_ENV=\\\"production\\\""
   },
   "dependencies": {
     "@cloudflare/kumo": "2.19.0",

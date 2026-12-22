@@ -849,15 +849,6 @@ function pdfBytes(paragraphs) {
   return new TextEncoder().encode(body);
 }
 
-function bytesToBase64(bytes) {
-  let text = "";
-  const chunk = 0x8000;
-  for (let index = 0; index < bytes.length; index += chunk) {
-    text += String.fromCharCode(...bytes.subarray(index, index + chunk));
-  }
-  return btoa(text);
-}
-
 async function synopsisResponse(request, env) {
   const json = (request.headers.get("content-type") || "").includes("application/json");
   let email = "";
@@ -887,31 +878,27 @@ async function synopsisResponse(request, env) {
   if (!env || !env.EMAIL || typeof env.EMAIL.send !== "function") {
     return reply(503, "The synopsis was built. Mail is not configured on this worker.");
   }
-  const boundary = "zcfg-synopsis";
-  const raw = [
-    "From: zcfg <zcfg@zndx.org>",
-    `To: ${email}`,
-    "Subject: zcfg quantitative synopsis",
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    "",
-    `--${boundary}`,
-    "Content-Type: text/plain; charset=utf-8",
-    "",
-    "The quantitative synopsis for this configuration is attached.",
-    `--${boundary}`,
-    "Content-Type: application/pdf",
-    "Content-Transfer-Encoding: base64",
-    'Content-Disposition: attachment; filename="zcfg-synopsis.pdf"',
-    "",
-    bytesToBase64(pdf),
-    `--${boundary}--`,
-    "",
-  ].join("\r\n");
   try {
-    const { EmailMessage } = await import("cloudflare:email");
-    await env.EMAIL.send(new EmailMessage("zcfg@zndx.org", email, raw));
+    await env.EMAIL.send({
+      to: email,
+      from: { email: "hello@zcfg.dev", name: "zcfg" },
+      subject: "zcfg quantitative synopsis",
+      text: "The quantitative synopsis for this configuration is attached.",
+      attachments: [{
+        content: pdf,
+        filename: "zcfg-synopsis.pdf",
+        type: "application/pdf",
+        disposition: "attachment",
+      }],
+    });
   } catch (err) {
+    const code = err && err.code;
+    if (code === "E_SENDER_DOMAIN_NOT_AVAILABLE" || code === "E_SENDER_DOMAIN_NOT_CONFIGURED" || code === "E_EMAIL_SENDING_NOT_READY") {
+      return reply(502, "The synopsis was built. zcfg.dev is not onboarded for Email Sending yet.");
+    }
+    if (code === "E_RECIPIENT_PLAN_RESTRICTED" || code === "E_RECIPIENT_NOT_ALLOWED") {
+      return reply(502, "The synopsis was built. That address is not a verified destination.");
+    }
     return reply(502, "The synopsis was built. The message was not sent.");
   }
   return reply(200, "The synopsis was sent.");

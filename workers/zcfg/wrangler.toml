@@ -10,3 +10,6 @@ custom_domain = true
 [[kv_namespaces]]
 binding = "GITHUB"
 id = "89fae495b0a74a848b301dff8358d846"
+
+[[send_email]]
+name = "EMAIL"

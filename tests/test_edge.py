@@ -140,6 +140,9 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert 'id="synopsis-form"' in text
     assert 'action="/synopsis"' in text
     assert "CCU times 12" in text
+    assert "hello@zcfg.dev" in text
+    assert "EmailMessage" not in text
+    assert "cloudflare:email" not in text
     assert "software.json" in text
     assert "Not on the hardware bill." in text
     assert "scroll-snap-stop:always" in text
