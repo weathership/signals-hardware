@@ -100,6 +100,24 @@ def test_an_m2_module_occupies_a_slot_and_not_a_bay() -> None:
     assert store("CX2275s-NVMe4-S24-E9", [("m2", "960 GB", "example-pcie-slot")])["consistent"] is False
 
 
+def test_the_solver_packs_the_units_hermit_publishes() -> None:
+    from signals_hardware.catalog.pareto import rack_capacities
+    from signals_hardware.catalog.socket_inference import rack_region
+
+    plain = rack_region(False)
+    taken = rack_region(True)
+    assert rack_capacities(1, False) == [len(plain["units"])]
+    assert rack_capacities(1, True) == [len(taken["free"])]
+    assert rack_capacities(3, True) == [len(taken["free"]), len(plain["units"]), len(plain["units"])]
+    assert set(taken["reserved"]).isdisjoint(taken["free"])
+    assert set(taken["reserved"]) | set(taken["free"]) == set(plain["units"])
+    packed = fit_rack([21, 21], yard=False)
+    assert packed["consistent"] is True
+    used = [unit for row in packed["assignment"] for unit in row]
+    assert len(used) == len(set(used)) == 42
+    assert set(used) <= set(plain["units"])
+
+
 def test_a_selected_yard_reserves_two_units_under_inference() -> None:
     assert fit_rack(42, yard=False)["consistent"] is True
     assert fit_rack(40, yard=True)["consistent"] is True

@@ -95,10 +95,17 @@ YARD_U = 2
 
 
 def rack_capacities(racks: int, rsl: bool = False) -> list[int]:
-    """Usable rack units in each rack. A selected yard reserves YARD_U in the first rack."""
-    capacities = [RACK_U] * max(0, racks)
+    """Usable units in each rack, taken from the ontology's rack region.
+
+    One selected yard occupies the first rack. Its size is the number of
+    units HermiT says the yard fills, not a second copy of that count.
+    """
+    from signals_hardware.catalog.socket_inference import rack_region
+
+    full = len(rack_region(False)["units"])
+    capacities = [full] * max(0, racks)
     if rsl and capacities:
-        capacities[0] -= YARD_U
+        capacities[0] = len(rack_region(True)["free"])
     return capacities
 
 

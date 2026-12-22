@@ -133,6 +133,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert 'Badge>Inferred' in text
     assert 'Badge>Missing' in text
     assert "chassis.json" in text
+    assert "rack.json" in text
+    assert "HermiT certified that reservation." in text
     assert "software.json" in text
     assert "Not on the hardware bill." in text
     assert "scroll-snap-stop:always" in text

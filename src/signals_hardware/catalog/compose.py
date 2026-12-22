@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from ortools.sat.python import cp_model
 
 from signals_hardware.catalog.lattice_bill import decode_entity, entity, entity_id, measure
-from signals_hardware.catalog.pareto import FLOW_NODE_COUNT, RACK_U, YARD_U, rack_capacities
+from signals_hardware.catalog.pareto import FLOW_NODE_COUNT, RACK_U, rack_capacities
 from signals_hardware.catalog.prices import money
 from signals_hardware.catalog.profiles import CAPTURED_AT, hardware_profiles
 from signals_hardware.catalog.vendor_gather import _one_supply
@@ -589,7 +589,10 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             gpu_copies = math.ceil(gpu_units / max(item.devices or 0 for item in known))
         bound_u += gpu_copies * min(item.rack_u for item in by_role["gpu"])
     if bound_u > usable_u:
-        yard = f" The yard reserves {YARD_U}U." if rsl else ""
+        from signals_hardware.catalog.socket_inference import rack_region
+
+        reserved = len(rack_region(True)["reserved"]) if rsl else 0
+        yard = f" The yard reserves {reserved}U." if rsl else ""
         return _infeasible(
             f"The Cloudera base and its inference servers need {bound_u}U. {racks} racks hold {usable_u}U.{yard}",
             racks,
@@ -769,7 +772,7 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         if occupied:
             racks_used += 1
     published_cents = sum(row["price_cents"] * row["quantity"] for row in lines if row["price_published"])
-    from signals_hardware.catalog.socket_inference import fit_rack
+    from signals_hardware.catalog.socket_inference import fit_rack, rack_region
 
     for rack in range(1, racks + 1):
         heights = []
@@ -781,7 +784,8 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
             continue
         if fit_rack(heights, yard=rsl and rack == 1)["consistent"]:
             continue
-        yard = f" The yard reserves {YARD_U}U." if rsl and rack == 1 else ""
+        reserved = len(rack_region(True)["reserved"]) if rsl and rack == 1 else 0
+        yard = f" The yard reserves {reserved}U." if reserved else ""
         return _infeasible(
             f"Rack {rack} does not fit under inference.{yard}",
             racks,

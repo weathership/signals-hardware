@@ -188,21 +188,70 @@ def store(chassis: str, drives: list[tuple[str, str, str]]) -> dict:
 
 
 _RACK_CACHE: dict[tuple, dict] = {}
+_REGION: dict[bool, dict] = {}
 
 
-def fit_rack(height: int | list[int], yard: bool = False) -> dict:
-    """Place these published heights in one 42U rack.
+def _unit_order(name: str) -> int:
+    return int(name.rsplit("-", 1)[-1])
 
-    Each height is one piece of equipment and fills that many distinct rack
-    units. A yard is optional. When it is present the ontology reserves units
-    41 and 42. Overlapping a reserved unit, or using a unit past 42, is
-    unsatisfiable.
+
+def rack_region(yard: bool = False) -> dict:
+    """Rack units HermiT publishes, and the units a yard fills.
+
+    The unit list is the ontology's individuals. The reserved units are the
+    fills entailed for a yard, not a number copied beside the ontology.
     """
-    heights = [height] if isinstance(height, int) else [int(item) for item in height]
-    key = (tuple(heights), yard)
-    if key in _RACK_CACHE:
-        return _RACK_CACHE[key]
-    from owlready2 import AllDifferent, World
+    if yard in _REGION:
+        return _REGION[yard]
+    from owlready2 import World
+
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    units = sorted((item.name for item in onto.RackUnit.instances()), key=_unit_order)
+    reserved: list[str] = []
+    if yard:
+        with onto:
+            probe = onto.Yard("probe")
+        if not _reason(world):
+            found = {"units": units, "reserved": units, "free": []}
+            _REGION[yard] = found
+            return found
+        reserved = sorted((item.name for item in probe.fills), key=_unit_order)
+    free = [name for name in units if name not in set(reserved)]
+    found = {"units": units, "reserved": reserved, "free": free}
+    _REGION[yard] = found
+    return found
+
+
+def assign_units(heights: list[int], yard: bool = False) -> dict | None:
+    """CP-SAT assigns each machine to distinct units from the ontology region."""
+    from ortools.sat.python import cp_model
+
+    region = rack_region(yard)
+    free = region["free"]
+    if sum(heights) > len(free):
+        return None
+    model = cp_model.CpModel()
+    picks = []
+    for index, height in enumerate(heights):
+        row = [model.new_bool_var(f"m{index}_{unit}") for unit in free]
+        model.add(sum(row) == height)
+        picks.append(row)
+    for column, _unit in enumerate(free):
+        model.add(sum(picks[index][column] for index in range(len(heights))) <= 1)
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
+    if solver.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
+        return None
+    assignment = []
+    for index, row in enumerate(picks):
+        assignment.append([unit for column, unit in enumerate(free) if solver.value(row[column])])
+    return {"assignment": assignment, "reserved": region["reserved"], "units": region["units"]}
+
+
+def _certify(assignment: list[list[str]], yard: bool) -> bool:
+    """HermiT accepts this filling, including the yard when it is present."""
+    from owlready2 import World
 
     world = World()
     onto = world.get_ontology(MODULE.as_uri()).load()
@@ -210,30 +259,56 @@ def fit_rack(height: int | list[int], yard: bool = False) -> dict:
     with onto:
         rack = onto.Rack("rack")
         held = []
-        extras = []
-        cursor = 1
-        for index, span in enumerate(heights):
+        for index, names in enumerate(assignment):
             host = onto.Server(f"host{index}")
-            units = []
-            for number in range(cursor, cursor + max(0, span)):
-                name = f"rack-u-{number}"
-                found = known.get(name)
-                if found is None:
-                    found = onto.RackUnit(name)
-                    known[name] = found
-                    extras.append(found)
-                units.append(found)
-            host.fills = units
+            host.fills = [known[name] for name in names]
             held.append(host)
-            cursor += max(0, span)
-        if extras:
-            AllDifferent(list(onto.RackUnit.instances()))
         if yard:
             held.append(onto.Yard("yard"))
         rack.holds = held
-    found = {"consistent": _reason(world)}
+    return _reason(world)
+
+
+def fit_rack(height: int | list[int], yard: bool = False) -> dict:
+    """Pack these heights into the ontology's units, then ask HermiT to accept it.
+
+    CP-SAT may use only the units HermiT left free. A packing the solver
+    returns is kept only when HermiT classifies that same filling.
+    """
+    heights = [height] if isinstance(height, int) else [int(item) for item in height]
+    key = (tuple(heights), yard)
+    if key in _RACK_CACHE:
+        return _RACK_CACHE[key]
+    chosen = assign_units(heights, yard)
+    if chosen is None:
+        found = {"consistent": False, "assignment": [], "reserved": rack_region(yard)["reserved"]}
+        _RACK_CACHE[key] = found
+        return found
+    consistent = _certify(chosen["assignment"], yard)
+    found = {"consistent": consistent, "assignment": chosen["assignment"], "reserved": chosen["reserved"]}
     _RACK_CACHE[key] = found
     return found
+
+
+def write_rack_projection(path: Path | None = None) -> Path:
+    """Publish the certified rack region for the configuration page."""
+    import json
+
+    target = path or (Path(__file__).resolve().parents[3] / "workers" / "zcfg" / "src" / "rack.json")
+    plain = rack_region(False)
+    taken = rack_region(True)
+    certified = (
+        fit_rack([], yard=True)["consistent"]
+        and fit_rack(len(taken["free"]), yard=True)["consistent"]
+        and not fit_rack(len(taken["free"]) + 1, yard=True)["consistent"]
+    )
+    target.write_text(json.dumps({
+        "units": plain["units"],
+        "yard": taken["reserved"],
+        "free": taken["free"],
+        "certified": certified,
+    }, indent=2) + "\n")
+    return target
 
 
 def assemble(socket: str, processor: str, bus: str | None = None) -> dict:

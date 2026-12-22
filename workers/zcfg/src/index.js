@@ -11,6 +11,7 @@ import chassis from "./chassis.json" with { type: "json" };
 import software from "./software.json" with { type: "json" };
 import socketTable from "./socket.json" with { type: "json" };
 import allocation from "./allocation.json" with { type: "json" };
+import rack from "./rack.json" with { type: "json" };
 import softwareRequirements from "./software_requirements.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
@@ -1878,6 +1879,7 @@ function page(answer) {
       </LayerCard>
       <div className="md:col-span-2 lg:col-span-6">
         <Text>HVAC is {Math.round((power.watts / 1000 + rsl) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> adds {rsl} kW. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
+        <Text>{rack.certified ? `The ontology lists ${rack.units.length} rack units. A Rolling Stock yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation.` : "The rack region was not certified."}</Text>
         <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
         <div className="mt-4">
           <LinkButton href={pathFor({ ...here, lineup: true })} variant="primary">Inventory lineup</LinkButton>
