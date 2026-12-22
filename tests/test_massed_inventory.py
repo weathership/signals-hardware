@@ -108,7 +108,7 @@ def test_the_control_surface_uses_the_inventory_catalog() -> None:
 
     chosen = optimize_offer("Blackwell", tuple(ordered))
     assert chosen["sku"] == "gpu_8x_b300_SXM6"
-    assert "Air-Gap" in page and "Neo-Cloud" in page
+    assert "Air-Gap" not in page and "Neo-Cloud" not in page
     assert "gpu_8x_b300_SXM6" not in page
 
 
