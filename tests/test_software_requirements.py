@@ -32,8 +32,9 @@ def test_the_software_platform_module_keeps_drift_unasserted() -> None:
     assert list(onto.FeatureDrift.instances()) == []
     assert [row.name for row in onto.DataWarehouseTrino.realizes] == ["ApacheTrino"]
     fields = clairic_fields()
-    assert fields["upstream_projects"]["class"].endswith("UpstreamProject")
+    assert fields["engines"]["class"].endswith("DataEngine")
     assert fields["feature_drift"]["class"].endswith("FeatureDrift")
+    assert onto.DataEngine.definition[0] == fields["engines"]["instructions"]
 
 
 def test_the_engine_field_rejects_site_search_widgets() -> None:

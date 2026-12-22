@@ -32,7 +32,7 @@ def clairic_fields() -> dict:
             "type": "list",
             "items": "text",
             "instructions": "Every data engine the page names: a query engine, a SQL engine, or a pipeline engine that reads or transforms data. One span per engine. Include a name that appears only as link text or a heading. Do not stop after the first engine. Do not return a site-search widget, an analytics tag, or a script identifier.",
-            "class": SOFTWARE + "UpstreamProject",
+            "class": SOFTWARE + "DataEngine",
         },
         "upstream_projects": {
             "type": "list",
