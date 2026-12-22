@@ -93,13 +93,6 @@ def _seed(product: str, url: str) -> dict:
     return {"product": product, "url": url, "include": [url]}
 
 
-# Pages the Cloudera sitemaps do not list. They stay on the crawl when the
-# sitemap read succeeds.
-ANCHORS: tuple[dict, ...] = (
-    _seed("apptainer", "https://ciq.com/products/apptainer-pro"),
-)
-
-
 def _version_key(text: str) -> tuple:
     numbers = []
     for piece in text.split("."):
@@ -213,31 +206,7 @@ def seeds_from_maps(index_xml: str, page_xml: dict[str, str], www_xml: str = "")
         if not product:
             continue
         seeds.append(_seed(product, url))
-    room = MAX_SEEDS - len(ANCHORS)
-    chosen = seeds[:room]
-    for anchor in ANCHORS:
-        if any(row["url"] == anchor["url"] for row in chosen):
-            continue
-        chosen.append(dict(anchor))
-    return chosen[:MAX_SEEDS]
-
-
-# Fallback when the sitemap cannot be read. These version numbers go stale.
-# current_seeds() replaces the Cloudera rows from the live index.
-SEEDS: tuple[dict, ...] = (
-    _seed("awc", "https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/index.html"),
-    _seed("awc", "https://www.cloudera.com/products/anywhere-cloud.html"),
-    _seed("awc", "https://www.cloudera.com/products/pricing/anywhere-cloud-service-rates.html"),
-    _seed("awc", "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html"),
-    _seed("awc", "https://docs.cloudera.com/cloudera-data-engineering/2.0/overview/topics/cde-on-awc.html"),
-    _seed("awc", "https://docs.cloudera.com/cloudera-ai/2.0/product-overview/topics/cai-cloudera-ai-on-anywhere-cloud.html"),
-    _seed("awc", "https://docs.cloudera.com/mistral-ai-suite/2.0/mai-awc-overview/topics/mistral-ai-suite-requirements.html"),
-    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.4/cdp-private-cloud-base-installation/topics/cdpdc-runtime-version-information.html"),
-    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.4/private-release-notes/topics/rt-runtime-component-versions-734.html"),
-    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-impala.html"),
-    _seed("base", "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-ozone.html"),
-    _seed("apptainer", "https://ciq.com/products/apptainer-pro"),
-)
+    return seeds[:MAX_SEEDS]
 
 
 def _sentences(pages: list[dict]) -> list[dict]:
@@ -371,7 +340,7 @@ def limited_crawl_request(seed: dict) -> dict:
     return body
 
 
-def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = SEEDS) -> dict:
+def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = ()) -> dict:
     """Crawl each product seed and return quoted features. Stop when the quota answers 429."""
     from signals_hardware.catalog.discover import _wait
 
@@ -429,30 +398,22 @@ def _page_body(xml: str, fetch, depth: int = 0) -> str:
 
 
 def current_seeds(fetch=None) -> list[dict]:
-    """Seeds from the live sitemaps. The static list is used when the index cannot be read."""
+    """Seeds taken from the sitemaps this call read. An unread map adds no URL."""
     read = fetch or _fetch_text
-    try:
-        index = read(DOCS_SITEMAP)
-        chosen = latest_sitemaps(index)
-        if not chosen:
-            return list(SEEDS)
-        pages = {}
-        for loc in chosen.values():
-            try:
-                pages[loc] = _page_body(read(loc), read)
-            except Exception:
-                continue
-        www = ""
+    index = read(DOCS_SITEMAP)
+    chosen = latest_sitemaps(index)
+    pages = {}
+    for loc in chosen.values():
         try:
-            www = read(WWW_SITEMAP)
+            pages[loc] = _page_body(read(loc), read)
         except Exception:
-            www = ""
-        found = seeds_from_maps(index, pages, www)
+            continue
+    www = ""
+    try:
+        www = read(WWW_SITEMAP)
     except Exception:
-        return list(SEEDS)
-    if not any("cloudera.com" in row["url"] for row in found):
-        return list(SEEDS)
-    return found
+        www = ""
+    return seeds_from_maps(index, pages, www)
 
 
 def live_crawl(complete=None, seeds: tuple[dict, ...] | None = None):

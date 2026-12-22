@@ -109,13 +109,13 @@ def test_a_requirements_flood_and_a_blog_do_not_become_seeds() -> None:
     assert any(url.endswith("/cdpdc-impala.html") for url in urls)
     assert any(url.endswith("/cde-on-awc.html") for url in urls)
     assert any(url.endswith("/products/anywhere-cloud.html") for url in urls)
-    assert any(url.endswith("/apptainer-pro") for url in urls)
+    assert not any(url.endswith("/apptainer-pro") for url in urls)
     assert not any("req-" in url or "old-name" in url or "/blog/" in url or "migration-impact" in url for url in urls)
     assert not any("impala-requirements" in url for url in urls)
 
 
-def test_current_seeds_follow_the_sitemap_and_fall_back_when_it_cannot_be_read() -> None:
-    from signals_hardware.catalog.software_features import SEEDS, current_seeds
+def test_an_unread_sitemap_adds_no_seed() -> None:
+    from signals_hardware.catalog.software_features import current_seeds
 
     index = """
     <sitemapindex>
@@ -148,12 +148,18 @@ def test_current_seeds_follow_the_sitemap_and_fall_back_when_it_cannot_be_read()
     urls = [row["url"] for row in current_seeds(fetch)]
     assert any("component-versions-735" in url for url in urls)
     assert all("7.3.4" not in url for url in urls)
-    assert any(url.endswith("/apptainer-pro") for url in urls)
+    assert not any("apptainer" in url for url in urls)
 
     def down(_url: str) -> str:
         raise OSError("sitemap down")
 
-    assert [row["url"] for row in current_seeds(down)] == [row["url"] for row in SEEDS]
+    try:
+        current_seeds(down)
+    except OSError as exc:
+        assert "sitemap down" in str(exc)
+    else:
+        raise AssertionError("an unread sitemap returned seeds")
+    assert current_seeds(lambda _url: "") == []
 
 
 def test_the_engine_field_rejects_site_search_widgets() -> None:
