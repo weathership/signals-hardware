@@ -28,10 +28,16 @@ def clairic_fields() -> dict:
             "instructions": "Each supported product or engine the page names.",
             "class": SOFTWARE + "SupportedOffering",
         },
+        "engines": {
+            "type": "list",
+            "items": "text",
+            "instructions": "Every engine the page names. Include query engines, SQL engines, and pipeline engines. One span per engine. Include a name that appears only as link text or a heading. Do not stop after the first engine.",
+            "class": SOFTWARE + "UpstreamProject",
+        },
         "upstream_projects": {
             "type": "list",
             "items": "text",
-            "instructions": "Each upstream open-source project the page names. Do not invent a difference from the supported offering.",
+            "instructions": "Every upstream open-source project the page names, one span each, including Apache projects named only in a link or a later section. Do not stop after the first project.",
             "class": SOFTWARE + "UpstreamProject",
         },
         "capabilities": {
@@ -273,8 +279,10 @@ def workers_ai_token() -> str:
     return token
 
 
-WINDOW = 10_000
-OVERLAP = 2_000
+# A long window returns the first engines and stops. A short window lets a
+# later engine, such as the Spark sentence, be the text in front of the model.
+WINDOW = 1_500
+OVERLAP = 300
 
 
 def text_windows(text: str, size: int = WINDOW, overlap: int = OVERLAP) -> list[str]:
