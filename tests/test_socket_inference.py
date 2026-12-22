@@ -4,7 +4,7 @@ from signals_hardware.catalog.socket_inference import (
     certificate,
     classify_listing,
     infer,
-    published_bays,
+    published_positions,
     store,
 )
 
@@ -70,9 +70,9 @@ def test_a_server_is_its_socket_its_processor_and_its_dimm() -> None:
 
 
 def test_published_bays_accept_only_their_drives_and_disks() -> None:
-    assert published_bays("CX2275s-NVMe4-S24-E9") == {"nvme": 24, "sata": 0, "m2": 2}
-    assert published_bays("CX21460s-NVMe4-E9") == {"nvme": 6, "sata": 0, "m2": 2}
-    assert published_bays("CX1150s-S4-X6") == {"nvme": 0, "sata": 4, "m2": 2}
+    assert published_positions("CX2275s-NVMe4-S24-E9") == {"bays": {"nvme": 24, "sata": 0}, "slots": {"m2": 2}}
+    assert published_positions("CX21460s-NVMe4-E9") == {"bays": {"nvme": 6, "sata": 0}, "slots": {"m2": 2}}
+    assert published_positions("CX1150s-S4-X6") == {"bays": {"nvme": 0, "sata": 4}, "slots": {"m2": 2}}
     assert store("CX2275s-NVMe4-S24-E9", [("nvme", "15.36 TB", "CX2275s-nvme-1")])["hosts"] == ["CX2275sHost"]
     assert store("CX21460s-NVMe4-E9", [("m2", "960 GB", "CX21460s-m2-1")])["hosts"] == ["CX21460sHost"]
     assert store("CX1150s-S4-X6", [("sata", "16 TB", "CX1150s-sata-1")])["hosts"] == ["CX1150sHost"]
@@ -84,6 +84,19 @@ def test_published_bays_accept_only_their_drives_and_disks() -> None:
         "CX1150s-S4-X6",
         [("sata", "16 TB", "CX1150s-sata-1"), ("sata", "8 TB", "CX1150s-sata-1")],
     )["consistent"] is False
+
+
+def test_an_m2_module_occupies_a_slot_and_not_a_bay() -> None:
+    both = store(
+        "CX2275s-NVMe4-S24-E9",
+        [("nvme", "15.36 TB", "CX2275s-nvme-1"), ("m2", "960 GB", "CX2275s-m2-1")],
+    )
+    assert both["consistent"] is True
+    assert both["hosts"] == ["CX2275sHost"]
+    assert store("CX2275s-NVMe4-S24-E9", [("m2", "960 GB", "CX2275s-nvme-1")])["consistent"] is False
+    assert store("CX2275s-NVMe4-S24-E9", [("nvme", "1.92 TB", "CX2275s-m2-1")])["consistent"] is False
+    assert store("CX2275s-NVMe4-S24-E9", [("m2", "960 GB", "example-dimm-slot")])["consistent"] is False
+    assert store("CX2275s-NVMe4-S24-E9", [("m2", "960 GB", "example-pcie-slot")])["consistent"] is False
 
 
 def test_hermit_certifies_the_socket_module_and_the_base_services() -> None:

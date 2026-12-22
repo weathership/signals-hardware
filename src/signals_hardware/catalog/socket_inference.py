@@ -133,8 +133,8 @@ def certificate() -> dict:
     }
 
 
-def published_bays(chassis: str) -> dict:
-    """The NVMe, SATA, and M.2 bay counts printed for this chassis."""
+def published_positions(chassis: str) -> dict:
+    """Hot-swap bay counts and M.2 slot counts printed for this chassis."""
     from owlready2 import World
 
     if chassis not in CHASSIS:
@@ -147,15 +147,19 @@ def published_bays(chassis: str) -> dict:
         values = getattr(item, name)
         return int(values[0]) if values else 0
 
-    return {"nvme": count("nvmeBays"), "sata": count("sataBays"), "m2": count("m2Bays")}
+    return {
+        "bays": {"nvme": count("nvmeBays"), "sata": count("sataBays")},
+        "slots": {"m2": count("m2Slots")},
+    }
 
 
 def store(chassis: str, drives: list[tuple[str, str, str]]) -> dict:
-    """A server with these drives in these bays.
+    """A server with these drives in these bays or slots.
 
-    Each drive is a kind, a published disk, and a bay. A disk the drive
-    class does not publish, a drive the chassis does not accept, a bay
-    that is not one of that chassis, or two drives in one bay, is
+    Each drive is a kind, a published disk, and a position. A 2.5 inch
+    or 3.5 inch drive occupies a bay. An M.2 module occupies an M.2 slot.
+    A DIMM slot and a PCIe slot are neither. A disk the drive does not
+    publish, the wrong connector, or two drives in one position, is
     unsatisfiable.
     """
     from owlready2 import AllDifferent, World

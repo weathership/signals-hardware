@@ -186,7 +186,7 @@
       {
         "id": "drive_menu",
         "label": "Drive menu",
-        "spec": "Six NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480 or 960 GB.",
+        "spec": "Six NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 slots: 480 or 960 GB.",
         "used": false
       }
     ]
@@ -300,7 +300,7 @@
       {
         "id": "drive_menu",
         "label": "Drive menu",
-        "spec": "Twenty-four NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480, 960, 1920, or 3840 GB.",
+        "spec": "Twenty-four NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 slots: 480, 960, 1920, or 3840 GB.",
         "used": false
       }
     ]
@@ -522,7 +522,7 @@
       {
         "id": "drive_menu",
         "label": "Drive menu",
-        "spec": "Two M.2 bays: 480, 960, 1920, or 3840 GB. Four SATA bays: 8, 10, 12, 16, 20, or 24 TB.",
+        "spec": "Two M.2 slots: 480, 960, 1920, or 3840 GB. Four SATA bays: 8, 10, 12, 16, 20, or 24 TB.",
         "used": false
       }
     ]

@@ -273,7 +273,7 @@ _COLFAX_UTILITY_SPECS = (
     ("role", "Not an HA master. No master platform publishes cores and memory."),
     ("cpu_cores", "Configuration menu, Xeon 6: 16, 24, 32, 48, 64, 80, 96, 112, 128, 144"),
     ("memory_modules", "16, 32, 64, 96, or 128 GB at 6400 MT/s. Eight sockets."),
-    ("drive_menu", "Two M.2 bays: 480, 960, 1920, or 3840 GB. Four SATA bays: 8, 10, 12, 16, 20, or 24 TB."),
+    ("drive_menu", "Two M.2 slots: 480, 960, 1920, or 3840 GB. Four SATA bays: 8, 10, 12, 16, 20, or 24 TB."),
 )
 
 
@@ -301,7 +301,7 @@ def base_cluster_profile() -> snap.HardwareProfile:
                     ("power", "2200 W redundant"),
                     ("cpu_cores", "Configuration menu, Genoa: 16, 24, 32, 48, 64, 84"),
                     ("memory_modules", "16, 32, 64, 96, or 128 GB at 5600 MT/s. Twelve sockets."),
-                    ("drive_menu", "Six NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480 or 960 GB."),
+                    ("drive_menu", "Six NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 slots: 480 or 960 GB."),
                 ),
             ),
         ],
@@ -326,7 +326,7 @@ def base_cluster_profile() -> snap.HardwareProfile:
                     ("power", "1+1 redundant, 1200 W to 2600 W"),
                     ("cpu_cores", "Configuration menu, Turin: 8, 16, 24, 32, 36, 48, 64, 72, 96, 128, 144, 160, 192"),
                     ("memory_modules", "16, 32, 64, or 128 GB at 6400 MT/s. Twelve sockets on each CPU."),
-                    ("drive_menu", "Twenty-four NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 bays: 480, 960, 1920, or 3840 GB."),
+                    ("drive_menu", "Twenty-four NVMe bays: 1.92, 3.84, 7.68, or 15.36 TB. Two M.2 slots: 480, 960, 1920, or 3840 GB."),
                 ),
             ),
             _money("icc", "S-02123I-001-V10", "https://www.icc-usa.com/products/s-02123i-001-v10", "static", None, _ICC_INTEL_STORAGE_SPECS),

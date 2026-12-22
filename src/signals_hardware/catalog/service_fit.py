@@ -76,7 +76,7 @@ def crosswalk() -> tuple[Row, ...]:
             "cpu",
             "SSSE3 and SSE4.2. No core count. Tablet server memory minimum 4 GB, recommended 10 GB. One WAL disk, SSD preferred. Master memory minimum 256 MB, recommended 1 GB, and one disk.",
             "The open menus are Xeon 6 and EPYC 9004 or 9005. Each of those systems publishes an M.2 or NVMe bay for the WAL.",
-            "ICC names Xeon 6 or EPYC 9005 and publishes 2 M.2 bays on the worker and storage pages. It does not name the instruction set.",
+            "ICC names Xeon 6 or EPYC 9005 and publishes 2 M.2 slots on the worker and storage pages. It does not name the instruction set.",
             KUDU,
         ),
         Row(
@@ -116,7 +116,7 @@ def crosswalk() -> tuple[Row, ...]:
             "meta disks",
             "2 x 480 GB SSD for the operating system and 2 x 4 TB NVMe for metadata.",
             "480 GB is on the M.2 menus. The NVMe menus are 1.92, 3.84, 7.68, and 15.36 TB. 4 TB is not one of those sizes.",
-            "M.2 bay counts are published. Capacities are not.",
+            "M.2 slot counts are published. Capacities are not.",
             OZONE,
         ),
         Row(
