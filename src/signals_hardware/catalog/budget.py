@@ -8,7 +8,7 @@ The second one million is that support plus the Liqid inference card. Later stop
 that card and raise the software budget. Tenstorrent and Cerebras are rarer allowances
 than VAST. Tenstorrent lists at $160,000 and stays off this bill. TPU prices are not published.
 The path segment is ``inf``. VAST may be
-allowed. It is never required. ``liqid`` opens ``gpus`` and ``cxl``.
+allowed. It is never required. ``rsl`` selects the yard and precedes ``liqid``. ``liqid`` opens ``gpus`` and ``cxl``.
 CIQ orchestration and automation tokens follow an ``rlc`` edition and
 precede racks. They do not change the published total.
 A path we do not recognize is not rewritten.
@@ -184,6 +184,8 @@ def design_path(state: dict) -> str:
         parts.append("vast")
     elif ddn_on and not vast_on:
         parts.append("ddn")
+    if state.get("rsl"):
+        parts.append("rsl")
     if state.get("liqid"):
         parts.append("liqid")
         gpus = int(state.get("gpus") or 0)
@@ -255,6 +257,7 @@ def _defaults() -> dict:
         "flow": False,
         "material": "tb",
         "liqid": False,
+        "rsl": False,
         "gpus": 0,
         "cxl": 0,
     }
@@ -326,6 +329,9 @@ def parse_path(path: str) -> dict | None:
         parts = parts[1:]
     elif parts[:1] == ["ddn"]:
         state["ddn"] = True
+        parts = parts[1:]
+    if parts[:1] == ["rsl"]:
+        state["rsl"] = True
         parts = parts[1:]
     if parts[:1] == ["liqid"]:
         state["liqid"] = True

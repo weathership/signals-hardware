@@ -186,6 +186,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert text.index(">Appliance<") < text.index(">VAST<")
     assert text.index(">VAST<") < text.index(">DDN<")
     assert text.index(">DDN<") < text.index(">Composable<")
+    assert text.index(">Composable<") < text.index('aria-label="RSL"')
+    assert text.index('aria-label="RSL"') < text.index('aria-label="Liqid"')
     assert text.index(">Composable<") < text.index(">GPUs<")
     assert text.index(">GPUs<") < text.index(">CXL<")
     assert text.index(">CXL<") < text.index(">Tenstorrent<")

@@ -104,6 +104,10 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert parse_path("/1m/inf/base/cai/tenstorrent")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/cerebras/tenstorrent")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/tenstorrent/cerebras") is None
+    assert design_path({"budget": 0, "rsl": True}) == "/self-support/rsl"
+    assert parse_path("/self-support/rsl")["rsl"] is True
+    assert design_path({"budget": 0, "rsl": True, "liqid": True}) == "/self-support/rsl/liqid"
+    assert parse_path("/self-support/liqid/rsl") is None
     assert design_path({"budget": 0, "galaxy_allowed": True}) == "/self-support/tenstorrent"
     assert parse_path("/self-support/tenstorrent")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/galaxy") is None
