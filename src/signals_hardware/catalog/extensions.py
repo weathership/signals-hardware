@@ -125,19 +125,17 @@ GALAXY_LINK = (
 )
 
 CEREBRAS_CLOSED = (
-    "Allow Cerebras as an inference API beside the hourly GPUs. "
-    "A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. "
+    "Allow Cerebras models on the inference API. Clusters are available by request. "
     "The published result is GPT-OSS-120B, which is not the sizing model. "
     "The CS-3 count for Mistral Large 4 is not published, and the allowance stays off the bill."
 )
 CEREBRAS_OPEN = (
-    "Cerebras inference API is selected. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. "
-    "The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. "
-    "The CS-3 count for the 1,061 GB checkpoint is not published. "
-    "No Colfax Instinct price is in this schedule, and the allowance stays off the bill."
+    "Cerebras inference API models are selected. Clusters are available by request. "
+    "The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. "
+    "The CS-3 count for the 1,061 GB checkpoint is not published, and the allowance stays off the bill."
 )
 CEREBRAS_LINK = (
-    "Inference API. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."
+    "Inference API models. Clusters are available by request. The count for Mistral Large 4 is not published."
 )
 
 

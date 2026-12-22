@@ -212,7 +212,13 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert ">DDN<" in text
     assert "DDN fits at Exabytes." in text
     assert text.index(">Capabilities<") < text.index(">Models<")
-    assert text.index(">Massed Compute<") < text.index('aria-label="Cerebras"')
+    panel = text[text.index(">Massed Compute<"):]
+    assert panel.index(">Blackwell<") < panel.index(">Hopper<")
+    assert panel.index(">Hopper<") < panel.index(">Ada<")
+    assert panel.index(">Ada<") < panel.index(">Ampere<")
+    assert panel.index(">Ampere<") < panel.index(">Cerebras<")
+    assert panel.index('aria-label="Cerebras"') < panel.index(">By request<")
+    assert "Clusters by request" in panel
     assert ">Summary<" not in text
     assert text.index(">Models<") < text.index(">Tradeoffs<")
     assert text.index(">Models<") < text.index(">Nvidia<")

@@ -170,6 +170,26 @@ def ddn_fits(material: str) -> bool:
     return material == "2pb"
 
 
+def _cerebras_order() -> list[str]:
+    from signals_hardware.catalog.cerebras_models import load_models
+
+    catalog = load_models()
+    return [str(row.get("id") or "") for row in catalog.get("models") or [] if row.get("id")] + ["clusters"]
+
+
+def _cerebras_selected(state: dict) -> list[str]:
+    """Shared API models combine. Clusters by request is the last token."""
+    order = _cerebras_order()
+    raw = state.get("cerebras")
+    if isinstance(raw, str):
+        wanted = [raw] if raw else []
+    elif isinstance(raw, (list, tuple)):
+        wanted = list(raw)
+    else:
+        wanted = []
+    return [item for item in order if item in set(wanted)]
+
+
 def _tenstorrent_selected(state: dict) -> list[str]:
     """Servers, workstations, and cards combine. The path keeps that order."""
     order = ("servers", "workstations", "cards")
@@ -262,8 +282,9 @@ def design_path(state: dict) -> str:
         cxl = int(state.get("cxl") or 0)
         if cxl in CXL_STOPS:
             parts += ["cxl", str(cxl)]
-    if state.get("cerebras_allowed"):
-        parts.append("cerebras")
+    cerebras = _cerebras_selected(state)
+    if cerebras:
+        parts += ["cerebras", *cerebras]
     tenstorrent = _tenstorrent_selected(state)
     if tenstorrent:
         parts += ["tenstorrent", *tenstorrent]
@@ -304,6 +325,7 @@ def _defaults() -> dict:
         "ddn": False,
         "workstation_allowed": False,
         "cerebras_allowed": False,
+        "cerebras": [],
         "galaxy_allowed": False,
         "tenstorrent": [],
         "models": {},
@@ -434,8 +456,16 @@ def parse_path(path: str) -> dict | None:
             state["cxl"] = int(parts[1])
             parts = parts[2:]
     if parts[:1] == ["cerebras"]:
-        state["cerebras_allowed"] = True
         parts = parts[1:]
+        selected = []
+        order = _cerebras_order()
+        while parts and parts[0] in order:
+            selected.append(parts[0])
+            parts = parts[1:]
+        if not selected or selected != [item for item in order if item in selected] or len(selected) != len(set(selected)):
+            return None
+        state["cerebras"] = selected
+        state["cerebras_allowed"] = True
     if parts[:1] == ["tenstorrent"]:
         parts = parts[1:]
         order = ("servers", "workstations", "cards")

@@ -76,6 +76,62 @@ def read_inventory(transport=None) -> dict:
     }
 
 
+ARCHITECTURES = ("Blackwell", "Hopper", "Ada", "Ampere")
+_CHIP_ORDER = (
+    "b300",
+    "b200",
+    "pro 6000",
+    "pro 4500",
+    "h200",
+    "h100 sxm5",
+    "h100 nvl",
+    "h100",
+    "l40s",
+    "l40",
+    "6000 ada",
+    "a100 sxm",
+    "dgx a100",
+    "a100",
+    "a30",
+    "a6000",
+    "a5000",
+)
+
+
+def architecture_for(label: str, model: str = "") -> str:
+    """The generation named by the inventory text. Latest architectures sort first."""
+    text = f"{model} {label}".lower()
+    if any(token in text for token in ("blackwell", "b200", "b300")):
+        return "Blackwell"
+    if any(token in text for token in ("h200", "h100")):
+        return "Hopper"
+    if any(token in text for token in ("l40", "6000 ada")):
+        return "Ada"
+    if any(token in text for token in ("a100", "a30", "a6000", "a5000")):
+        return "Ampere"
+    return ""
+
+
+def _chip_rank(label: str) -> int:
+    text = label.lower()
+    for index, token in enumerate(_CHIP_ORDER):
+        if token in text:
+            return index
+    return len(_CHIP_ORDER)
+
+
+def _sort_offers(rows: list[dict]) -> list[dict]:
+    def key(row: dict) -> tuple:
+        architecture = row.get("architecture") or ""
+        try:
+            generation = ARCHITECTURES.index(architecture)
+        except ValueError:
+            generation = len(ARCHITECTURES)
+        return (generation, _chip_rank(str(row.get("label") or "")), int(row.get("gpu_count") or 0), str(row.get("label") or ""))
+
+    return sorted(rows, key=key)
+
+
 def control_offers(record: dict) -> list[dict]:
     """GPU configurations from one inventory read. CPU machines are not GPU options."""
     rows = []
@@ -92,6 +148,7 @@ def control_offers(record: dict) -> list[dict]:
         except (TypeError, ValueError):
             continue
         label = str(instance.get("description") or instance.get("name") or sku)
+        model = str(specs.get("gpu_model") or specs.get("gpu_display_name") or "")
         try:
             vram_gb = int(specs["gpu_vram_gb"]) if specs.get("gpu_vram_gb") is not None else None
         except (TypeError, ValueError):
@@ -105,12 +162,13 @@ def control_offers(record: dict) -> list[dict]:
                 "slug": sku,
                 "sku": sku,
                 "label": label,
+                "architecture": architecture_for(label, model),
                 "cents_per_hour": hourly,
                 "vram_gb": vram_gb,
                 "gpu_count": gpu_count,
             }
         )
-    return rows
+    return _sort_offers(rows)
 
 
 def write_catalog(record: dict, path: Path | None = None) -> Path:

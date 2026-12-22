@@ -3,508 +3,13 @@
   "captured_at": "2026-12-22T17:59:45+00:00",
   "offers": [
     {
-      "slug": "gpu_1x_a6000",
-      "sku": "gpu_1x_a6000",
-      "label": "1x RTX A6000 (48GB)",
-      "cents_per_hour": 57,
-      "vram_gb": 48,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_a6000",
-      "sku": "gpu_2x_a6000",
-      "label": "2x RTX A6000 (48GB)",
-      "cents_per_hour": 114,
-      "vram_gb": 48,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_a6000",
-      "sku": "gpu_4x_a6000",
-      "label": "4x RTX A6000 (48GB)",
-      "cents_per_hour": 228,
-      "vram_gb": 48,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_a6000",
-      "sku": "gpu_8x_a6000",
-      "label": "8x RTX A6000 (48GB)",
-      "cents_per_hour": 456,
-      "vram_gb": 48,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_h100",
-      "sku": "gpu_1x_h100",
-      "label": "1x H100 (80GB)",
-      "cents_per_hour": 310,
-      "vram_gb": 80,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_h100",
-      "sku": "gpu_2x_h100",
-      "label": "2x H100 (80GB)",
-      "cents_per_hour": 620,
-      "vram_gb": 80,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_h100",
-      "sku": "gpu_4x_h100",
-      "label": "4x H100 (80GB)",
-      "cents_per_hour": 1240,
-      "vram_gb": 80,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_1x_l40",
-      "sku": "gpu_1x_l40",
-      "label": "1x L40 (48GB)",
-      "cents_per_hour": 88,
-      "vram_gb": 48,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_l40",
-      "sku": "gpu_2x_l40",
-      "label": "2x L40 (48GB)",
-      "cents_per_hour": 176,
-      "vram_gb": 48,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_l40",
-      "sku": "gpu_4x_l40",
-      "label": "4x L40 (48GB)",
-      "cents_per_hour": 352,
-      "vram_gb": 48,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_1x_a5000",
-      "sku": "gpu_1x_a5000",
-      "label": "1x RTX A5000 (24GB)",
-      "cents_per_hour": 44,
-      "vram_gb": 24,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_a5000",
-      "sku": "gpu_2x_a5000",
-      "label": "2x RTX A5000 (24GB)",
-      "cents_per_hour": 88,
-      "vram_gb": 24,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_a5000",
-      "sku": "gpu_4x_a5000",
-      "label": "4x RTX A5000 (24GB)",
-      "cents_per_hour": 176,
-      "vram_gb": 24,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_a5000",
-      "sku": "gpu_8x_a5000",
-      "label": "8x RTX A5000 (24GB)",
-      "cents_per_hour": 352,
-      "vram_gb": 24,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_a6000_low_ram",
-      "sku": "gpu_1x_a6000_low_ram",
-      "label": "1x RTX A6000 (48GB) [ALT Config]",
-      "cents_per_hour": 55,
-      "vram_gb": 48,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_a6000_low_ram",
-      "sku": "gpu_2x_a6000_low_ram",
-      "label": "2x RTX A6000 (48GB) [ALT Config]",
-      "cents_per_hour": 110,
-      "vram_gb": 48,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_a6000_low_ram",
-      "sku": "gpu_4x_a6000_low_ram",
-      "label": "4x RTX A6000 (48GB) [ALT Config]",
-      "cents_per_hour": 220,
-      "vram_gb": 48,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_a6000_low_ram",
-      "sku": "gpu_8x_a6000_low_ram",
-      "label": "8x RTX A6000 (48GB) [ALT Config]",
-      "cents_per_hour": 440,
-      "vram_gb": 48,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_l40s",
-      "sku": "gpu_1x_l40s",
-      "label": "1x L40S (48GB)",
-      "cents_per_hour": 97,
-      "vram_gb": 48,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_l40s",
-      "sku": "gpu_2x_l40s",
-      "label": "2x L40S (48GB)",
-      "cents_per_hour": 194,
-      "vram_gb": 48,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_l40s",
-      "sku": "gpu_4x_l40s",
-      "label": "4x L40S (48GB)",
-      "cents_per_hour": 388,
-      "vram_gb": 48,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_l40s",
-      "sku": "gpu_8x_l40s",
-      "label": "8x L40S (48GB)",
-      "cents_per_hour": 776,
-      "vram_gb": 48,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_a100",
-      "sku": "gpu_1x_a100",
-      "label": "1x A100 (80GB)",
-      "cents_per_hour": 139,
-      "vram_gb": 80,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_a100",
-      "sku": "gpu_2x_a100",
-      "label": "2x A100 (80GB)",
-      "cents_per_hour": 278,
-      "vram_gb": 80,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_a100",
-      "sku": "gpu_4x_a100",
-      "label": "4x A100 (80GB)",
-      "cents_per_hour": 556,
-      "vram_gb": 80,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_a100",
-      "sku": "gpu_8x_a100",
-      "label": "8x A100 (80GB)",
-      "cents_per_hour": 1112,
-      "vram_gb": 80,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_A30",
-      "sku": "gpu_1x_A30",
-      "label": "1x A30 (24GB)",
-      "cents_per_hour": 36,
-      "vram_gb": 24,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_A30",
-      "sku": "gpu_2x_A30",
-      "label": "2x A30 (24GB)",
-      "cents_per_hour": 72,
-      "vram_gb": 24,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_A30",
-      "sku": "gpu_4x_A30",
-      "label": "4x A30 (24GB)",
-      "cents_per_hour": 144,
-      "vram_gb": 24,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_A30",
-      "sku": "gpu_8x_A30",
-      "label": "8x A30 (24GB)",
-      "cents_per_hour": 288,
-      "vram_gb": 24,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_8x_A100_SXM4",
-      "sku": "gpu_8x_A100_SXM4",
-      "label": "8x A100 SXM4 (80GB)",
-      "cents_per_hour": 1136,
-      "vram_gb": 80,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_2x_h100_nvl_nvlink",
-      "sku": "gpu_2x_h100_nvl_nvlink",
-      "label": "2x H100 NVL (94GB) NVLink",
-      "cents_per_hour": 656,
-      "vram_gb": 94,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_h100_nvl_nvlink",
-      "sku": "gpu_4x_h100_nvl_nvlink",
-      "label": "4x H100 NVL (94GB) NVLink",
-      "cents_per_hour": 1312,
-      "vram_gb": 94,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_h100_nvl_nvlink",
-      "sku": "gpu_8x_h100_nvl_nvlink",
-      "label": "8x H100 NVL (94GB) NVLink",
-      "cents_per_hour": 2624,
-      "vram_gb": 94,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_2x_a6000_nvlink",
-      "sku": "gpu_2x_a6000_nvlink",
-      "label": "2x RTX A6000 (48GB) NVLink",
-      "cents_per_hour": 124,
-      "vram_gb": 48,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_a6000_nvlink",
-      "sku": "gpu_4x_a6000_nvlink",
-      "label": "4x RTX A6000 (48GB) NVLink",
-      "cents_per_hour": 248,
-      "vram_gb": 48,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_a6000_nvlink",
-      "sku": "gpu_8x_a6000_nvlink",
-      "label": "8x RTX A6000 (48GB) NVLink",
-      "cents_per_hour": 496,
-      "vram_gb": 48,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_8x_H100_SXM5",
-      "sku": "gpu_8x_H100_SXM5",
-      "label": "8x H100 SXM5 (80GB)",
-      "cents_per_hour": 2744,
-      "vram_gb": 80,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_8x_DGX_A100",
-      "sku": "gpu_8x_DGX_A100",
-      "label": "8x DGX A100 (80GB)",
-      "cents_per_hour": 1136,
-      "vram_gb": 80,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_a6000_high_ram",
-      "sku": "gpu_1x_a6000_high_ram",
-      "label": "1x RTX A6000 (48GB) [Premium]",
-      "cents_per_hour": 57,
-      "vram_gb": 48,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_a6000_high_ram",
-      "sku": "gpu_2x_a6000_high_ram",
-      "label": "2x RTX A6000 (48GB) [Premium]",
-      "cents_per_hour": 114,
-      "vram_gb": 48,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_a6000_high_ram",
-      "sku": "gpu_4x_a6000_high_ram",
-      "label": "4x RTX A6000 (48GB) [Premium]",
-      "cents_per_hour": 228,
-      "vram_gb": 48,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_a6000_high_ram",
-      "sku": "gpu_8x_a6000_high_ram",
-      "label": "8x RTX A6000 (48GB) [Premium]",
-      "cents_per_hour": 456,
-      "vram_gb": 48,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_6000_ada",
-      "sku": "gpu_1x_6000_ada",
-      "label": "1x RTX 6000 ADA (48GB)",
-      "cents_per_hour": 79,
-      "vram_gb": 48,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_6000_ada",
-      "sku": "gpu_2x_6000_ada",
-      "label": "2x RTX 6000 ADA (48GB)",
-      "cents_per_hour": 158,
-      "vram_gb": 48,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_6000_ada",
-      "sku": "gpu_4x_6000_ada",
-      "label": "4x RTX 6000 ADA (48GB)",
-      "cents_per_hour": 316,
-      "vram_gb": 48,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_6000_ada",
-      "sku": "gpu_8x_6000_ada",
-      "label": "8x RTX 6000 ADA (48GB)",
-      "cents_per_hour": 632,
-      "vram_gb": 48,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_DGX_A100",
-      "sku": "gpu_1x_DGX_A100",
-      "label": "1x DGX A100 (80GB)",
-      "cents_per_hour": 142,
-      "vram_gb": 80,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_1x_A100_SXM4",
-      "sku": "gpu_1x_A100_SXM4",
-      "label": "1x A100 SXM4 (80GB)",
-      "cents_per_hour": 142,
-      "vram_gb": 80,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_1x_pro_6000_blackwell",
-      "sku": "gpu_1x_pro_6000_blackwell",
-      "label": "1x RTX PRO 6000 Blackwell (96GB)",
-      "cents_per_hour": 219,
-      "vram_gb": 96,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_pro_6000_blackwell",
-      "sku": "gpu_2x_pro_6000_blackwell",
-      "label": "2x RTX PRO 6000 Blackwell (96GB)",
-      "cents_per_hour": 438,
-      "vram_gb": 96,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_pro_6000_blackwell",
-      "sku": "gpu_4x_pro_6000_blackwell",
-      "label": "4x RTX PRO 6000 Blackwell (96GB)",
-      "cents_per_hour": 876,
-      "vram_gb": 96,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_pro_6000_blackwell",
-      "sku": "gpu_8x_pro_6000_blackwell",
-      "label": "8x RTX PRO 6000 Blackwell (96GB)",
-      "cents_per_hour": 1752,
-      "vram_gb": 96,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_h200_nvl",
-      "sku": "gpu_1x_h200_nvl",
-      "label": "1x H200 NVL (141GB)",
-      "cents_per_hour": 395,
-      "vram_gb": 141,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_h200_nvl",
-      "sku": "gpu_2x_h200_nvl",
-      "label": "2x H200 NVL (141GB)",
-      "cents_per_hour": 790,
-      "vram_gb": 141,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_h200_nvl",
-      "sku": "gpu_4x_h200_nvl",
-      "label": "4x H200 NVL (141GB)",
-      "cents_per_hour": 1580,
-      "vram_gb": 141,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_h200_nvl",
-      "sku": "gpu_8x_h200_nvl",
-      "label": "8x H200 NVL (141GB)",
-      "cents_per_hour": 3160,
-      "vram_gb": 141,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_4x_h200_nvl_nvlink",
-      "sku": "gpu_4x_h200_nvl_nvlink",
-      "label": "4x H200 NVL (141GB) NVLink",
-      "cents_per_hour": 1580,
-      "vram_gb": 141,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_h200_nvl_nvlink",
-      "sku": "gpu_8x_h200_nvl_nvlink",
-      "label": "8x H200 NVL (141GB) NVLink",
-      "cents_per_hour": 3160,
-      "vram_gb": 141,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_h100_nvl",
-      "sku": "gpu_1x_h100_nvl",
-      "label": "1x H100 NVL",
-      "cents_per_hour": 328,
-      "vram_gb": 94,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_h100_nvl",
-      "sku": "gpu_2x_h100_nvl",
-      "label": "2x H100 NVL",
-      "cents_per_hour": 656,
-      "vram_gb": 94,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_h100_nvl",
-      "sku": "gpu_4x_h100_nvl",
-      "label": "4x H100 NVL",
-      "cents_per_hour": 1312,
-      "vram_gb": 94,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_h100_nvl",
-      "sku": "gpu_8x_h100_nvl",
-      "label": "8x H100 NVL",
-      "cents_per_hour": 2624,
-      "vram_gb": 94,
-      "gpu_count": 8
+      "slug": "gpu_8x_b300_SXM6",
+      "sku": "gpu_8x_b300_SXM6",
+      "label": "8x B300 SXM6",
+      "cents_per_hour": 5280,
+      "vram_gb": 288,
+      "gpu_count": 8,
+      "architecture": "Blackwell"
     },
     {
       "slug": "gpu_8x_b200_SXM6",
@@ -512,55 +17,17 @@
       "label": "8x B200 SXM6",
       "cents_per_hour": 4346,
       "vram_gb": 180,
-      "gpu_count": 8
+      "gpu_count": 8,
+      "architecture": "Blackwell"
     },
     {
-      "slug": "gpu_8x_b300_SXM6",
-      "sku": "gpu_8x_b300_SXM6",
-      "label": "8x B300 SXM6",
-      "cents_per_hour": 5280,
-      "vram_gb": 288,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_pro_4500_blackwell",
-      "sku": "gpu_1x_pro_4500_blackwell",
-      "label": "1x RTX PRO 4500 Blackwell (32GB)",
-      "cents_per_hour": 92,
-      "vram_gb": 32,
-      "gpu_count": 1
-    },
-    {
-      "slug": "gpu_2x_pro_4500_blackwell",
-      "sku": "gpu_2x_pro_4500_blackwell",
-      "label": "2x RTX PRO 4500 Blackwell (32GB)",
-      "cents_per_hour": 184,
-      "vram_gb": 32,
-      "gpu_count": 2
-    },
-    {
-      "slug": "gpu_4x_pro_4500_blackwell",
-      "sku": "gpu_4x_pro_4500_blackwell",
-      "label": "4x RTX PRO 4500 Blackwell (32GB)",
-      "cents_per_hour": 368,
-      "vram_gb": 32,
-      "gpu_count": 4
-    },
-    {
-      "slug": "gpu_8x_pro_4500_blackwell",
-      "sku": "gpu_8x_pro_4500_blackwell",
-      "label": "8x RTX PRO 4500 Blackwell (32GB)",
-      "cents_per_hour": 736,
-      "vram_gb": 32,
-      "gpu_count": 8
-    },
-    {
-      "slug": "gpu_1x_H100_SXM5",
-      "sku": "gpu_1x_H100_SXM5",
-      "label": "1x H100 SXM5 (80GB)",
-      "cents_per_hour": 343,
-      "vram_gb": 80,
-      "gpu_count": 1
+      "slug": "gpu_1x_pro_6000_blackwell",
+      "sku": "gpu_1x_pro_6000_blackwell",
+      "label": "1x RTX PRO 6000 Blackwell (96GB)",
+      "cents_per_hour": 219,
+      "vram_gb": 96,
+      "gpu_count": 1,
+      "architecture": "Blackwell"
     },
     {
       "slug": "gpu_1x_pro_6000_blackwell_low_storage",
@@ -568,7 +35,17 @@
       "label": "1x RTX PRO 6000 Blackwell (96GB) [Reduced Storage]",
       "cents_per_hour": 219,
       "vram_gb": 96,
-      "gpu_count": 1
+      "gpu_count": 1,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_2x_pro_6000_blackwell",
+      "sku": "gpu_2x_pro_6000_blackwell",
+      "label": "2x RTX PRO 6000 Blackwell (96GB)",
+      "cents_per_hour": 438,
+      "vram_gb": 96,
+      "gpu_count": 2,
+      "architecture": "Blackwell"
     },
     {
       "slug": "gpu_2x_pro_6000_blackwell_low_storage",
@@ -576,7 +53,17 @@
       "label": "2x RTX PRO 6000 Blackwell (96GB) [Reduced Storage]",
       "cents_per_hour": 438,
       "vram_gb": 96,
-      "gpu_count": 2
+      "gpu_count": 2,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_4x_pro_6000_blackwell",
+      "sku": "gpu_4x_pro_6000_blackwell",
+      "label": "4x RTX PRO 6000 Blackwell (96GB)",
+      "cents_per_hour": 876,
+      "vram_gb": 96,
+      "gpu_count": 4,
+      "architecture": "Blackwell"
     },
     {
       "slug": "gpu_4x_pro_6000_blackwell_low_storage",
@@ -584,7 +71,17 @@
       "label": "4x RTX PRO 6000 Blackwell (96GB) [Reduced Storage]",
       "cents_per_hour": 876,
       "vram_gb": 96,
-      "gpu_count": 4
+      "gpu_count": 4,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_8x_pro_6000_blackwell",
+      "sku": "gpu_8x_pro_6000_blackwell",
+      "label": "8x RTX PRO 6000 Blackwell (96GB)",
+      "cents_per_hour": 1752,
+      "vram_gb": 96,
+      "gpu_count": 8,
+      "architecture": "Blackwell"
     },
     {
       "slug": "gpu_8x_pro_6000_blackwell_low_storage",
@@ -592,7 +89,584 @@
       "label": "8x RTX PRO 6000 Blackwell (96GB) [Reduced Storage]",
       "cents_per_hour": 1752,
       "vram_gb": 96,
-      "gpu_count": 8
+      "gpu_count": 8,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_1x_pro_4500_blackwell",
+      "sku": "gpu_1x_pro_4500_blackwell",
+      "label": "1x RTX PRO 4500 Blackwell (32GB)",
+      "cents_per_hour": 92,
+      "vram_gb": 32,
+      "gpu_count": 1,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_2x_pro_4500_blackwell",
+      "sku": "gpu_2x_pro_4500_blackwell",
+      "label": "2x RTX PRO 4500 Blackwell (32GB)",
+      "cents_per_hour": 184,
+      "vram_gb": 32,
+      "gpu_count": 2,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_4x_pro_4500_blackwell",
+      "sku": "gpu_4x_pro_4500_blackwell",
+      "label": "4x RTX PRO 4500 Blackwell (32GB)",
+      "cents_per_hour": 368,
+      "vram_gb": 32,
+      "gpu_count": 4,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_8x_pro_4500_blackwell",
+      "sku": "gpu_8x_pro_4500_blackwell",
+      "label": "8x RTX PRO 4500 Blackwell (32GB)",
+      "cents_per_hour": 736,
+      "vram_gb": 32,
+      "gpu_count": 8,
+      "architecture": "Blackwell"
+    },
+    {
+      "slug": "gpu_1x_h200_nvl",
+      "sku": "gpu_1x_h200_nvl",
+      "label": "1x H200 NVL (141GB)",
+      "cents_per_hour": 395,
+      "vram_gb": 141,
+      "gpu_count": 1,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_2x_h200_nvl",
+      "sku": "gpu_2x_h200_nvl",
+      "label": "2x H200 NVL (141GB)",
+      "cents_per_hour": 790,
+      "vram_gb": 141,
+      "gpu_count": 2,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_4x_h200_nvl",
+      "sku": "gpu_4x_h200_nvl",
+      "label": "4x H200 NVL (141GB)",
+      "cents_per_hour": 1580,
+      "vram_gb": 141,
+      "gpu_count": 4,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_4x_h200_nvl_nvlink",
+      "sku": "gpu_4x_h200_nvl_nvlink",
+      "label": "4x H200 NVL (141GB) NVLink",
+      "cents_per_hour": 1580,
+      "vram_gb": 141,
+      "gpu_count": 4,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_8x_h200_nvl",
+      "sku": "gpu_8x_h200_nvl",
+      "label": "8x H200 NVL (141GB)",
+      "cents_per_hour": 3160,
+      "vram_gb": 141,
+      "gpu_count": 8,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_8x_h200_nvl_nvlink",
+      "sku": "gpu_8x_h200_nvl_nvlink",
+      "label": "8x H200 NVL (141GB) NVLink",
+      "cents_per_hour": 3160,
+      "vram_gb": 141,
+      "gpu_count": 8,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_1x_H100_SXM5",
+      "sku": "gpu_1x_H100_SXM5",
+      "label": "1x H100 SXM5 (80GB)",
+      "cents_per_hour": 343,
+      "vram_gb": 80,
+      "gpu_count": 1,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_8x_H100_SXM5",
+      "sku": "gpu_8x_H100_SXM5",
+      "label": "8x H100 SXM5 (80GB)",
+      "cents_per_hour": 2744,
+      "vram_gb": 80,
+      "gpu_count": 8,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_1x_h100_nvl",
+      "sku": "gpu_1x_h100_nvl",
+      "label": "1x H100 NVL",
+      "cents_per_hour": 328,
+      "vram_gb": 94,
+      "gpu_count": 1,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_2x_h100_nvl",
+      "sku": "gpu_2x_h100_nvl",
+      "label": "2x H100 NVL",
+      "cents_per_hour": 656,
+      "vram_gb": 94,
+      "gpu_count": 2,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_2x_h100_nvl_nvlink",
+      "sku": "gpu_2x_h100_nvl_nvlink",
+      "label": "2x H100 NVL (94GB) NVLink",
+      "cents_per_hour": 656,
+      "vram_gb": 94,
+      "gpu_count": 2,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_4x_h100_nvl",
+      "sku": "gpu_4x_h100_nvl",
+      "label": "4x H100 NVL",
+      "cents_per_hour": 1312,
+      "vram_gb": 94,
+      "gpu_count": 4,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_4x_h100_nvl_nvlink",
+      "sku": "gpu_4x_h100_nvl_nvlink",
+      "label": "4x H100 NVL (94GB) NVLink",
+      "cents_per_hour": 1312,
+      "vram_gb": 94,
+      "gpu_count": 4,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_8x_h100_nvl",
+      "sku": "gpu_8x_h100_nvl",
+      "label": "8x H100 NVL",
+      "cents_per_hour": 2624,
+      "vram_gb": 94,
+      "gpu_count": 8,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_8x_h100_nvl_nvlink",
+      "sku": "gpu_8x_h100_nvl_nvlink",
+      "label": "8x H100 NVL (94GB) NVLink",
+      "cents_per_hour": 2624,
+      "vram_gb": 94,
+      "gpu_count": 8,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_1x_h100",
+      "sku": "gpu_1x_h100",
+      "label": "1x H100 (80GB)",
+      "cents_per_hour": 310,
+      "vram_gb": 80,
+      "gpu_count": 1,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_2x_h100",
+      "sku": "gpu_2x_h100",
+      "label": "2x H100 (80GB)",
+      "cents_per_hour": 620,
+      "vram_gb": 80,
+      "gpu_count": 2,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_4x_h100",
+      "sku": "gpu_4x_h100",
+      "label": "4x H100 (80GB)",
+      "cents_per_hour": 1240,
+      "vram_gb": 80,
+      "gpu_count": 4,
+      "architecture": "Hopper"
+    },
+    {
+      "slug": "gpu_1x_l40s",
+      "sku": "gpu_1x_l40s",
+      "label": "1x L40S (48GB)",
+      "cents_per_hour": 97,
+      "vram_gb": 48,
+      "gpu_count": 1,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_2x_l40s",
+      "sku": "gpu_2x_l40s",
+      "label": "2x L40S (48GB)",
+      "cents_per_hour": 194,
+      "vram_gb": 48,
+      "gpu_count": 2,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_4x_l40s",
+      "sku": "gpu_4x_l40s",
+      "label": "4x L40S (48GB)",
+      "cents_per_hour": 388,
+      "vram_gb": 48,
+      "gpu_count": 4,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_8x_l40s",
+      "sku": "gpu_8x_l40s",
+      "label": "8x L40S (48GB)",
+      "cents_per_hour": 776,
+      "vram_gb": 48,
+      "gpu_count": 8,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_1x_l40",
+      "sku": "gpu_1x_l40",
+      "label": "1x L40 (48GB)",
+      "cents_per_hour": 88,
+      "vram_gb": 48,
+      "gpu_count": 1,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_2x_l40",
+      "sku": "gpu_2x_l40",
+      "label": "2x L40 (48GB)",
+      "cents_per_hour": 176,
+      "vram_gb": 48,
+      "gpu_count": 2,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_4x_l40",
+      "sku": "gpu_4x_l40",
+      "label": "4x L40 (48GB)",
+      "cents_per_hour": 352,
+      "vram_gb": 48,
+      "gpu_count": 4,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_1x_6000_ada",
+      "sku": "gpu_1x_6000_ada",
+      "label": "1x RTX 6000 ADA (48GB)",
+      "cents_per_hour": 79,
+      "vram_gb": 48,
+      "gpu_count": 1,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_2x_6000_ada",
+      "sku": "gpu_2x_6000_ada",
+      "label": "2x RTX 6000 ADA (48GB)",
+      "cents_per_hour": 158,
+      "vram_gb": 48,
+      "gpu_count": 2,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_4x_6000_ada",
+      "sku": "gpu_4x_6000_ada",
+      "label": "4x RTX 6000 ADA (48GB)",
+      "cents_per_hour": 316,
+      "vram_gb": 48,
+      "gpu_count": 4,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_8x_6000_ada",
+      "sku": "gpu_8x_6000_ada",
+      "label": "8x RTX 6000 ADA (48GB)",
+      "cents_per_hour": 632,
+      "vram_gb": 48,
+      "gpu_count": 8,
+      "architecture": "Ada"
+    },
+    {
+      "slug": "gpu_1x_A100_SXM4",
+      "sku": "gpu_1x_A100_SXM4",
+      "label": "1x A100 SXM4 (80GB)",
+      "cents_per_hour": 142,
+      "vram_gb": 80,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_A100_SXM4",
+      "sku": "gpu_8x_A100_SXM4",
+      "label": "8x A100 SXM4 (80GB)",
+      "cents_per_hour": 1136,
+      "vram_gb": 80,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_1x_DGX_A100",
+      "sku": "gpu_1x_DGX_A100",
+      "label": "1x DGX A100 (80GB)",
+      "cents_per_hour": 142,
+      "vram_gb": 80,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_DGX_A100",
+      "sku": "gpu_8x_DGX_A100",
+      "label": "8x DGX A100 (80GB)",
+      "cents_per_hour": 1136,
+      "vram_gb": 80,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_1x_a100",
+      "sku": "gpu_1x_a100",
+      "label": "1x A100 (80GB)",
+      "cents_per_hour": 139,
+      "vram_gb": 80,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_2x_a100",
+      "sku": "gpu_2x_a100",
+      "label": "2x A100 (80GB)",
+      "cents_per_hour": 278,
+      "vram_gb": 80,
+      "gpu_count": 2,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_4x_a100",
+      "sku": "gpu_4x_a100",
+      "label": "4x A100 (80GB)",
+      "cents_per_hour": 556,
+      "vram_gb": 80,
+      "gpu_count": 4,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_a100",
+      "sku": "gpu_8x_a100",
+      "label": "8x A100 (80GB)",
+      "cents_per_hour": 1112,
+      "vram_gb": 80,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_1x_A30",
+      "sku": "gpu_1x_A30",
+      "label": "1x A30 (24GB)",
+      "cents_per_hour": 36,
+      "vram_gb": 24,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_2x_A30",
+      "sku": "gpu_2x_A30",
+      "label": "2x A30 (24GB)",
+      "cents_per_hour": 72,
+      "vram_gb": 24,
+      "gpu_count": 2,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_4x_A30",
+      "sku": "gpu_4x_A30",
+      "label": "4x A30 (24GB)",
+      "cents_per_hour": 144,
+      "vram_gb": 24,
+      "gpu_count": 4,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_A30",
+      "sku": "gpu_8x_A30",
+      "label": "8x A30 (24GB)",
+      "cents_per_hour": 288,
+      "vram_gb": 24,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_1x_a6000",
+      "sku": "gpu_1x_a6000",
+      "label": "1x RTX A6000 (48GB)",
+      "cents_per_hour": 57,
+      "vram_gb": 48,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_1x_a6000_low_ram",
+      "sku": "gpu_1x_a6000_low_ram",
+      "label": "1x RTX A6000 (48GB) [ALT Config]",
+      "cents_per_hour": 55,
+      "vram_gb": 48,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_1x_a6000_high_ram",
+      "sku": "gpu_1x_a6000_high_ram",
+      "label": "1x RTX A6000 (48GB) [Premium]",
+      "cents_per_hour": 57,
+      "vram_gb": 48,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_2x_a6000",
+      "sku": "gpu_2x_a6000",
+      "label": "2x RTX A6000 (48GB)",
+      "cents_per_hour": 114,
+      "vram_gb": 48,
+      "gpu_count": 2,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_2x_a6000_nvlink",
+      "sku": "gpu_2x_a6000_nvlink",
+      "label": "2x RTX A6000 (48GB) NVLink",
+      "cents_per_hour": 124,
+      "vram_gb": 48,
+      "gpu_count": 2,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_2x_a6000_low_ram",
+      "sku": "gpu_2x_a6000_low_ram",
+      "label": "2x RTX A6000 (48GB) [ALT Config]",
+      "cents_per_hour": 110,
+      "vram_gb": 48,
+      "gpu_count": 2,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_2x_a6000_high_ram",
+      "sku": "gpu_2x_a6000_high_ram",
+      "label": "2x RTX A6000 (48GB) [Premium]",
+      "cents_per_hour": 114,
+      "vram_gb": 48,
+      "gpu_count": 2,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_4x_a6000",
+      "sku": "gpu_4x_a6000",
+      "label": "4x RTX A6000 (48GB)",
+      "cents_per_hour": 228,
+      "vram_gb": 48,
+      "gpu_count": 4,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_4x_a6000_nvlink",
+      "sku": "gpu_4x_a6000_nvlink",
+      "label": "4x RTX A6000 (48GB) NVLink",
+      "cents_per_hour": 248,
+      "vram_gb": 48,
+      "gpu_count": 4,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_4x_a6000_low_ram",
+      "sku": "gpu_4x_a6000_low_ram",
+      "label": "4x RTX A6000 (48GB) [ALT Config]",
+      "cents_per_hour": 220,
+      "vram_gb": 48,
+      "gpu_count": 4,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_4x_a6000_high_ram",
+      "sku": "gpu_4x_a6000_high_ram",
+      "label": "4x RTX A6000 (48GB) [Premium]",
+      "cents_per_hour": 228,
+      "vram_gb": 48,
+      "gpu_count": 4,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_a6000",
+      "sku": "gpu_8x_a6000",
+      "label": "8x RTX A6000 (48GB)",
+      "cents_per_hour": 456,
+      "vram_gb": 48,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_a6000_nvlink",
+      "sku": "gpu_8x_a6000_nvlink",
+      "label": "8x RTX A6000 (48GB) NVLink",
+      "cents_per_hour": 496,
+      "vram_gb": 48,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_a6000_low_ram",
+      "sku": "gpu_8x_a6000_low_ram",
+      "label": "8x RTX A6000 (48GB) [ALT Config]",
+      "cents_per_hour": 440,
+      "vram_gb": 48,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_a6000_high_ram",
+      "sku": "gpu_8x_a6000_high_ram",
+      "label": "8x RTX A6000 (48GB) [Premium]",
+      "cents_per_hour": 456,
+      "vram_gb": 48,
+      "gpu_count": 8,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_1x_a5000",
+      "sku": "gpu_1x_a5000",
+      "label": "1x RTX A5000 (24GB)",
+      "cents_per_hour": 44,
+      "vram_gb": 24,
+      "gpu_count": 1,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_2x_a5000",
+      "sku": "gpu_2x_a5000",
+      "label": "2x RTX A5000 (24GB)",
+      "cents_per_hour": 88,
+      "vram_gb": 24,
+      "gpu_count": 2,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_4x_a5000",
+      "sku": "gpu_4x_a5000",
+      "label": "4x RTX A5000 (24GB)",
+      "cents_per_hour": 176,
+      "vram_gb": 24,
+      "gpu_count": 4,
+      "architecture": "Ampere"
+    },
+    {
+      "slug": "gpu_8x_a5000",
+      "sku": "gpu_8x_a5000",
+      "label": "8x RTX A5000 (24GB)",
+      "cents_per_hour": 352,
+      "vram_gb": 24,
+      "gpu_count": 8,
+      "architecture": "Ampere"
     }
   ]
 }

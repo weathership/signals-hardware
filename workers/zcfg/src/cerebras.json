@@ -1,0 +1,25 @@
+{
+  "source": "https://api.cerebras.ai/public/v1/models",
+  "dedicated": "https://inference-docs.cerebras.ai/dedicated/overview",
+  "models": [
+    {
+      "id": "gpt-oss-120b",
+      "name": "OpenAI GPT OSS",
+      "preview": false
+    },
+    {
+      "id": "inkling-2-small",
+      "name": "Inkling 2 Small",
+      "preview": true
+    },
+    {
+      "id": "qwen-3.8-27b",
+      "name": "Qwen 3.8 27B",
+      "preview": false
+    }
+  ],
+  "clusters": {
+    "id": "clusters",
+    "label": "Clusters by request"
+  }
+}

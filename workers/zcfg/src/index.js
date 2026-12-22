@@ -15,6 +15,7 @@ import rack from "./rack.json" with { type: "json" };
 import softwareRequirements from "./software_requirements.json" with { type: "json" };
 import openWeights from "./models.json" with { type: "json" };
 import massedOffers from "./massed.json" with { type: "json" };
+import cerebrasCatalog from "./cerebras.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -299,8 +300,8 @@ function galaxyDetail(allowed, unlocked) {
 }
 
 function cerebrasDetail(allowed) {
-  if (!allowed) return "Allow Cerebras as an inference API beside the hourly GPUs. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The published result is GPT-OSS-120B, which is not the sizing model. The CS-3 count for Mistral Large 4 is not published, and the allowance stays off the bill.";
-  return "Cerebras inference API is selected. A CS-3 decodes and AMD Instinct GPUs from Colfax run prefill. The KV cache moves over RDMA. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. The CS-3 count for the 1,061 GB checkpoint is not published. No Colfax Instinct price is in this schedule, and the allowance stays off the bill.";
+  if (!allowed) return "Allow Cerebras models on the inference API. Clusters are available by request. The published result is GPT-OSS-120B, which is not the sizing model. The CS-3 count for Mistral Large 4 is not published, and the allowance stays off the bill.";
+  return "Cerebras inference API models are selected. Clusters are available by request. The published 5× tokens per megawatt result is for GPT-OSS-120B, not Mistral Large 4. The CS-3 count for the 1,061 GB checkpoint is not published, and the allowance stays off the bill.";
 }
 
 const RLC = [
@@ -399,7 +400,12 @@ function selectionProjection(step, here, answer) {
   if (here.graphAnalysis) parts.push("Graph analysis");
   if (here.postTraining) parts.push("Post-training");
   if (here.flow) parts.push("Flow management");
-  if (here.cerebrasAllowed) parts.push("Cerebras");
+  const cerebrasNames = cerebrasSelected(here.cerebras).map((id) => {
+    if (id === "clusters") return cerebrasCatalog.clusters.label;
+    const model = (cerebrasCatalog.models || []).find((row) => row.id === id);
+    return model ? model.name : "";
+  }).filter(Boolean);
+  if (cerebrasNames.length) parts.push(`Cerebras: ${cerebrasNames.join(", ")}`);
   const tenstorrent = tenstorrentSelected(here.tenstorrent);
   if (tenstorrent.includes("servers")) parts.push("Tenstorrent Servers");
   if (tenstorrent.includes("workstations")) parts.push("Tenstorrent Workstations");
@@ -412,8 +418,8 @@ function selectionProjection(step, here, answer) {
     if (picked.length) parts.push(`${provider.label}: ${picked.join(", ")}`);
   }
   if (here.massed) {
-    const offer = MASSED.find((row) => row[0] === here.massed);
-    if (offer) parts.push(offer[1]);
+    const offer = MASSED.find((row) => row.slug === here.massed);
+    if (offer) parts.push(offer.label);
   }
   return `${parts.join(". ")}.`;
 }
@@ -428,7 +434,7 @@ function clouderaTitle(slug, step) {
   return undefined;
 }
 
-const MASSED = (massedOffers.offers || []).map((row) => [row.slug, row.label, row.cents_per_hour]);
+const MASSED = massedOffers.offers || [];
 
 function formatWatts(watts) {
   if (watts >= 1000 && watts % 1000 === 0) return `${watts / 1000} kW`;
@@ -585,6 +591,15 @@ function gpuFootprint(gpus) {
   return { rackU: chassis * 4 + 2, kw: hundredths / 100, hbmGb: gpus * 144 };
 }
 
+function cerebrasOrder() {
+  return [...(cerebrasCatalog.models || []).map((row) => row.id), "clusters"];
+}
+
+function cerebrasSelected(value) {
+  const raw = Array.isArray(value) ? value : (value ? [value] : []);
+  return cerebrasOrder().filter((item) => raw.includes(item));
+}
+
 function tenstorrentSelected(value) {
   const order = ["servers", "workstations", "cards"];
   const raw = Array.isArray(value) ? value : (order.includes(value) ? [value] : []);
@@ -648,12 +663,13 @@ function pathFor(state) {
     const cxl = Number(state.cxl) || 0;
     if (CXL_STOPS.includes(cxl)) parts.push("cxl", String(cxl));
   }
-  if (state.cerebrasAllowed) parts.push("cerebras");
+  const cerebras = cerebrasSelected(state.cerebras);
+  if (cerebras.length) parts.push("cerebras", ...cerebras);
   const tenstorrent = tenstorrentSelected(state.tenstorrent);
   if (!tenstorrent.length && state.galaxyAllowed && !Array.isArray(state.tenstorrent)) tenstorrent.push("servers");
   if (tenstorrent.length) parts.push("tenstorrent", ...tenstorrent);
   if (state.workstationAllowed) parts.push("workstation");
-  if (MASSED.some((row) => row[0] === state.massed)) parts.push("massed", state.massed);
+  if (MASSED.some((row) => row.slug === state.massed)) parts.push("massed", state.massed);
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
@@ -672,7 +688,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, tenstorrent: [], models: {}, coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, cerebras: [], galaxyAllowed: false, tenstorrent: [], models: {}, coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
     material: "tb",
   };
   if (!parts.length) return state;
@@ -743,8 +759,13 @@ function stateFromPath(pathname) {
     }
   }
   if (parts[0] === "cerebras") {
-    state.cerebrasAllowed = true;
     parts.shift();
+    const order = cerebrasOrder();
+    const selected = [];
+    while (parts[0] && order.includes(parts[0])) selected.push(parts.shift());
+    if (!selected.length || selected.join() !== order.filter((item) => selected.includes(item)).join()) return state;
+    state.cerebras = selected;
+    state.cerebrasAllowed = true;
   }
   if (parts[0] === "tenstorrent") {
     parts.shift();
@@ -759,7 +780,7 @@ function stateFromPath(pathname) {
     state.workstationAllowed = true;
     parts.shift();
   }
-  if (parts[0] === "massed" && MASSED.some((row) => row[0] === parts[1])) {
+  if (parts[0] === "massed" && MASSED.some((row) => row.slug === parts[1])) {
     state.massed = parts[1];
     parts.splice(0, 2);
   }
@@ -1111,7 +1132,7 @@ function summaryDocument(step, here) {
     rows.push(["Inference", "Inference system", "https://www.liqid.com/products/ultrastack-amd-mi350p", "Published card for this stop. Tenstorrent and Cerebras are separate allowances. TPUs are the same class and are not listed here."]);
   }
   if (here.cerebrasAllowed) {
-    rows.push(["API", "Cerebras", "https://www.cerebras.ai/blog/cerebras-launches-disaggregated-inference", "Inference API. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."]);
+    rows.push(["API", "Cerebras", "https://www.cerebras.ai/blog/cerebras-launches-disaggregated-inference", "Inference API models. Clusters are available by request. The count for Mistral Large 4 is not published."]);
   }
   if (enterprise && here.galaxyAllowed) {
     rows.push(["Extensions", "Tenstorrent", "https://tenstorrent.com/hardware/galaxy", "Allowance. The solver places Galaxy systems from the certified specification and the intended workload. The $160,000 list stays off the bill."]);
@@ -1754,14 +1775,15 @@ function page(answer) {
     gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
     workstationAllowed: Boolean(answer.workstationAllowed),
-    cerebrasAllowed: Boolean(answer.cerebrasAllowed),
+    cerebras: cerebrasSelected(answer.cerebras),
+    cerebrasAllowed: cerebrasSelected(answer.cerebras).length > 0,
     tenstorrent: tenstorrentSelected(answer.tenstorrent).length ? tenstorrentSelected(answer.tenstorrent) : (answer.galaxyAllowed ? ["servers"] : []),
     galaxyAllowed: tenstorrentSelected(answer.tenstorrent).includes("servers") || Boolean(answer.galaxyAllowed),
     models: selectedModels(answer.models),
     coguardCli: Boolean(answer.coguardCli),
     coguardGithub: Boolean(answer.coguardGithub),
     coguardCloudera: Boolean(answer.coguardCloudera) && ["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => answer[slug]),
-    massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
+    massed: MASSED.some((row) => row.slug === answer.massed) ? answer.massed : "",
     rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
     weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base)),
     awc: Boolean(answer.awc) && clouderaEnabled("awc", step, Boolean(answer.base)),
@@ -1796,7 +1818,11 @@ function page(answer) {
   }));
   const vastHref = pathFor({ ...here, vastAllowed: !here.vastAllowed, ddn: false });
   const ddnHref = pathFor({ ...here, ddn: !here.ddn, vastAllowed: false });
-  const cerebrasChoice = { href: pathFor({ ...here, cerebrasAllowed: !here.cerebrasAllowed }), on: here.cerebrasAllowed, label: here.cerebrasAllowed ? "Cerebras allowed" : "Allow Cerebras" };
+  const cerebrasChoice = (id) => {
+    const selected = cerebrasSelected(here.cerebras);
+    const next = selected.includes(id) ? selected.filter((item) => item !== id) : selected.concat(id);
+    return { href: pathFor({ ...here, cerebras: next, cerebrasAllowed: next.length > 0 }), on: selected.includes(id) };
+  };
   const tenstorrentChoice = (category) => {
     const selected = tenstorrentSelected(here.tenstorrent);
     const next = selected.includes(category) ? selected.filter((item) => item !== category) : selected.concat(category);
@@ -2154,13 +2180,31 @@ function page(answer) {
       </Grid>
       <LayerCard className="p-4">
         <Text as="h2" bold>Massed Compute</Text>
-        <Text>Hourly GPU configurations from the last inventory read. One configuration at a time. The monthly total does not include it yet.</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Massed Compute">
-          {MASSED.map(([slug, label, cents]) => <ChoiceLink key={slug} href={pathFor({ ...here, massed: here.massed === slug ? "" : slug })} on={here.massed === slug}>{label} {massedHourly(cents)}</ChoiceLink>)}
+        <Text>Hourly GPU configurations from the last inventory read, newest architecture first. One configuration at a time. The monthly total does not include it yet.</Text>
+        <Text as="h3" bold>Blackwell</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Blackwell">
+          {MASSED.filter((row) => row.architecture === "Blackwell").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
+        </div>
+        <Text as="h3" bold>Hopper</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Hopper">
+          {MASSED.filter((row) => row.architecture === "Hopper").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
+        </div>
+        <Text as="h3" bold>Ada</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Ada">
+          {MASSED.filter((row) => row.architecture === "Ada").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
+        </div>
+        <Text as="h3" bold>Ampere</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Ampere">
+          {MASSED.filter((row) => row.architecture === "Ampere").map((row) => <ChoiceLink key={row.slug} href={pathFor({ ...here, massed: here.massed === row.slug ? "" : row.slug })} on={here.massed === row.slug}>{row.label} {massedHourly(row.cents_per_hour)}</ChoiceLink>)}
         </div>
         <Text as="h2" bold>Cerebras</Text>
+        <Text>Shared inference models. A selected model stays off the bill.</Text>
         <div className="flex flex-wrap gap-2" aria-label="Cerebras">
-          <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
+          {(cerebrasCatalog.models || []).map((model) => <ChoiceLink key={model.id} href={cerebrasChoice(model.id).href} on={cerebrasChoice(model.id).on}>{model.preview ? `${model.name} Preview` : model.name}</ChoiceLink>)}
+        </div>
+        <Text bold>By request</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Cerebras clusters">
+          <ChoiceLink href={cerebrasChoice("clusters").href} on={cerebrasChoice("clusters").on}>Clusters by request</ChoiceLink>
         </div>
       </LayerCard>
       <div>

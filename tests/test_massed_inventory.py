@@ -93,6 +93,17 @@ def test_the_control_surface_uses_the_inventory_catalog() -> None:
     assert [row["slug"] for row in kept] == ["gpu_1x_h100"]
     assert kept[0]["cents_per_hour"] == 310
     assert kept[0]["vram_gb"] == 80
+    assert kept[0]["architecture"] == "Hopper"
+    ordered = control_offers(
+        {
+            "offers": [
+                {"sku": "gpu_1x_a6000", "instance_type": {"description": "1x RTX A6000 (48GB)", "price_cents_per_hour": 57, "specs": {"gpu_count": 1, "gpu_model": "RTX A6000"}}},
+                {"sku": "gpu_8x_b300_SXM6", "instance_type": {"description": "8x B300 SXM6", "price_cents_per_hour": 5280, "specs": {"gpu_count": 8, "gpu_model": "B300"}}},
+                {"sku": "gpu_1x_h100", "instance_type": {"description": "1x H100 (80GB)", "price_cents_per_hour": 310, "specs": {"gpu_count": 1, "gpu_model": "H100"}}},
+            ]
+        }
+    )
+    assert [row["architecture"] for row in ordered] == ["Blackwell", "Hopper", "Ampere"]
 
 
 def test_the_airflow_dag_follows_the_signals_rke2_pattern() -> None:
