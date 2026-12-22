@@ -456,6 +456,10 @@ function capabilitiesFor(id) {
   return (softwareRequirements.capabilities || {})[id] || [];
 }
 
+function driftRows() {
+  return softwareRequirements.drift || [];
+}
+
 function allocationSentence(row) {
   if (!row) return "";
   if (row.status === "missing") return row.gap || "";
@@ -1329,6 +1333,9 @@ function lineupDocument(step, here, fit) {
       {layer === "software" ? <LayerCard className="p-4" style={panel}>
         <Text as="h2" bold>Selected products</Text>
         <Text>Prices stay off the hardware bill.</Text>
+        {driftRows().map((row) => <Text key={`${row.kind}:${row.target}:${row.detail}`}>
+          <Badge>Drift</Badge> {row.detail} {String(row.target || "").startsWith("http") ? <Link href={row.target} target="_blank" rel="noopener noreferrer">{row.target}</Link> : row.target}
+        </Text>)}
         {softwareGroups.length ? <Grid variant="2up" gap="sm">
           {softwareGroups.map((group) => <LayerCard key={group.id} className="mt-3">
             <LayerCard.Secondary>

@@ -15,6 +15,11 @@ def test_a_requirement_is_dropped_when_the_page_does_not_state_it() -> None:
     assert "ozone-master" not in kept
     assert bounds("worker", {"base"}, record) == (16, 128)
     assert bounds("worker", set(), record) == (1, 1)
+    ozone = next(row["url"] for row in REQUIREMENTS if row["id"] == "ozone-master")
+    missed = {(row["kind"], row["target"], row["detail"]) for row in record["drift"]}
+    assert ("unstated", ozone, "2 x 20c 256 GB") in missed
+    assert not any(row["detail"] == "Recommended: 16 or more" for row in record["drift"])
+    assert all(row["class"].endswith("RecoveryDrift") and row["status"] == "drift" for row in record["drift"])
 
 
 def test_the_software_platform_module_keeps_drift_unasserted() -> None:
@@ -30,6 +35,7 @@ def test_the_software_platform_module_keeps_drift_unasserted() -> None:
     sync_reasoner_hermit(world)
     assert list(world.inconsistent_classes()) == []
     assert list(onto.FeatureDrift.instances()) == []
+    assert list(onto.RecoveryDrift.instances()) == []
     assert [row.name for row in onto.DataWarehouseTrino.realizes] == ["ApacheTrino"]
     fields = clairic_fields()
     assert fields["engines"]["class"].endswith("DataEngine")
@@ -153,13 +159,65 @@ def test_an_unread_sitemap_adds_no_seed() -> None:
     def down(_url: str) -> str:
         raise OSError("sitemap down")
 
-    try:
-        current_seeds(down)
-    except OSError as exc:
-        assert "sitemap down" in str(exc)
-    else:
-        raise AssertionError("an unread sitemap returned seeds")
+    from signals_hardware.catalog.software_features import DOCS_SITEMAP, survey
+
+    report = survey(down)
+    assert report["seeds"] == []
+    assert [(row["kind"], row["target"]) for row in report["drift"]] == [("unread", DOCS_SITEMAP)]
+    assert report["drift"][0]["detail"] == "The docs sitemap was not read (OSError)."
     assert current_seeds(lambda _url: "") == []
+
+
+def test_a_missing_stem_and_an_unread_page_are_drift() -> None:
+    from signals_hardware.catalog.software_features import recovery_from_jobs, survey
+
+    index = """
+    <sitemapindex>
+      <sitemap><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/sitemap.xml</loc></sitemap>
+      <sitemap><loc>https://docs.cloudera.com/cloudera-data-engineering/2.0/sitemap.xml</loc></sitemap>
+    </sitemapindex>
+    """
+    base = """
+    <urlset>
+      <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/cdp-private-cloud-base-installation/topics/cdpdc-impala.html</loc></url>
+    </urlset>
+    """
+
+    def fetch(url: str) -> str:
+        if url.endswith("docs.cloudera.com/sitemap.xml"):
+            return index
+        if url.endswith("/7.3.5/sitemap.xml"):
+            return base
+        if "cloudera-data-engineering" in url:
+            raise OSError("product map down")
+        if "www.cloudera.com" in url:
+            return "<urlset></urlset>"
+        raise OSError(url)
+
+    report = survey(fetch)
+    kinds = {(row["kind"], row["target"]) for row in report["drift"]}
+    assert ("missing", "component-versions") in kinds
+    assert ("unread", "https://docs.cloudera.com/cloudera-data-engineering/2.0/sitemap.xml") in kinds
+    assert ("missing", "anywhere") in kinds
+    assert ("missing", "data-engineering") not in kinds
+    assert any(url.endswith("/cdpdc-impala.html") for url in (row["url"] for row in report["seeds"]))
+    seeds = report["seeds"] + [{"product": "awc", "url": "https://example.test/later"}]
+    jobs = [{"product": "base", "url": report["seeds"][0]["url"], "stopped": "429", "records": 0}]
+    missed = recovery_from_jobs(seeds, jobs)
+    assert [row["detail"] for row in missed] == ["The crawl stopped at HTTP 429.", "The crawl did not read this page."]
+
+
+def test_an_unread_requirement_page_is_recovery_drift() -> None:
+    def fetch(url: str) -> str:
+        if "ozone" in url:
+            raise OSError("timed out")
+        return "Recommended: 16 or more. Recommended: 128 GB. Minimum 4 dedicated cores. Tour Apache Trino. Apache Spark on Iceberg. Mistral Medium 3.5 or Mistral Large 4."
+
+    record = acquire(fetch)
+    assert [row["kind"] for row in record["drift"]] == ["unread"]
+    assert "ozone" in record["drift"][0]["target"]
+    assert record["drift"][0]["detail"] == "The page was not read (OSError)."
+    assert "ozone-master" not in {row["id"] for row in record["products"].get("base") or []}
 
 
 def test_the_engine_field_rejects_site_search_widgets() -> None:

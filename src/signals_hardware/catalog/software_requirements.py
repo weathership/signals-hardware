@@ -123,21 +123,39 @@ def fetch_page(url: str) -> str:
 
 
 def acquire(fetch=None) -> dict:
-    """Read the vendor pages. Keep a requirement only when its phrase is present."""
+    """Read the vendor pages. Keep a requirement only when its phrase is present.
+
+    A page that cannot be read, or a phrase the page does not state, is recovery
+    drift. The miss is not filled with a number from an older page.
+    """
+    from signals_hardware.catalog.software_features import drift_signal
+
     read = fetch or fetch_page
-    pages: dict[str, str] = {}
+    pages: dict[str, str | None] = {}
     notes = []
+    drift = []
+    seen = set()
     for url in sorted({row["url"] for row in REQUIREMENTS} | {row["url"] for row in CAPABILITIES} | {url for _product, url in PRODUCT_PAGES}):
         try:
             pages[url] = _text(read(url))
             notes.append({"url": url, "status": "read"})
-        except Exception:
-            pages[url] = ""
+        except Exception as exc:
+            pages[url] = None
             notes.append({"url": url, "status": "absent"})
+            key = ("unread", url, exc.__class__.__name__)
+            if key not in seen:
+                seen.add(key)
+                drift.append(drift_signal("unread", url, f"The page was not read ({exc.__class__.__name__})."))
     products: dict[str, list[dict]] = {}
     for row in REQUIREMENTS:
-        page = pages.get(row["url"]) or ""
+        page = pages.get(row["url"])
+        if page is None:
+            continue
         if row["phrase"] not in page:
+            key = ("unstated", row["url"], row["phrase"])
+            if key not in seen:
+                seen.add(key)
+                drift.append(drift_signal("unstated", row["url"], row["phrase"]))
             continue
         products.setdefault(row["product"], []).append(
             {
@@ -156,8 +174,14 @@ def acquire(fetch=None) -> dict:
         products.setdefault(product, [])
     capabilities: dict[str, list[dict]] = {}
     for row in CAPABILITIES:
-        page = pages.get(row["url"]) or ""
+        page = pages.get(row["url"])
+        if page is None:
+            continue
         if row["phrase"] not in page:
+            key = ("unstated", row["url"], row["phrase"])
+            if key not in seen:
+                seen.add(key)
+                drift.append(drift_signal("unstated", row["url"], row["phrase"]))
             continue
         capabilities.setdefault(row["product"], []).append(
             {
@@ -168,7 +192,7 @@ def acquire(fetch=None) -> dict:
                 "status": "published",
             }
         )
-    return {"products": products, "capabilities": capabilities, "pages": notes}
+    return {"products": products, "capabilities": capabilities, "pages": notes, "drift": drift}
 
 
 def bounds(role: str, products: set[str], record: dict) -> tuple[int, int]:

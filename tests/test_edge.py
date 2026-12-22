@@ -113,6 +113,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "No core or memory requirement is published" in text
     assert "Requirement page" in text
     assert "capabilitiesFor" in text
+    assert "driftRows" in text
+    assert ">Drift<" in text
     assert "cores per socket" in text
     assert "LayerCard.Primary" in text
     assert 'variant="2up"' in text

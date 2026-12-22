@@ -71,6 +71,8 @@ SITEMAP_PRODUCTS = {
     "mistral-ai-suite": "awc",
 }
 # One page per family. Generic requirement pages, blogs, and PDFs are not families.
+# The home is the sitemap that must contain the stem. A stem absent from a map
+# we read is recovery drift. A map we could not read is its own drift signal.
 FAMILIES = (
     "component-versions",
     "runtime-version",
@@ -84,6 +86,19 @@ FAMILIES = (
     "rates",
     "awc-index",
 )
+FAMILY_HOME = {
+    "component-versions": "cdp-private-cloud-base",
+    "runtime-version": "cdp-private-cloud-base",
+    "impala": "cdp-private-cloud-base",
+    "ozone": "cdp-private-cloud-base",
+    "data-engineering": "cloudera-data-engineering",
+    "cloudera-ai": "cloudera-ai",
+    "mistral": "mistral-ai-suite",
+    "awc-index": "cloudera-anywhere-cloud",
+    "anywhere": "www",
+    "warehouse": "www",
+    "rates": "www",
+}
 # Twelve pages is the crawl budget. Depth 0 and a pause still have to stay
 # inside the shared Workers daily cap.
 MAX_SEEDS = 12
@@ -91,6 +106,17 @@ MAX_SEEDS = 12
 
 def _seed(product: str, url: str) -> dict:
     return {"product": product, "url": url, "include": [url]}
+
+
+def drift_signal(kind: str, target: str, detail: str) -> dict:
+    """A miss against the target site. This does not assert a product difference."""
+    return {
+        "class": SOFTWARE + "RecoveryDrift",
+        "status": "drift",
+        "kind": kind,
+        "target": target,
+        "detail": detail,
+    }
 
 
 def _version_key(text: str) -> tuple:
@@ -353,7 +379,7 @@ def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = ()) -> dic
             started = post("/browser-run/crawl", limited_crawl_request(seed))
         except DiscoveryError as exc:
             if "429" in str(exc):
-                jobs.append({"product": seed["product"], "job": "", "records": 0, "features": 0, "stopped": "429"})
+                jobs.append({"product": seed["product"], "url": seed["url"], "job": "", "records": 0, "features": 0, "stopped": "429"})
                 break
             raise
         job = str(started.get("result") or "")
@@ -369,8 +395,8 @@ def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = ()) -> dic
                 continue
             known.add(row["label"].lower())
             bucket.append(row)
-        jobs.append({"product": seed["product"], "job": job, "records": len(records), "features": len(found)})
-    return {"capabilities": features, "jobs": jobs}
+        jobs.append({"product": seed["product"], "url": seed["url"], "job": job, "records": len(records), "features": len(found)})
+    return {"capabilities": features, "jobs": jobs, "drift": recovery_from_jobs(seeds, jobs)}
 
 
 def _fetch_text(url: str) -> str:
@@ -381,39 +407,112 @@ def _fetch_text(url: str) -> str:
         return response.read().decode("utf-8", "replace")
 
 
-def _page_body(xml: str, fetch, depth: int = 0) -> str:
-    """Follow a nested sitemap index. A urlset has no child maps and is returned as-is."""
+def recovery_from_jobs(seeds, jobs) -> list[dict]:
+    """Pages the crawl did not read. A 429 stops the run, so later seeds are misses too."""
+    rows = []
+    seen = set()
+    for job in jobs:
+        url = str(job.get("url") or "")
+        seen.add(url)
+        if job.get("stopped"):
+            rows.append(drift_signal("unread", url, f"The crawl stopped at HTTP {job['stopped']}."))
+        elif not job.get("records"):
+            rows.append(drift_signal("unread", url, "The crawl returned no page."))
+    for seed in seeds:
+        url = seed["url"]
+        if url in seen:
+            continue
+        seen.add(url)
+        rows.append(drift_signal("unread", url, "The crawl did not read this page."))
+    return rows
+
+
+def _page_body(xml: str, fetch, depth: int = 0) -> tuple[str, list[str]]:
+    """Follow a nested sitemap index. Return the XML and any child maps that were not read."""
     if depth >= 2:
-        return xml
+        return xml, []
     children = [loc for loc in _locs(xml) if loc.endswith(".xml")]
     if not children:
-        return xml
+        return xml, []
     parts = [xml]
+    unread = list(children[8:])
     for loc in children[:8]:
         try:
-            parts.append(_page_body(fetch(loc), fetch, depth + 1))
+            child, nested = _page_body(fetch(loc), fetch, depth + 1)
+            parts.append(child)
+            unread.extend(nested)
         except Exception:
+            unread.append(loc)
+    return "\n".join(parts), unread
+
+
+def _note(drift: list[dict], seen: set[tuple[str, str, str]], kind: str, target: str, detail: str) -> None:
+    key = (kind, target, detail)
+    if key in seen:
+        return
+    seen.add(key)
+    drift.append(drift_signal(kind, target, detail))
+
+
+def survey(fetch=None) -> dict:
+    """Seeds from the sitemaps this call read, plus a drift row for each miss."""
+    read = fetch or _fetch_text
+    drift: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+    try:
+        index = read(DOCS_SITEMAP)
+    except Exception as exc:
+        _note(drift, seen, "unread", DOCS_SITEMAP, f"The docs sitemap was not read ({exc.__class__.__name__}).")
+        return {"seeds": [], "drift": drift}
+    chosen = latest_sitemaps(index)
+    pages: dict[str, str] = {}
+    blocked = set()
+    for product_path in SITEMAP_PRODUCTS:
+        loc = chosen.get(product_path)
+        if not loc:
+            _note(drift, seen, "missing", product_path, "The sitemap index does not list this product.")
+            blocked.add(product_path)
             continue
-    return "\n".join(parts)
+        try:
+            body, unread = _page_body(read(loc), read)
+        except Exception as exc:
+            _note(drift, seen, "unread", loc, f"The product sitemap was not read ({exc.__class__.__name__}).")
+            blocked.add(product_path)
+            continue
+        pages[loc] = body
+        for child in unread:
+            _note(drift, seen, "unread", child, "A nested sitemap was not read.")
+            blocked.add(product_path)
+    www = ""
+    www_read = False
+    try:
+        www = read(WWW_SITEMAP)
+        www_read = True
+    except Exception as exc:
+        _note(drift, seen, "unread", WWW_SITEMAP, f"The www sitemap was not read ({exc.__class__.__name__}).")
+    recovered = set()
+    for body in pages.values():
+        for url in _locs(body):
+            family = _family(url)
+            if family:
+                recovered.add(family)
+    if www_read:
+        for url in _locs(www):
+            family = _family(url)
+            if family:
+                recovered.add(family)
+    for family, home in FAMILY_HOME.items():
+        if family in recovered or home in blocked:
+            continue
+        if home == "www" and not www_read:
+            continue
+        _note(drift, seen, "missing", family, "The current sitemap has no page for this stem.")
+    return {"seeds": seeds_from_maps(index, pages, www), "drift": drift}
 
 
 def current_seeds(fetch=None) -> list[dict]:
     """Seeds taken from the sitemaps this call read. An unread map adds no URL."""
-    read = fetch or _fetch_text
-    index = read(DOCS_SITEMAP)
-    chosen = latest_sitemaps(index)
-    pages = {}
-    for loc in chosen.values():
-        try:
-            pages[loc] = _page_body(read(loc), read)
-        except Exception:
-            continue
-    www = ""
-    try:
-        www = read(WWW_SITEMAP)
-    except Exception:
-        www = ""
-    return seeds_from_maps(index, pages, www)
+    return survey(fetch)["seeds"]
 
 
 def live_crawl(complete=None, seeds: tuple[dict, ...] | None = None):
