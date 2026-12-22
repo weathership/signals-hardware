@@ -570,23 +570,14 @@ function gpuCount(step) {
 
 // Published UltraStack stops. The slider's in-between counts stay off the path.
 const GPU_STOPS = [4, 10, 20, 30];
-// SmartStack sizes. Rack height is published. Chassis power is a range, so the
-// heuristic does not invent a watt. Revise this map as the sheet changes.
+// SmartStack sizes. The rack bars show the claimed share. Chassis power is a
+// range, so this page does not invent a watt.
 const CXL_STOPS = [10, 20, 40];
-const CXL_FOOTPRINT = {
-  10: { rackU: 5, tb: 10, hosts: 5 },
-  20: { rackU: 10, tb: 20, hosts: 8 },
-  40: { rackU: 19, tb: 40, hosts: 12 },
-};
 
 function gpuFootprint(gpus) {
   const chassis = Math.ceil(gpus / 10);
   const hundredths = gpus * 60 + chassis * 180 + 75;
   return { rackU: chassis * 4 + 2, kw: hundredths / 100, hbmGb: gpus * 144 };
-}
-
-function cxlFootprint(size) {
-  return CXL_FOOTPRINT[size] || null;
 }
 
 function pathFor(state) {
@@ -1737,12 +1728,6 @@ function page(answer) {
     on: here.cxl === size,
     label: String(size),
   }));
-  const gpuDraw = here.gpus ? gpuFootprint(here.gpus) : null;
-  const cxlDraw = here.cxl ? cxlFootprint(here.cxl) : null;
-  const composableLabel = [
-    gpuDraw ? `${here.gpus} GPUs, ${gpuDraw.rackU}U, estimated ${gpuDraw.kw.toFixed(2)} kW` : "GPUs not sized",
-    cxlDraw ? `CXL SmartStack ${here.cxl}, ${cxlDraw.rackU}U, up to ${cxlDraw.tb} TB` : "CXL not sized",
-  ].join(". ");
   const capabilityChoices = [
     { href: pathFor({ ...here, dataScience: !here.dataScience }), on: here.dataScience, label: here.dataScience ? "Data science on" : "Data science" },
     { href: pathFor({ ...here, graphAnalysis: !here.graphAnalysis }), on: here.graphAnalysis, label: here.graphAnalysis ? "Graph analysis on" : "Graph analysis" },
@@ -1935,15 +1920,6 @@ function page(answer) {
         <div className="flex flex-nowrap gap-2 overflow-x-auto" aria-label="Automation">
           {CIQ_AUTOMATION.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]}>{label}</ChoiceLink>)}
         </div>
-        <Text as="h2" bold>Storage</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Store size">
-          {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
-        </div>
-        <Text as="h2" bold>Appliance</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Appliance">
-          <ChoiceLink href={vastHref} on={here.vastAllowed} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>VAST</ChoiceLink>
-          <ChoiceLink href={ddnHref} on={here.ddn} disabled={material !== "2pb"} title={material !== "2pb" ? "DDN fits at Exabytes." : undefined}>DDN</ChoiceLink>
-        </div>
         <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
         <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it. Prices are not published.</Text>
         <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI and Edge Management require CDP Base. The operators do not. On-premises rates are not published.</Text>
@@ -1955,6 +1931,26 @@ function page(answer) {
         <Text as="h2" bold>Budgeted racks</Text>
         <div className="grid grid-cols-3 gap-1" aria-label="Budgeted racks">
           {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} fill>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>Storage</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Store size">
+          {storeChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>Appliance</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Appliance">
+          <ChoiceLink href={vastHref} on={here.vastAllowed} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>VAST</ChoiceLink>
+          <ChoiceLink href={ddnHref} on={here.ddn} disabled={material !== "2pb"} title={material !== "2pb" ? "DDN fits at Exabytes." : undefined}>DDN</ChoiceLink>
+        </div>
+        <div className="flex flex-wrap gap-2" aria-label="Liqid">
+          <ChoiceLink href={liqidChoice.href} on={liqidChoice.on}>{liqidChoice.label}</ChoiceLink>
+        </div>
+        <Text as="h2" bold>GPUs</Text>
+        <div className="flex flex-wrap gap-2" aria-label="GPU stops">
+          {gpuChoices.map((choice) => <ChoiceLink key={choice.label} href={choice.href} on={choice.on} disabled={!here.liqid} title={here.liqid ? undefined : "Turn on Liqid to size GPUs and CXL."}>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>CXL</Text>
+        <div className="flex flex-wrap gap-2" aria-label="CXL stops">
+          {cxlChoices.map((choice) => <ChoiceLink key={choice.label} href={choice.href} on={choice.on} disabled={!here.liqid} title={here.liqid ? undefined : "Turn on Liqid to size GPUs and CXL."}>{choice.label}</ChoiceLink>)}
         </div>
       </LayerCard>
       </Grid>
@@ -1980,29 +1976,6 @@ function page(answer) {
         <Text>CPU and memory follow the median processor and DIMM in the discovered inventory. A new part moves the estimate. The chassis supply is not split into those watts.</Text>
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet. {shares.length ? `${Number.isInteger(selectedShares) ? selectedShares : selectedShares.toFixed(1)} of ${shares.length} unbudgeted options fill ${Number.isInteger(extraFill) ? extraFill : extraFill.toFixed(1)} of ${dark.length} extra racks. Liqid at ${GPU_STOPS[GPU_STOPS.length - 1]} GPUs and CXL at ${CXL_STOPS[CXL_STOPS.length - 1]}, with every other available option on, fills them. A share can be part of a rack. This does not change the power.` : ""}</Text> : null}
-      </LayerCard>
-      <LayerCard className="p-4">
-        <Text as="h2" bold>Composable</Text>
-        <div className="flex flex-wrap gap-2" aria-label="Liqid">
-          <ChoiceLink href={liqidChoice.href} on={liqidChoice.on}>{liqidChoice.label}</ChoiceLink>
-        </div>
-        <Text as="h2" bold>GPUs</Text>
-        <div className="flex flex-wrap gap-2" aria-label="GPU stops">
-          {gpuChoices.map((choice) => <ChoiceLink key={choice.label} href={choice.href} on={choice.on} disabled={!here.liqid} title={here.liqid ? undefined : "Turn on Liqid to size GPUs and CXL."}>{choice.label}</ChoiceLink>)}
-        </div>
-        <Text as="h2" bold>CXL</Text>
-        <div className="flex flex-wrap gap-2" aria-label="CXL stops">
-          {cxlChoices.map((choice) => <ChoiceLink key={choice.label} href={choice.href} on={choice.on} disabled={!here.liqid} title={here.liqid ? undefined : "Turn on Liqid to size GPUs and CXL."}>{choice.label}</ChoiceLink>)}
-        </div>
-        <svg className="mx-auto mt-3 block h-auto w-full max-w-lg" viewBox="0 0 320 96" role="img" aria-label={`Composable. ${composableLabel}`}>
-          <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
-          <rect x="20" y="28" width="24" height="44" rx="2" fill={gpuDraw ? "#96a2fc" : "#1b212b"}><title>{gpuDraw ? `${here.gpus} GPUs` : "GPUs not sized"}</title></rect>
-          {gpuDraw ? Array.from({ length: Math.ceil(here.gpus / 10) }, (_, index) => <rect key={index} x={56 + index * 36} y="28" width="24" height="44" rx="2" fill="#96a2fc"><title>{`Gen5 chassis ${index + 1}`}</title></rect>) : null}
-          <rect x="200" y="28" width={cxlDraw ? 24 + (here.cxl / 10) * 12 : 24} height="44" rx="2" fill={cxlDraw ? "#3d4658" : "#1b212b"} stroke={cxlDraw ? "#e5e8ec" : "none"}><title>{cxlDraw ? `SmartStack ${here.cxl}` : "CXL not sized"}</title></rect>
-          <text x="168" y="14" fill="#e5e8ec" fontSize="12">Composable</text>
-        </svg>
-        <Text>{here.liqid ? composableLabel : "Liqid composes GPUs and CXL memory onto servers. Turn it on to size them."}</Text>
-        <Text>GPU stops are the UltraStack card. The kilowatts are that card's estimate. CXL height is the published SmartStack rack for 10, 20, or 40. The chassis power is a range, so this heuristic does not add watts.</Text>
       </LayerCard>
       <Grid variant="1-2-4up" gap="base">
       <LayerCard className="p-4">
