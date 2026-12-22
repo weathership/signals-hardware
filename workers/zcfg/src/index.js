@@ -1945,8 +1945,15 @@ function page(answer) {
     softwareRows.push(["Cloudera", clouderaPicked.map((row) => row[1]).join(", "), "Selected for this stop. On-premises rates are not published."]);
   }
   const ciqPicked = CIQ.filter(([slug]) => here[slug]);
-  if (ciqPicked.length) {
-    softwareRows.push(["CIQ", ciqPicked.map((row) => row[1]).join(", "), "Selected. Prices are not published."]);
+  for (const [slug, label] of ciqPicked) {
+    const product = (software.products && software.products[slug]) || {};
+    const provides = product.value || label;
+    const priced = slug === "stratum";
+    softwareRows.push([
+      label,
+      priced ? "Not on this bill" : "Not published",
+      `${provides} The design keeps it so agent-mediated reasoning can co-design the cluster and project that into the application. ${priced ? "The published list price stays off this estimate." : "The price is not published."}`,
+    ]);
   }
   if (here.dataScience) {
     softwareRows.push(["Data science", "in the ask", "Platform, operational tables, analytic warehouse, open tables, and machine learning."]);
@@ -2067,7 +2074,7 @@ function page(answer) {
           {CIQ_AUTOMATION.map(([slug, label]) => <ChoiceLink key={slug} href={pathFor({ ...here, [slug]: !here[slug] })} on={here[slug]}>{label}</ChoiceLink>)}
         </div>
         <Text>RLC+ is free. RLC Pro lists at $350, $600, or $825 per node per year. RLC Pro AI and RLC Pro Hardened list at $775 or $1,000. The support tier and the node count are not on this bill.</Text>
-        <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it. Prices are not published.</Text>
+        <Text>Fuzzball, Stratum Pro, and Apptainer Pro orchestrate the stack. Warewulf Pro and Ascender Pro provision and automate it.</Text>
         <Text>Weathership is available at every stop. AWC and CDP Base open at one million supported. AWC does not require CDP Base, and Base stays the user's choice. CAI can toggle once inference is selected and Base is on. <Link href="https://www.cloudera.com/products/data-in-motion/edge-management.html" target="_blank" rel="noopener noreferrer">EFM <Link.ExternalIcon /></Link> opens above two million. Operators are Flow Management at three million, Streaming Analytics at five million, and Streams Messaging at eight million. CAI and Edge Management require CDP Base. The operators do not. On-premises rates are not published.</Text>
         <div data-selection={projection} className="mt-3 w-full min-w-0 max-w-full">
           <ClipboardText text={projection} className="w-full max-w-full" labels={{ copyAction: "Copy to clipboard" }} />

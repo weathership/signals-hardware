@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from signals_hardware.catalog.budget import design_path, parse_path
 from signals_hardware.catalog_space import estimate
 
@@ -43,3 +46,13 @@ def test_ciq_stack_stays_off_the_hardware_total() -> None:
     assert all(chosen[sku]["price_published"] is False for sku in wanted)
     assert picked["published_cents"] == base["published_cents"]
     assert picked["published_power_w"] == base["published_power_w"]
+
+
+def test_a_selected_ciq_product_states_what_it_provides_and_why_it_is_kept() -> None:
+    page = Path("workers/zcfg/src/index.js").read_text()
+    catalog = json.loads(Path("workers/zcfg/src/software.json").read_text())
+    assert "Selected. Prices are not published." not in page
+    assert "agent-mediated reasoning can co-design the cluster and project that into the application." in page
+    assert "software.products[slug]" in page
+    for slug in ("fuzzball", "stratum", "apptainer", "warewulf", "ascender"):
+        assert catalog["products"][slug]["value"]
