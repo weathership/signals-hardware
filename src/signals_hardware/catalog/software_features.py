@@ -8,6 +8,7 @@ dropped. The phone worker never starts this crawl.
 from __future__ import annotations
 
 import json
+import re
 
 from signals_hardware.catalog.discover import (
     DiscoveryError,
@@ -55,15 +56,174 @@ def clairic_fields() -> dict:
     }
 
 
-# Current Cloudera Runtime. 7.3.4 was released 1 December 2026. 7.1.9 is the
-# earlier release Cloudera named as long-term support.
-BASE_RUNTIME = "7.3.4"
+# Docs paths move. Each run reads the sitemap index and keeps the highest
+# version of each product. A family is a path stem that still matches after a
+# file is renamed (component-versions-734 becomes component-versions-735).
+# 7.1.9 is the earlier release Cloudera named as long-term support. The
+# sitemap, not this file, says which Base tree is current.
+DOCS_SITEMAP = "https://docs.cloudera.com/sitemap.xml"
+WWW_SITEMAP = "https://www.cloudera.com/sitemap.xml"
+SITEMAP_PRODUCTS = {
+    "cdp-private-cloud-base": "base",
+    "cloudera-anywhere-cloud": "awc",
+    "cloudera-data-engineering": "awc",
+    "cloudera-ai": "awc",
+    "mistral-ai-suite": "awc",
+}
+# One page per family. Generic requirement pages, blogs, and PDFs are not families.
+FAMILIES = (
+    "component-versions",
+    "runtime-version",
+    "impala",
+    "ozone",
+    "data-engineering",
+    "cloudera-ai",
+    "mistral",
+    "anywhere",
+    "warehouse",
+    "rates",
+    "awc-index",
+)
+# Twelve pages is the crawl budget. Depth 0 and a pause still have to stay
+# inside the shared Workers daily cap.
+MAX_SEEDS = 12
 
 
 def _seed(product: str, url: str) -> dict:
     return {"product": product, "url": url, "include": [url]}
 
 
+# Pages the Cloudera sitemaps do not list. They stay on the crawl when the
+# sitemap read succeeds.
+ANCHORS: tuple[dict, ...] = (
+    _seed("apptainer", "https://ciq.com/products/apptainer-pro"),
+)
+
+
+def _version_key(text: str) -> tuple:
+    numbers = []
+    for piece in text.split("."):
+        numbers.append(int(piece) if piece.isdigit() else -1)
+    return tuple(numbers)
+
+
+def _locs(xml: str) -> list[str]:
+    found = []
+    for loc in re.findall(r"<loc>\s*([^<]+?)\s*</loc>", xml or ""):
+        text = loc.replace("&amp;", "&").strip()
+        if text.startswith("https://"):
+            found.append(text)
+    return found
+
+
+def latest_sitemaps(index_xml: str) -> dict[str, str]:
+    """The highest published sitemap for each product we follow."""
+    chosen: dict[str, tuple[tuple, str]] = {}
+    for loc in _locs(index_xml):
+        parts = loc.split("/")
+        # https://docs.cloudera.com/{product}/{version}/sitemap.xml
+        if len(parts) < 6 or not loc.endswith("/sitemap.xml"):
+            continue
+        product, version = parts[3], parts[4]
+        if product not in SITEMAP_PRODUCTS:
+            continue
+        key = _version_key(version)
+        current = chosen.get(product)
+        if current is None or key > current[0]:
+            chosen[product] = (key, loc)
+    return {product: loc for product, (_key, loc) in chosen.items()}
+
+
+def _family(url: str) -> str:
+    """The stem this URL belongs to. Empty when the URL is only a loose hint."""
+    path = url.split("?", 1)[0].split("#", 1)[0]
+    if "component-versions" in path:
+        return "component-versions"
+    if "runtime-version" in path and "migration" not in path and "impact" not in path:
+        return "runtime-version"
+    if "cdpdc-impala" in path:
+        return "impala"
+    if "cdpdc-ozone" in path:
+        return "ozone"
+    if "cde-on-awc" in path:
+        return "data-engineering"
+    if "cai-cloudera-ai" in path:
+        return "cloudera-ai"
+    if "mistral" in path and "requirements" in path:
+        return "mistral"
+    if "/products/" in path and path.endswith("/anywhere-cloud.html") and "/blog/" not in path:
+        return "anywhere"
+    if "/products/" in path and "data-warehouse" in path and path.endswith(".html") and "/blog/" not in path:
+        return "warehouse"
+    if "/products/" in path and "anywhere-cloud" in path and "service-rates" in path and path.endswith(".html"):
+        return "rates"
+    if path.endswith("/index.html") and "/cloudera-anywhere-cloud/" in path and "/topics/" not in path:
+        return "awc-index"
+    return ""
+
+
+def _product_for(url: str) -> str:
+    parts = url.split("?", 1)[0].split("/")
+    if len(parts) > 4 and parts[2] == "docs.cloudera.com" and parts[3] in SITEMAP_PRODUCTS:
+        return SITEMAP_PRODUCTS[parts[3]]
+    if len(parts) > 2 and parts[2] == "www.cloudera.com":
+        return "awc"
+    return ""
+
+
+def _prefer(url: str) -> tuple:
+    """Prefer the canonical file when a family matches more than one URL."""
+    path = url.split("?", 1)[0]
+    name = path.rstrip("/").split("/")[-1]
+    exact = path.endswith(("/cdpdc-impala.html", "/cdpdc-ozone.html", "/index.html")) or "runtime-version-information" in path
+    version = ""
+    parts = path.split("/")
+    if len(parts) > 4 and parts[2] == "docs.cloudera.com":
+        version = parts[4].replace(".", "")
+    return (1 if exact else 0, 1 if version and version in name else 0, -len(path))
+
+
+def seeds_from_maps(index_xml: str, page_xml: dict[str, str], www_xml: str = "") -> list[dict]:
+    """One seed per family from the current sitemaps. A renamed file is picked up by its stem."""
+    grouped: dict[str, list[str]] = {name: [] for name in FAMILIES}
+    seen = set()
+
+    def consider(url: str) -> None:
+        if url in seen:
+            return
+        family = _family(url)
+        if not family:
+            return
+        seen.add(url)
+        grouped[family].append(url)
+
+    for loc in latest_sitemaps(index_xml).values():
+        for url in _locs(page_xml.get(loc) or ""):
+            consider(url)
+    for url in _locs(www_xml):
+        consider(url)
+
+    seeds = []
+    for family in FAMILIES:
+        urls = grouped[family]
+        if not urls:
+            continue
+        url = max(urls, key=_prefer)
+        product = _product_for(url)
+        if not product:
+            continue
+        seeds.append(_seed(product, url))
+    room = MAX_SEEDS - len(ANCHORS)
+    chosen = seeds[:room]
+    for anchor in ANCHORS:
+        if any(row["url"] == anchor["url"] for row in chosen):
+            continue
+        chosen.append(dict(anchor))
+    return chosen[:MAX_SEEDS]
+
+
+# Fallback when the sitemap cannot be read. These version numbers go stale.
+# current_seeds() replaces the Cloudera rows from the live index.
 SEEDS: tuple[dict, ...] = (
     _seed("awc", "https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/index.html"),
     _seed("awc", "https://www.cloudera.com/products/anywhere-cloud.html"),
@@ -244,13 +404,65 @@ def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = SEEDS) -> 
     return {"capabilities": features, "jobs": jobs}
 
 
-def live_crawl(complete=None, seeds: tuple[dict, ...] = SEEDS):
-    """Crawl with CLOUDFLARE_BROWSER_USE, then extract quoted features."""
+def _fetch_text(url: str) -> str:
+    import urllib.request
+
+    request = urllib.request.Request(url, headers={"user-agent": "signals-hardware-software-requirements"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read().decode("utf-8", "replace")
+
+
+def _page_body(xml: str, fetch, depth: int = 0) -> str:
+    """Follow a nested sitemap index. A urlset has no child maps and is returned as-is."""
+    if depth >= 2:
+        return xml
+    children = [loc for loc in _locs(xml) if loc.endswith(".xml")]
+    if not children:
+        return xml
+    parts = [xml]
+    for loc in children[:8]:
+        try:
+            parts.append(_page_body(fetch(loc), fetch, depth + 1))
+        except Exception:
+            continue
+    return "\n".join(parts)
+
+
+def current_seeds(fetch=None) -> list[dict]:
+    """Seeds from the live sitemaps. The static list is used when the index cannot be read."""
+    read = fetch or _fetch_text
+    try:
+        index = read(DOCS_SITEMAP)
+        chosen = latest_sitemaps(index)
+        if not chosen:
+            return list(SEEDS)
+        pages = {}
+        for loc in chosen.values():
+            try:
+                pages[loc] = _page_body(read(loc), read)
+            except Exception:
+                continue
+        www = ""
+        try:
+            www = read(WWW_SITEMAP)
+        except Exception:
+            www = ""
+        found = seeds_from_maps(index, pages, www)
+    except Exception:
+        return list(SEEDS)
+    if not any("cloudera.com" in row["url"] for row in found):
+        return list(SEEDS)
+    return found
+
+
+def live_crawl(complete=None, seeds: tuple[dict, ...] | None = None):
+    """Crawl the current sitemap seeds with CLOUDFLARE_BROWSER_USE, then extract quoted features."""
     import time
 
     from signals_hardware.catalog.acp import complete_with_harness
     from signals_hardware.catalog.discover import API, _request
 
+    chosen = tuple(seeds) if seeds is not None else tuple(current_seeds())
     token = browser_token()
     # Reuse the account lookup inside a one-vendor survey's request path.
     account = _account(token)
@@ -267,7 +479,7 @@ def live_crawl(complete=None, seeds: tuple[dict, ...] = SEEDS):
         body = _request("GET", f"{API}/accounts/{account}{path}", token, None, timeout=timeout)
         return body.get("result") or body
 
-    return crawl_seeds(post, get, call, time.sleep, seeds)
+    return crawl_seeds(post, get, call, time.sleep, chosen)
 
 
 def workers_ai_token() -> str:

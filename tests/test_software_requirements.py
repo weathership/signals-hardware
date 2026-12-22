@@ -37,14 +37,123 @@ def test_the_software_platform_module_keeps_drift_unasserted() -> None:
     assert onto.DataEngine.definition[0] == fields["engines"]["instructions"]
 
 
-def test_the_suite_covers_anywhere_cloud_and_the_current_base_runtime() -> None:
-    from signals_hardware.catalog.software_features import BASE_RUNTIME, SEEDS
+def test_the_sitemap_picks_the_highest_base_version_and_drops_a_renamed_path() -> None:
+    from signals_hardware.catalog.software_features import latest_sitemaps, seeds_from_maps
 
-    urls = [row["url"] for row in SEEDS]
-    assert BASE_RUNTIME == "7.3.4"
-    assert any("cloudera-anywhere-cloud/2.0" in url for url in urls)
-    assert any("7.3.4" in url and "component-versions" in url for url in urls)
-    assert all(row["include"] == [row["url"]] for row in SEEDS)
+    index = """
+    <sitemapindex>
+      <sitemap><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.4/sitemap.xml</loc></sitemap>
+      <sitemap><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/sitemap.xml</loc></sitemap>
+      <sitemap><loc>https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/sitemap.xml</loc></sitemap>
+    </sitemapindex>
+    """
+    chosen = latest_sitemaps(index)
+    assert chosen["cdp-private-cloud-base"].endswith("/7.3.5/sitemap.xml")
+    pages = {
+        chosen["cdp-private-cloud-base"]: """
+        <urlset>
+          <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/topics/old-name.html</loc></url>
+          <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/topics/rt-runtime-component-versions-735.html</loc></url>
+        </urlset>
+        """,
+        chosen["cloudera-anywhere-cloud"]: """
+        <urlset><url><loc>https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/index.html</loc></url></urlset>
+        """,
+    }
+    seeds = seeds_from_maps(index, pages, "<urlset><url><loc>https://www.cloudera.com/products/anywhere-cloud.html</loc></url></urlset>")
+    urls = [row["url"] for row in seeds]
+    assert any("component-versions-735" in url for url in urls)
+    assert all("7.3.4" not in url for url in urls)
+    assert any(url.endswith("/cloudera-anywhere-cloud/2.0/index.html") for url in urls)
+    assert any(url.endswith("/products/anywhere-cloud.html") for url in urls)
+
+
+def test_a_requirements_flood_and_a_blog_do_not_become_seeds() -> None:
+    from signals_hardware.catalog.software_features import seeds_from_maps
+
+    noise = "\n".join(
+        f"<url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/topics/req-{index}-requirements.html</loc></url>"
+        for index in range(30)
+    )
+    index = """
+    <sitemapindex>
+      <sitemap><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/sitemap.xml</loc></sitemap>
+      <sitemap><loc>https://docs.cloudera.com/cloudera-data-engineering/2.0/sitemap.xml</loc></sitemap>
+    </sitemapindex>
+    """
+    pages = {
+        "https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/sitemap.xml": f"""
+        <urlset>
+          {noise}
+          <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/topics/old-name.html</loc></url>
+          <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/cdp-private-cloud-base-installation/topics/cdpdc-impala-requirements-installation.html</loc></url>
+          <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/cdp-private-cloud-base-installation/topics/cdpdc-impala.html</loc></url>
+          <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/private-release-notes/topics/rt-runtime-component-versions-735.html</loc></url>
+        </urlset>
+        """,
+        "https://docs.cloudera.com/cloudera-data-engineering/2.0/sitemap.xml": """
+        <urlset>
+          <url><loc>https://docs.cloudera.com/cloudera-data-engineering/2.0/release-notes/topics/cde-migration-impact-of-runtime-version-changes.html</loc></url>
+          <url><loc>https://docs.cloudera.com/cloudera-data-engineering/2.0/overview/topics/cde-on-awc.html</loc></url>
+        </urlset>
+        """,
+    }
+    www = """
+    <urlset>
+      <url><loc>https://www.cloudera.com/blog/business/why-native-observability-is-the-heart-of-anywhere-cloud.html</loc></url>
+      <url><loc>https://www.cloudera.com/products/anywhere-cloud.html</loc></url>
+    </urlset>
+    """
+    urls = [row["url"] for row in seeds_from_maps(index, pages, www)]
+    assert any("component-versions-735" in url for url in urls)
+    assert any(url.endswith("/cdpdc-impala.html") for url in urls)
+    assert any(url.endswith("/cde-on-awc.html") for url in urls)
+    assert any(url.endswith("/products/anywhere-cloud.html") for url in urls)
+    assert any(url.endswith("/apptainer-pro") for url in urls)
+    assert not any("req-" in url or "old-name" in url or "/blog/" in url or "migration-impact" in url for url in urls)
+    assert not any("impala-requirements" in url for url in urls)
+
+
+def test_current_seeds_follow_the_sitemap_and_fall_back_when_it_cannot_be_read() -> None:
+    from signals_hardware.catalog.software_features import SEEDS, current_seeds
+
+    index = """
+    <sitemapindex>
+      <sitemap><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.4/sitemap.xml</loc></sitemap>
+      <sitemap><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/sitemap.xml</loc></sitemap>
+    </sitemapindex>
+    """
+    nested = """
+    <sitemapindex>
+      <sitemap><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/notes/sitemap.xml</loc></sitemap>
+    </sitemapindex>
+    """
+    chapter = """
+    <urlset>
+      <url><loc>https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/notes/topics/rt-runtime-component-versions-735.html</loc></url>
+    </urlset>
+    """
+
+    def fetch(url: str) -> str:
+        if url.endswith("docs.cloudera.com/sitemap.xml"):
+            return index
+        if url.endswith("/7.3.5/sitemap.xml"):
+            return nested
+        if url.endswith("/notes/sitemap.xml"):
+            return chapter
+        if "www.cloudera.com" in url:
+            raise OSError("www sitemap missing")
+        raise OSError(url)
+
+    urls = [row["url"] for row in current_seeds(fetch)]
+    assert any("component-versions-735" in url for url in urls)
+    assert all("7.3.4" not in url for url in urls)
+    assert any(url.endswith("/apptainer-pro") for url in urls)
+
+    def down(_url: str) -> str:
+        raise OSError("sitemap down")
+
+    assert [row["url"] for row in current_seeds(down)] == [row["url"] for row in SEEDS]
 
 
 def test_the_engine_field_rejects_site_search_widgets() -> None:
