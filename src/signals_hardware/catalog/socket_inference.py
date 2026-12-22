@@ -187,6 +187,39 @@ def store(chassis: str, drives: list[tuple[str, str, str]]) -> dict:
     return {"consistent": True, "hosts": hosts}
 
 
+def fit_rack(height: int, yard: bool = False) -> dict:
+    """Place a server of this height in a 42U rack.
+
+    A yard is optional. When it is present the ontology reserves rack units
+    41 and 42, and a server that also fills one of those units is
+    unsatisfiable. A unit past 42 is not part of the rack.
+    """
+    from owlready2 import AllDifferent, World
+
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        rack = onto.Rack("rack")
+        host = onto.Server("host")
+        held = [host]
+        units = []
+        extras = []
+        for number in range(1, height + 1):
+            name = f"rack-u-{number}"
+            found = onto[name] if name in {item.name for item in onto.RackUnit.instances()} else None
+            if found is None:
+                found = onto.RackUnit(name)
+                extras.append(found)
+            units.append(found)
+        if extras:
+            AllDifferent(list(onto.RackUnit.instances()))
+        host.fills = units
+        if yard:
+            held.append(onto.Yard("yard"))
+        rack.holds = held
+    return {"consistent": _reason(world)}
+
+
 def assemble(socket: str, processor: str, bus: str | None = None) -> dict:
     """A server built from these components. An illegal part is unsatisfiable."""
     from owlready2 import World

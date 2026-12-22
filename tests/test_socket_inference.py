@@ -3,6 +3,7 @@ from signals_hardware.catalog.socket_inference import (
     can_host_base,
     certificate,
     classify_listing,
+    fit_rack,
     infer,
     published_positions,
     store,
@@ -97,6 +98,14 @@ def test_an_m2_module_occupies_a_slot_and_not_a_bay() -> None:
     assert store("CX2275s-NVMe4-S24-E9", [("nvme", "1.92 TB", "CX2275s-m2-1")])["consistent"] is False
     assert store("CX2275s-NVMe4-S24-E9", [("m2", "960 GB", "example-dimm-slot")])["consistent"] is False
     assert store("CX2275s-NVMe4-S24-E9", [("m2", "960 GB", "example-pcie-slot")])["consistent"] is False
+
+
+def test_a_selected_yard_reserves_two_units_under_inference() -> None:
+    assert fit_rack(42, yard=False)["consistent"] is True
+    assert fit_rack(40, yard=True)["consistent"] is True
+    assert fit_rack(41, yard=True)["consistent"] is False
+    assert fit_rack(42, yard=True)["consistent"] is False
+    assert fit_rack(43, yard=False)["consistent"] is False
 
 
 def test_hermit_certifies_the_socket_module_and_the_base_services() -> None:
