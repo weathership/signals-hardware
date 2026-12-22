@@ -13,6 +13,7 @@ import socketTable from "./socket.json" with { type: "json" };
 import allocation from "./allocation.json" with { type: "json" };
 import rack from "./rack.json" with { type: "json" };
 import softwareRequirements from "./software_requirements.json" with { type: "json" };
+import openWeights from "./models.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -399,9 +400,17 @@ function selectionProjection(step, here, answer) {
   if (here.postTraining) parts.push("Post-training");
   if (here.flow) parts.push("Flow management");
   if (here.cerebrasAllowed) parts.push("Cerebras");
-  if (here.tenstorrent === "servers") parts.push("Tenstorrent Servers");
-  if (here.tenstorrent === "workstations") parts.push("Tenstorrent Workstations");
-  if (here.tenstorrent === "cards") parts.push("Tenstorrent Cards");
+  const tenstorrent = tenstorrentSelected(here.tenstorrent);
+  if (tenstorrent.includes("servers")) parts.push("Tenstorrent Servers");
+  if (tenstorrent.includes("workstations")) parts.push("Tenstorrent Workstations");
+  if (tenstorrent.includes("cards")) parts.push("Tenstorrent Cards");
+  for (const provider of openWeights.providers) {
+    const picked = (here.models && here.models[provider.slug] || []).map((token) => {
+      const model = provider.models.find((row) => row.token === token);
+      return model ? model.label : "";
+    }).filter(Boolean);
+    if (picked.length) parts.push(`${provider.label}: ${picked.join(", ")}`);
+  }
   if (here.massed) {
     const offer = MASSED.find((row) => row[0] === here.massed);
     if (offer) parts.push(offer[1]);
@@ -582,6 +591,34 @@ function gpuFootprint(gpus) {
   return { rackU: chassis * 4 + 2, kw: hundredths / 100, hbmGb: gpus * 144 };
 }
 
+function tenstorrentSelected(value) {
+  const order = ["servers", "workstations", "cards"];
+  const raw = Array.isArray(value) ? value : (order.includes(value) ? [value] : []);
+  return order.filter((item) => raw.includes(item));
+}
+
+function selectedModels(value) {
+  const raw = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const out = {};
+  for (const provider of openWeights.providers) {
+    const allowed = provider.models.map((model) => model.token);
+    const wanted = Array.isArray(raw[provider.slug]) ? raw[provider.slug] : [];
+    const picked = allowed.filter((token) => wanted.includes(token));
+    if (picked.length) out[provider.slug] = picked;
+  }
+  return out;
+}
+
+function modelPath(value) {
+  const selected = selectedModels(value);
+  const parts = [];
+  for (const provider of openWeights.providers) {
+    const picked = selected[provider.slug];
+    if (picked && picked.length) parts.push(provider.slug, ...picked);
+  }
+  return parts;
+}
+
 function pathFor(state) {
   const step = budgetOf(state.budget);
   let parts = [];
@@ -618,14 +655,17 @@ function pathFor(state) {
     if (CXL_STOPS.includes(cxl)) parts.push("cxl", String(cxl));
   }
   if (step.inference && step.millions >= 1 && state.cerebrasAllowed) parts.push("cerebras");
-  const tenstorrent = state.tenstorrent || (state.galaxyAllowed ? "servers" : "");
-  if (tenstorrent === "servers" || tenstorrent === "workstations" || tenstorrent === "cards") parts.push("tenstorrent", tenstorrent);
+  const tenstorrent = tenstorrentSelected(state.tenstorrent);
+  if (!tenstorrent.length && state.galaxyAllowed && !Array.isArray(state.tenstorrent)) tenstorrent.push("servers");
+  if (tenstorrent.length) parts.push("tenstorrent", ...tenstorrent);
   if (state.workstationAllowed) parts.push("workstation");
   if (MASSED.some((row) => row[0] === state.massed)) parts.push("massed", state.massed);
   if (state.flow) parts.push("flow");
   if (state.dataScience) parts.push("data-science");
   if (state.graphAnalysis) parts.push("graph-analysis");
   if (state.postTraining) parts.push("post-training");
+  const modelParts = modelPath(state.models);
+  if (modelParts.length) parts.push("models", ...modelParts);
   if (state.lineup) {
     parts.push("lineup");
     for (const token of canonicalTrail(state)) parts.push(token);
@@ -638,7 +678,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, tenstorrent: "", coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, tenstorrent: [], models: {}, coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
     material: "tb",
   };
   if (!parts.length) return state;
@@ -712,10 +752,14 @@ function stateFromPath(pathname) {
     state.cerebrasAllowed = true;
     parts.shift();
   }
-  if (parts[0] === "tenstorrent" && (parts[1] === "servers" || parts[1] === "workstations" || parts[1] === "cards")) {
-    state.tenstorrent = parts[1];
-    state.galaxyAllowed = parts[1] === "servers";
-    parts.splice(0, 2);
+  if (parts[0] === "tenstorrent") {
+    parts.shift();
+    const order = ["servers", "workstations", "cards"];
+    const selected = [];
+    while (parts[0] && order.includes(parts[0])) selected.push(parts.shift());
+    if (!selected.length || selected.join() !== order.filter((item) => selected.includes(item)).join()) return state;
+    state.tenstorrent = selected;
+    state.galaxyAllowed = selected.includes("servers");
   }
   if (parts[0] === "workstation") {
     state.workstationAllowed = true;
@@ -740,6 +784,24 @@ function stateFromPath(pathname) {
   if (parts[0] === "post-training") {
     state.postTraining = true;
     parts.shift();
+  }
+  if (parts[0] === "models") {
+    parts.shift();
+    const chosen = {};
+    let index = 0;
+    while (parts[0] && index < openWeights.providers.length) {
+      const provider = openWeights.providers[index];
+      index += 1;
+      if (parts[0] !== provider.slug) continue;
+      parts.shift();
+      const allowed = provider.models.map((model) => model.token);
+      const picked = [];
+      while (parts[0] && allowed.includes(parts[0])) picked.push(parts.shift());
+      if (!picked.length || picked.join() !== allowed.filter((token) => picked.includes(token)).join()) return state;
+      chosen[provider.slug] = picked;
+    }
+    if (!Object.keys(chosen).length) return state;
+    state.models = chosen;
   }
   if (parts[0] === "lineup") {
     state.lineup = true;
@@ -953,7 +1015,8 @@ async function estimateResponse(request, env) {
     gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb") && !(answer.ddn && answer.material === "2pb"),
     ddn: Boolean(answer.ddn) && answer.material === "2pb",
-    tenstorrent: answer.tenstorrent === "servers",
+    tenstorrent: tenstorrentSelected(answer.tenstorrent).includes("servers"),
+    models: modelPath(answer.models),
     rsl: answer.rsl === "hosted",
     rlc: answer.rlc || "",
     weathership: Boolean(answer.weathership),
@@ -1698,8 +1761,9 @@ function page(answer) {
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
     workstationAllowed: Boolean(answer.workstationAllowed),
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
-    tenstorrent: ["servers", "workstations", "cards"].includes(answer.tenstorrent) ? answer.tenstorrent : "",
-    galaxyAllowed: answer.tenstorrent === "servers" || Boolean(answer.galaxyAllowed),
+    tenstorrent: tenstorrentSelected(answer.tenstorrent).length ? tenstorrentSelected(answer.tenstorrent) : (answer.galaxyAllowed ? ["servers"] : []),
+    galaxyAllowed: tenstorrentSelected(answer.tenstorrent).includes("servers") || Boolean(answer.galaxyAllowed),
+    models: selectedModels(answer.models),
     coguardCli: Boolean(answer.coguardCli),
     coguardGithub: Boolean(answer.coguardGithub),
     coguardCloudera: Boolean(answer.coguardCloudera) && ["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => answer[slug]),
@@ -1739,11 +1803,22 @@ function page(answer) {
   const vastHref = pathFor({ ...here, vastAllowed: !here.vastAllowed, ddn: false });
   const ddnHref = pathFor({ ...here, ddn: !here.ddn, vastAllowed: false });
   const cerebrasChoice = { href: pathFor({ ...here, cerebrasAllowed: !here.cerebrasAllowed }), on: here.cerebrasAllowed, label: here.cerebrasAllowed ? "Cerebras allowed" : "Allow Cerebras" };
-  const tenstorrentChoice = (category) => ({
-    href: pathFor({ ...here, tenstorrent: here.tenstorrent === category ? "" : category, galaxyAllowed: category === "servers" && here.tenstorrent !== "servers" }),
-    on: here.tenstorrent === category,
-    label: category === "servers" ? "Servers" : category === "workstations" ? "Workstations" : "Cards",
-  });
+  const tenstorrentChoice = (category) => {
+    const selected = tenstorrentSelected(here.tenstorrent);
+    const next = selected.includes(category) ? selected.filter((item) => item !== category) : selected.concat(category);
+    return {
+      href: pathFor({ ...here, tenstorrent: next, galaxyAllowed: next.includes("servers") }),
+      on: selected.includes(category),
+      label: category === "servers" ? "Servers" : category === "workstations" ? "Workstations" : "Cards",
+    };
+  };
+  const modelChoice = (slug, token) => {
+    const current = (here.models && here.models[slug]) || [];
+    const next = current.includes(token) ? current.filter((item) => item !== token) : current.concat(token);
+    const models = { ...here.models, [slug]: next };
+    if (!next.length) delete models[slug];
+    return { href: pathFor({ ...here, models }), on: current.includes(token) };
+  };
   const enterprise = step.inference && step.millions >= 1;
   const workstationLabel = !enterprise
     ? (here.workstationAllowed ? "Workstation on" : "Workstation, recommended")
@@ -2045,6 +2120,24 @@ function page(answer) {
         <Text as="h2" bold>Capabilities</Text>
         <div className="flex flex-wrap gap-2">
           {capabilityChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on}>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>Models</Text>
+        <Text>Open-weight models from the Hugging Face Hub. A selected model stays off the bill.</Text>
+        <Text as="h3" bold>Nvidia</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Nvidia">
+          {((openWeights.providers.find((row) => row.slug === "nvidia") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("nvidia", model.token).href} on={modelChoice("nvidia", model.token).on}>{model.label}</ChoiceLink>)}
+        </div>
+        <Text as="h3" bold>Mistral</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Mistral">
+          {((openWeights.providers.find((row) => row.slug === "mistral") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("mistral", model.token).href} on={modelChoice("mistral", model.token).on}>{model.label}</ChoiceLink>)}
+        </div>
+        <Text as="h3" bold>Thinking Machines</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Thinking Machines">
+          {((openWeights.providers.find((row) => row.slug === "thinking-machines") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("thinking-machines", model.token).href} on={modelChoice("thinking-machines", model.token).on}>{model.label}</ChoiceLink>)}
+        </div>
+        <Text as="h3" bold>Prime Intellect</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Prime Intellect">
+          {((openWeights.providers.find((row) => row.slug === "prime-intellect") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("prime-intellect", model.token).href} on={modelChoice("prime-intellect", model.token).on}>{model.label}</ChoiceLink>)}
         </div>
         {flowNote ? <Text>{flowNote}</Text> : null}
         {enterprise ? <>

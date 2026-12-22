@@ -170,6 +170,61 @@ def ddn_fits(material: str) -> bool:
     return material == "2pb"
 
 
+def _tenstorrent_selected(state: dict) -> list[str]:
+    """Servers, workstations, and cards combine. The path keeps that order."""
+    order = ("servers", "workstations", "cards")
+    raw = state.get("tenstorrent")
+    if isinstance(raw, str):
+        picked = [raw] if raw in order else []
+    elif isinstance(raw, (list, tuple)):
+        picked = [item for item in order if item in set(raw)]
+    else:
+        picked = []
+    if not picked and state.get("galaxy_allowed"):
+        return ["servers"]
+    return picked
+
+
+def _models_keep(state: dict) -> list[str]:
+    from signals_hardware.catalog.open_weights import load_models
+
+    selected = state.get("models") or {}
+    if not isinstance(selected, dict):
+        return []
+    parts: list[str] = []
+    for provider in load_models().get("providers") or []:
+        allowed = [model["token"] for model in provider.get("models") or []]
+        picked = [token for token in allowed if token in set(selected.get(provider["slug"]) or [])]
+        if picked:
+            parts += [provider["slug"], *picked]
+    return ["models", *parts] if parts else []
+
+
+def _models_parse(parts: list[str]) -> tuple[dict, list[str]] | None:
+    from signals_hardware.catalog.open_weights import load_models
+
+    chosen: dict[str, list[str]] = {}
+    providers = list(load_models().get("providers") or [])
+    index = 0
+    while parts and index < len(providers):
+        provider = providers[index]
+        index += 1
+        if parts[0] != provider["slug"]:
+            continue
+        parts = parts[1:]
+        allowed = [model["token"] for model in provider.get("models") or []]
+        picked = []
+        while parts and parts[0] in allowed:
+            picked.append(parts[0])
+            parts = parts[1:]
+        if not picked or picked != [token for token in allowed if token in picked] or len(picked) != len(set(picked)):
+            return None
+        chosen[provider["slug"]] = picked
+    if not chosen:
+        return None
+    return chosen, parts
+
+
 def design_path(state: dict) -> str:
     """Canonical path. A capability does not change the budget slug."""
     step = step_for(int(state.get("budget", 0)))
@@ -209,11 +264,9 @@ def design_path(state: dict) -> str:
             parts += ["cxl", str(cxl)]
     if step.inference and step.millions >= 1 and state.get("cerebras_allowed"):
         parts.append("cerebras")
-    category = str(state.get("tenstorrent") or "")
-    if category not in {"servers", "workstations", "cards"} and state.get("galaxy_allowed"):
-        category = "servers"
-    if category in {"servers", "workstations", "cards"}:
-        parts += ["tenstorrent", category]
+    tenstorrent = _tenstorrent_selected(state)
+    if tenstorrent:
+        parts += ["tenstorrent", *tenstorrent]
     if state.get("workstation_allowed"):
         parts.append("workstation")
     massed = str(state.get("massed") or "")
@@ -227,6 +280,7 @@ def design_path(state: dict) -> str:
         parts.append("graph-analysis")
     if state.get("post_training"):
         parts.append("post-training")
+    parts += _models_keep(state)
     if state.get("lineup"):
         parts.append("lineup")
         parts += [str(token) for token in (state.get("lineup_trail") or [])]
@@ -251,7 +305,8 @@ def _defaults() -> dict:
         "workstation_allowed": False,
         "cerebras_allowed": False,
         "galaxy_allowed": False,
-        "tenstorrent": "",
+        "tenstorrent": [],
+        "models": {},
         "massed": "",
         "rlc": "",
         "weathership": False,
@@ -381,12 +436,17 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["cerebras"]:
         state["cerebras_allowed"] = True
         parts = parts[1:]
-    if len(parts) >= 2 and parts[0] == "tenstorrent" and parts[1] in {"servers", "workstations", "cards"}:
-        state["tenstorrent"] = parts[1]
-        state["galaxy_allowed"] = parts[1] == "servers"
-        parts = parts[2:]
-    elif parts[:1] == ["tenstorrent"]:
-        return None
+    if parts[:1] == ["tenstorrent"]:
+        parts = parts[1:]
+        order = ("servers", "workstations", "cards")
+        selected = []
+        while parts and parts[0] in order:
+            selected.append(parts[0])
+            parts = parts[1:]
+        if not selected or selected != [item for item in order if item in selected] or len(selected) != len(set(selected)):
+            return None
+        state["tenstorrent"] = selected
+        state["galaxy_allowed"] = "servers" in selected
     if parts[:1] == ["workstation"]:
         state["workstation_allowed"] = True
         parts = parts[1:]
@@ -409,6 +469,11 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["post-training"]:
         state["post_training"] = True
         parts = parts[1:]
+    if parts[:1] == ["models"]:
+        kept = _models_parse(parts[1:])
+        if kept is None:
+            return None
+        state["models"], parts = kept
     if parts[:1] == ["lineup"]:
         state["lineup"] = True
         parts = parts[1:]

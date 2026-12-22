@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from signals_hardware.catalog.budget import STEPS, cxl_footprint, design_path, gpu_count, gpu_footprint, parse_path, respond
 
 
@@ -101,9 +104,21 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 2, "base": True, "cai": True, "weathership": True, "galaxy_allowed": True}) == "/1m/inf/weathership/base/cai/tenstorrent/servers"
     assert design_path({"budget": 2, "racks": 2, "base": True, "cai": True, "galaxy_allowed": True}) == "/1m/inf/base/cai/racks/2/tenstorrent/servers"
     assert parse_path("/1m/inf/base/cai/racks/2/tenstorrent/servers")["galaxy_allowed"] is True
-    assert parse_path("/1m/inf/base/cai/tenstorrent/servers")["tenstorrent"] == "servers"
-    assert parse_path("/1m/inf/cerebras/tenstorrent/workstations")["tenstorrent"] == "workstations"
-    assert parse_path("/1m/inf/tenstorrent/cards")["tenstorrent"] == "cards"
+    assert parse_path("/1m/inf/base/cai/tenstorrent/servers")["tenstorrent"] == ["servers"]
+    assert parse_path("/1m/inf/cerebras/tenstorrent/workstations")["tenstorrent"] == ["workstations"]
+    assert parse_path("/1m/inf/tenstorrent/cards")["tenstorrent"] == ["cards"]
+    assert parse_path("/1m/inf/tenstorrent/servers/workstations/cards")["tenstorrent"] == ["servers", "workstations", "cards"]
+    assert parse_path("/1m/inf/tenstorrent/servers/cards")["galaxy_allowed"] is True
+    assert parse_path("/1m/inf/tenstorrent/cards/servers") is None
+    assert design_path({"budget": 2, "tenstorrent": ["cards", "servers"]}) == "/1m/inf/tenstorrent/servers/cards"
+    catalog = json.loads(Path("workers/zcfg/src/models.json").read_text())
+    nvidia = catalog["providers"][0]["models"][0]["token"]
+    mistral = catalog["providers"][1]["models"][0]["token"]
+    combined = design_path({"budget": 0, "models": {"mistral": [mistral], "nvidia": [nvidia]}})
+    assert combined == f"/self-support/models/nvidia/{nvidia}/mistral/{mistral}"
+    assert parse_path(combined)["models"]["mistral"] == [mistral]
+    assert parse_path(f"/self-support/models/mistral/{mistral}/nvidia/{nvidia}") is None
+    assert parse_path("/self-support/models") is None
     assert parse_path("/1m/inf/tenstorrent") is None
     assert parse_path("/1m/inf/tenstorrent/cerebras") is None
     assert design_path({"budget": 0, "coguard_cli": True, "coguard_github": True}) == "/self-support/coguard/cli/github"

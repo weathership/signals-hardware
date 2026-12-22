@@ -1,0 +1,145 @@
+{
+  "source": "https://huggingface.co/api/models",
+  "providers": [
+    {
+      "slug": "nvidia",
+      "author": "nvidia",
+      "label": "Nvidia",
+      "models": [
+        {
+          "token": "NVIDIA-Nemotron-Labs-Dory2.0-4B",
+          "repo": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+          "label": "NVIDIA-Nemotron-Labs-Dory2.0-4B",
+          "pipeline": "text-generation",
+          "created_at": "2026-12-20T00:56:37.000Z"
+        },
+        {
+          "token": "Nemotron-Labs-Cascade-3-30B-A3B",
+          "repo": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+          "label": "Nemotron-Labs-Cascade-3-30B-A3B",
+          "pipeline": "text-generation",
+          "created_at": "2026-12-18T05:31:50.000Z"
+        },
+        {
+          "token": "Qwen4-35B-A3B",
+          "repo": "nvidia/Qwen4-35B-A3B-FP4-Local",
+          "label": "Qwen4-35B-A3B",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-12-16T03:50:17.000Z"
+        },
+        {
+          "token": "Amazon-FMR-Ergo",
+          "repo": "nvidia/Amazon-FMR-Ergo-NVFP4",
+          "label": "Amazon-FMR-Ergo",
+          "pipeline": "text-generation",
+          "created_at": "2026-12-11T19:48:16.000Z"
+        }
+      ]
+    },
+    {
+      "slug": "mistral",
+      "author": "mistralai",
+      "label": "Mistral",
+      "models": [
+        {
+          "token": "NemoChonk-Nano-95B-A7B-Preview",
+          "repo": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+          "label": "NemoChonk-Nano-95B-A7B-Preview",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-12-16T13:29:19.000Z"
+        },
+        {
+          "token": "NemoChonk-Flash-422B-A24B-Preview",
+          "repo": "mistralai/NemoChonk-Flash-422B-A24B-Preview",
+          "label": "NemoChonk-Flash-422B-A24B-Preview",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-12-16T13:27:53.000Z"
+        },
+        {
+          "token": "Mistral-Large-4-1T-A52B",
+          "repo": "mistralai/Mistral-Large-4-1T-A52B",
+          "label": "Mistral-Large-4-1T-A52B",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-09-30T18:35:13.000Z"
+        },
+        {
+          "token": "Ministral-3-3B-Instruct-2512",
+          "repo": "mistralai/Ministral-3-3B-Instruct-2512-ONNX",
+          "label": "Ministral-3-3B-Instruct-2512",
+          "pipeline": "image-text-to-text",
+          "created_at": "2025-11-24T08:49:49.000Z"
+        }
+      ]
+    },
+    {
+      "slug": "thinking-machines",
+      "author": "thinkingmachines",
+      "label": "Thinking Machines",
+      "models": [
+        {
+          "token": "Inkling-2-Mini-Base",
+          "repo": "thinkingmachines/Inkling-2-Mini-Base",
+          "label": "Inkling-2-Mini-Base",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-12-09T21:59:57.000Z"
+        },
+        {
+          "token": "TML-d24-varloop-research",
+          "repo": "thinkingmachines/TML-d24-varloop-research",
+          "label": "TML-d24-varloop-research",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-11-18T21:23:37.000Z"
+        },
+        {
+          "token": "Inkling-2-Mini",
+          "repo": "thinkingmachines/Inkling-2-Mini",
+          "label": "Inkling-2-Mini",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-11-17T00:26:57.000Z"
+        },
+        {
+          "token": "Inkling-2-Small",
+          "repo": "thinkingmachines/Inkling-2-Small",
+          "label": "Inkling-2-Small",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-11-04T19:51:05.000Z"
+        }
+      ]
+    },
+    {
+      "slug": "prime-intellect",
+      "author": "PrimeIntellect",
+      "label": "Prime Intellect",
+      "models": [
+        {
+          "token": "INTELLECT-4",
+          "repo": "PrimeIntellect/INTELLECT-4",
+          "label": "INTELLECT-4",
+          "pipeline": "text-generation",
+          "created_at": "2026-12-18T04:49:23.000Z"
+        },
+        {
+          "token": "DeepSeek-V4.1-Flash",
+          "repo": "PrimeIntellect/DeepSeek-V4.1-Flash-bf16",
+          "label": "DeepSeek-V4.1-Flash",
+          "pipeline": "text-generation",
+          "created_at": "2026-10-15T00:16:19.000Z"
+        },
+        {
+          "token": "Qwen3.5-4B-untied",
+          "repo": "PrimeIntellect/Qwen3.5-4B-untied",
+          "label": "Qwen3.5-4B-untied",
+          "pipeline": "image-text-to-text",
+          "created_at": "2026-10-05T05:03:19.000Z"
+        },
+        {
+          "token": "Qwen3-4B-Instruct-2507-untied",
+          "repo": "PrimeIntellect/Qwen3-4B-Instruct-2507-untied",
+          "label": "Qwen3-4B-Instruct-2507-untied",
+          "pipeline": "text-generation",
+          "created_at": "2026-10-05T05:02:35.000Z"
+        }
+      ]
+    }
+  ]
+}

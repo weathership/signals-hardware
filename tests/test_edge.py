@@ -211,7 +211,13 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert ">VAST<" in text
     assert ">DDN<" in text
     assert "DDN fits at Exabytes." in text
-    assert text.index(">Capabilities<") < text.index(">Tradeoffs<")
+    assert text.index(">Capabilities<") < text.index(">Models<")
+    assert text.index(">Models<") < text.index(">Tradeoffs<")
+    assert text.index(">Models<") < text.index(">Nvidia<")
+    models = text[text.index(">Models<"): text.index(">Tradeoffs<")]
+    assert models.index(">Nvidia<") < models.index(">Mistral<")
+    assert models.index(">Mistral<") < models.index(">Thinking Machines<")
+    assert models.index(">Thinking Machines<") < models.index(">Prime Intellect<")
     assert text.index(">Tradeoffs<") < text.index(">Hardware</Text>")
     assert 'name="viewport"' in text
     assert 'id="app"' in text
