@@ -435,16 +435,12 @@ def _gaps(layout: dict, has_master: bool) -> list[str]:
 
 
 def _galaxy_ready(request: dict) -> bool:
-    """CAI is the inference gateway. The model it serves goes to Cloudera or Weathership.
+    """The user selected Tenstorrent. Height and supply come from the ontology.
 
-    Tenstorrent is not a GPU. It is placeable only when that gateway is selected
-    and at least one of those two consumers is selected.
+    A Galaxy is an appliance, not a GPU. The rack fit uses the certified
+    height. The control itself stays selectable.
     """
-    if not request.get("inference") or not request.get("tenstorrent"):
-        return False
-    if not request.get("cai"):
-        return False
-    return bool(request.get("base") or request.get("weathership"))
+    return bool(request.get("tenstorrent"))
 
 
 def _gpu_need(request: dict, gpu_units: int) -> int:
@@ -607,8 +603,12 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             gaps,
         )
     if _galaxy_ready(request):
-        from signals_hardware.catalog.extensions import GALAXY_MAX_KW, GALAXY_U, galaxy_units
+        from signals_hardware.catalog.extensions import galaxy_units
+        from signals_hardware.catalog.socket_inference import galaxy_physical
 
+        spec = galaxy_physical()
+        if not spec["consistent"] or not spec["rack_u"] or not spec["supply_w"]:
+            return _infeasible("The Galaxy physical specification was not certified.", racks, refused, gaps)
         placeable.append(
             Candidate(
                 entity_id="tenstorrent:TENSTORRENT-GALAXY",
@@ -616,17 +616,18 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
                 sku="TENSTORRENT-GALAXY",
                 name="Tenstorrent Galaxy",
                 role="appliance",
-                rack_u=GALAXY_U,
-                power_w=int(GALAXY_MAX_KW * 1000),
+                rack_u=int(spec["rack_u"]),
+                power_w=int(spec["supply_w"]),
                 price_cents=None,
                 devices=0,
                 hosts=1,
             )
         )
-        bound_u += galaxy_units() * GALAXY_U
+        galaxy_u = galaxy_units() * int(spec["rack_u"])
+        bound_u += galaxy_u
         if bound_u > usable_u:
             return _infeasible(
-                f"Five Galaxy systems are {galaxy_units() * GALAXY_U}U. They do not fit with this cluster in {racks} racks.",
+                f"{galaxy_units()} Galaxy systems are {galaxy_u}U. They do not fit with this cluster in {racks} racks.",
                 racks,
                 refused,
                 gaps,

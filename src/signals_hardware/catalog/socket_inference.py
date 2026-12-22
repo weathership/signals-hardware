@@ -25,6 +25,7 @@ MODULE = (
 )
 
 _CACHE: dict[tuple[str, str], dict] = {}
+_GALAXY: dict | None = None
 
 SOCKETS = {"SP5": "SP5", "LGA4710": "LGA4710", "LGA 4710": "LGA4710"}
 CHASSIS = {
@@ -111,6 +112,57 @@ def can_host_base(socket: str, processor: str) -> bool:
     if not found["supported"]:
         return False
     return any(core >= 16 for core in found["cores"]) and any(size >= 128 for size in found["module_gb"])
+
+
+def galaxy_physical() -> dict:
+    """Published Galaxy figures HermiT entails from the accelerator class.
+
+    One system is 6U, 12 kW maximum, 1,024 GB GDDR6, and 6.2 GB SRAM.
+    The SRAM figure is stored as tenths. The system is not a GPU.
+    """
+    global _GALAXY
+    if _GALAXY is not None:
+        return _GALAXY
+    from owlready2 import World
+
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    consistent = _reason(world)
+    galaxy = onto.Galaxy
+
+    def one(name: str) -> int | None:
+        values = getattr(galaxy, name, None)
+        if values is None or values == []:
+            return None
+        if isinstance(values, (list, tuple)):
+            return int(values[0]) if values else None
+        return int(values)
+
+    _GALAXY = {
+        "consistent": consistent,
+        "rack_u": one("rackUnits"),
+        "supply_w": one("supplyWatts"),
+        "dram_gib": one("dramGibibytes"),
+        "sram_tenths": one("sramTenths"),
+    }
+    return _GALAXY
+
+
+def galaxy_probe(kind: str) -> bool:
+    """False when a Galaxy system is also a GPU, a CPU server, or a different height."""
+    from owlready2 import World
+
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        probe = onto.GalaxySystem("probe")
+        if kind == "gpu":
+            probe.is_a.append(onto.ComposableAccelerator)
+        elif kind == "server":
+            probe.is_a.append(onto.ServerChassis)
+        elif kind == "short":
+            probe.rackUnits = 4
+    return _reason(world)
 
 
 def certificate() -> dict:

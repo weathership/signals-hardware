@@ -199,11 +199,11 @@ def test_a_megawatt_of_workers_is_refused() -> None:
     assert "over the 1 MW target" in bill["summary"]
 
 
-def test_galaxy_is_an_appliance_behind_the_cai_gateway() -> None:
+def test_galaxy_is_an_appliance_sized_from_the_ontology() -> None:
     shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
     blocked = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "tenstorrent": True, "weathership": True})
     assert blocked["feasible"] is True
-    assert all(row["sku"] != "TENSTORRENT-GALAXY" for row in blocked["lines"])
+    assert sum(row["quantity"] for row in blocked["lines"] if row["sku"] == "TENSTORRENT-GALAXY") == 5
     served = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "tenstorrent": True, "cai": True, "base": True})
     assert served["feasible"] is True
     galaxy = [row for row in served["lines"] if row["sku"] == "TENSTORRENT-GALAXY"]

@@ -10,6 +10,20 @@ from signals_hardware.catalog.socket_inference import (
 )
 
 
+def test_hermit_entails_the_galaxy_physical_specification_and_rejects_a_gpu() -> None:
+    from signals_hardware.catalog.socket_inference import galaxy_physical, galaxy_probe
+
+    spec = galaxy_physical()
+    assert spec["consistent"] is True
+    assert spec["rack_u"] == 6
+    assert spec["supply_w"] == 12000
+    assert spec["dram_gib"] == 1024
+    assert spec["sram_tenths"] == 62
+    assert galaxy_probe("gpu") is False
+    assert galaxy_probe("server") is False
+    assert galaxy_probe("short") is False
+
+
 def test_the_public_sheet_uses_the_same_socket_entailments() -> None:
     import json
     from pathlib import Path

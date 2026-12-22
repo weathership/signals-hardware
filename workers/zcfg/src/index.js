@@ -609,10 +609,8 @@ function pathFor(state) {
     const cxl = Number(state.cxl) || 0;
     if (CXL_STOPS.includes(cxl)) parts.push("cxl", String(cxl));
   }
-  if (step.inference && step.millions >= 1) {
-    if (state.cerebrasAllowed) parts.push("cerebras");
-    if (state.galaxyAllowed && Number(state.racks) >= 2 && state.cai && (state.base || state.weathership)) parts.push("tenstorrent");
-  }
+  if (step.inference && step.millions >= 1 && state.cerebrasAllowed) parts.push("cerebras");
+  if (state.galaxyAllowed) parts.push("tenstorrent");
   if (state.workstationAllowed) parts.push("workstation");
   if (MASSED.some((row) => row[0] === state.massed)) parts.push("massed", state.massed);
   if (state.flow) parts.push("flow");
@@ -691,7 +689,6 @@ function stateFromPath(pathname) {
     parts.shift();
   }
   if (parts[0] === "tenstorrent") {
-    if (Number(state.racks) < 2 || !(state.cai && (state.base || state.weathership))) return state;
     state.galaxyAllowed = true;
     parts.shift();
   }
@@ -927,7 +924,7 @@ async function estimateResponse(request, env) {
     gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb") && !(answer.ddn && answer.material === "2pb"),
     ddn: Boolean(answer.ddn) && answer.material === "2pb",
-    tenstorrent: Boolean(answer.galaxyAllowed) && Boolean(step.inference) && step.millions >= 1,
+    tenstorrent: Boolean(answer.galaxyAllowed),
     rlc: answer.rlc || "",
     weathership: Boolean(answer.weathership),
     awc: Boolean(answer.awc),
@@ -1258,7 +1255,7 @@ function allocatedLines(state) {
   if (state.ddn && material === "2pb") {
     lines.push({ sku: "DDN", role: "appliance", quantity: 1, rack_u: 0, power_w: 0, rack: 0 });
   }
-  if (state.galaxyAllowed && Number(state.racks) >= 2 && state.cai && (state.base || state.weathership)) {
+  if (state.galaxyAllowed) {
     lines.push({ sku: "TENSTORRENT-GALAXY", role: "appliance", quantity: 5, rack_u: 6, power_w: 12000, rack: 0 });
   }
   return lines;
@@ -1669,7 +1666,7 @@ function page(answer) {
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
     workstationAllowed: Boolean(answer.workstationAllowed),
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
-    galaxyAllowed: Boolean(answer.galaxyAllowed) && Number(fit.racks) >= 2 && Boolean(answer.cai) && (Boolean(answer.base) || Boolean(answer.weathership)),
+    galaxyAllowed: Boolean(answer.galaxyAllowed),
     massed: MASSED.some((row) => row[0] === answer.massed) ? answer.massed : "",
     rlc: RLC.some((row) => row[0] === answer.rlc) && rlcEnabled(answer.rlc, step) ? answer.rlc : "",
     weathership: Boolean(answer.weathership) && clouderaEnabled("weathership", step, Boolean(answer.base)),
@@ -1955,7 +1952,7 @@ function page(answer) {
         </div>
         <Text as="h2" bold>Tenstorrent</Text>
         <div className="flex flex-wrap gap-2" aria-label="Tenstorrent">
-          <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on} disabled={!(enterprise && Number(here.racks) >= 2 && here.cai && (here.base || here.weathership))} title={enterprise && Number(here.racks) >= 2 && here.cai && (here.base || here.weathership) ? undefined : (enterprise ? "CAI is the inference gateway. Five Galaxies need two racks. The model is served to Cloudera or Weathership." : galaxyDetail(false, false))}>{galaxyChoice.label}</ChoiceLink>
+          <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on}>{galaxyChoice.label}</ChoiceLink>
         </div>
       </LayerCard>
       </Grid>
