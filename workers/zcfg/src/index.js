@@ -2101,11 +2101,12 @@ function page(answer) {
           <ChoiceLink href={vastHref} on={here.vastAllowed} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>VAST</ChoiceLink>
           <ChoiceLink href={ddnHref} on={here.ddn} disabled={material !== "2pb"} title={material !== "2pb" ? "DDN fits at Exabytes." : undefined}>DDN</ChoiceLink>
         </div>
-        <Text as="h2" bold>Composable</Text>
+        <Text as="h2" bold>RSL</Text>
         <div className="flex flex-wrap gap-2" aria-label="RSL">
           <ChoiceLink href={rslChoice("hosted").href} on={rslChoice("hosted").on}>Hosted</ChoiceLink>
           <ChoiceLink href={rslChoice("onsite").href} on={rslChoice("onsite").on}>Onsite</ChoiceLink>
         </div>
+        <Text as="h2" bold>Composable</Text>
         <div className="flex flex-wrap gap-2" aria-label="Liqid">
           <ChoiceLink href={liqidChoice.href} on={liqidChoice.on}>{liqidChoice.label}</ChoiceLink>
         </div>
