@@ -45,6 +45,19 @@ def test_a_crawl_request_stays_on_the_seed_url() -> None:
     assert body["options"]["includePatterns"] == ["https://example.test/warehouse"]
 
 
+def test_windows_cover_the_tail_of_a_long_page() -> None:
+    from signals_hardware.catalog.software_features import merge_confirmed, text_windows
+
+    page = ("a" * 10500) + " SPARK LATE " + ("b" * 2000)
+    parts = text_windows(page, size=10000, overlap=2000)
+    assert len(parts) == 2
+    assert "SPARK LATE" not in parts[0]
+    assert "SPARK LATE" in parts[1]
+    assert parts[-1].endswith(page[-10:])
+    merged = merge_confirmed([{"upstream_projects": ["Apache Spark"]}, {"upstream_projects": ["Apache Spark", "Apache Iceberg"]}])
+    assert merged["upstream_projects"] == ["Apache Spark", "Apache Iceberg"]
+
+
 def test_clairic_spans_that_are_not_in_the_page_are_dropped() -> None:
     from signals_hardware.catalog.software_features import confirm_spans
 

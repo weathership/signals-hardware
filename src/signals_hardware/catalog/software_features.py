@@ -273,6 +273,36 @@ def workers_ai_token() -> str:
     return token
 
 
+WINDOW = 10_000
+OVERLAP = 2_000
+
+
+def text_windows(text: str, size: int = WINDOW, overlap: int = OVERLAP) -> list[str]:
+    """Overlapping slices of the whole page. The tail is always in the last slice."""
+    if len(text) <= size:
+        return [text]
+    step = max(1, size - overlap)
+    windows = []
+    start = 0
+    while start < len(text):
+        windows.append(text[start : start + size])
+        if start + size >= len(text):
+            break
+        start += step
+    return windows
+
+
+def merge_confirmed(parts: list[dict]) -> dict:
+    merged: dict[str, list[str]] = {}
+    for part in parts:
+        for name, values in part.items():
+            bucket = merged.setdefault(name, [])
+            for value in values:
+                if value not in bucket:
+                    bucket.append(value)
+    return merged
+
+
 def confirm_spans(state: str, answers: dict) -> dict:
     """Keep a list item only when it is a span of the crawled text."""
     kept = {}
@@ -294,28 +324,36 @@ def confirm_spans(state: str, answers: dict) -> dict:
     return kept
 
 
-def clairic_extract(state: str, token: str | None = None) -> dict:
-    """Ask Clairic for instances of the SDG classes. Drop any phrase not in the state."""
+def _clairic_once(state: str, token: str, account: str) -> dict:
     import json as _json
     import urllib.request
 
-    from signals_hardware.catalog.discover import API, _account
+    from signals_hardware.catalog.discover import API
 
-    used = token or workers_ai_token()
-    account = _account(used)
     fields = {name: {key: value for key, value in spec.items() if key != "class"} for name, spec in clairic_fields().items()}
     url = f"{API}/accounts/{account}/ai/run/@cf/cloudflare/clairic"
     request = urllib.request.Request(
         url,
         data=_json.dumps({"model": "clairic", "state": state, "fields": fields}).encode(),
         method="POST",
-        headers={"Authorization": f"Bearer {used}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     with urllib.request.urlopen(request, timeout=60) as response:
         payload = _json.loads(response.read().decode() or "{}")
     result = payload.get("result") or payload
     answers = result.get("answers") or result.get("fields") or result
-    return {"answers": answers, "confirmed": confirm_spans(state, answers if isinstance(answers, dict) else {})}
+    return confirm_spans(state, answers if isinstance(answers, dict) else {})
+
+
+def clairic_extract(state: str, token: str | None = None) -> dict:
+    """Ask Clairic over sliding windows of the whole page. Drop any phrase not in its window."""
+    from signals_hardware.catalog.discover import _account
+
+    used = token or workers_ai_token()
+    account = _account(used)
+    pieces = text_windows(state)
+    confirmed = merge_confirmed([_clairic_once(piece, used, account) for piece in pieces])
+    return {"windows": len(pieces), "confirmed": confirmed}
 
 
 def _account(token: str) -> str:
