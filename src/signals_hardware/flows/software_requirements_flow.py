@@ -1,6 +1,9 @@
 """SoftwareRequirementsFlow. Read vendor pages for host requirements.
 
 A requirement or a product capability is written only when the fetched page contains its phrase.
+CIQ product pages are crawled with the Cloudera and CoGuard pages. A CIQ field is kept
+only as a sentence on that page, classed as an SDG offering, capability, upstream project,
+or data engine. A catalog sentence the page no longer contains is an offering change.
 A page or sitemap stem that cannot be recovered is written as recovery drift.
 The lineup cards and the allocation floors read that record. The flow does
 not invent a core count or a memory size.

@@ -114,6 +114,24 @@ def coguard_seeds() -> list[dict]:
     return [_seed("coguard", url) for url in COGUARD_PAGES]
 
 
+def ciq_seeds() -> list[dict]:
+    """One declared page per CIQ product. CIQ does not publish a Cloudera sitemap."""
+    from signals_hardware.catalog.ciq import PRODUCTS
+
+    return [_seed(row["slug"], row["url"]) for row in PRODUCTS]
+
+
+def declared_seeds() -> list[dict]:
+    """Pages the crawl always reads, whether or not a Cloudera sitemap was recovered."""
+    return coguard_seeds() + ciq_seeds()
+
+
+def _ciq_slugs() -> frozenset[str]:
+    from signals_hardware.catalog.ciq import ORDER
+
+    return frozenset(ORDER)
+
+
 def _seed(product: str, url: str) -> dict:
     return {"product": product, "url": url, "include": [url]}
 
@@ -260,6 +278,124 @@ def _sentences(pages: list[dict]) -> list[dict]:
     return rows
 
 
+CIQ_FIELDS = (
+    ("offering", "supported_offerings"),
+    ("capabilities", "capabilities"),
+    ("upstream", "upstream_projects"),
+    ("engines", "engines"),
+)
+
+
+def ciq_instruction(product: str, sentences: list[dict]) -> str:
+    """Ask for CIQ fields by SDG class. A difference the page does not state is not a field."""
+    fields = clairic_fields()
+    lines = [
+        "Extract the fields the page states. Each value is a sentence number and a short label.",
+        "Use only the sentence numbers below. Do not add a sentence.",
+        "Leave a list empty when the page does not name that class.",
+        "Do not record a difference between a supported offering and an upstream project unless the sentence states that difference.",
+    ]
+    for key, field in CIQ_FIELDS:
+        spec = fields[field]
+        lines.append(f"{key}: {spec['instructions']} Class: {spec['class']}")
+    lines.extend([
+        'Reply with one JSON object of the form {"offering":[{"label":"","n":1}],"capabilities":[{"label":"","n":1}],"upstream":[{"label":"","n":1}],"engines":[{"label":"","n":1}]}',
+        f"Product: {product}",
+        "Sentences:",
+        json.dumps(sentences),
+    ])
+    return "\n".join(lines)
+
+
+def _ontology_payload(text: str) -> dict:
+    decoder = json.JSONDecoder()
+    source = text or ""
+    for index, char in enumerate(source):
+        if char != "{":
+            continue
+        try:
+            payload, _end = decoder.raw_decode(source[index:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict) and "capabilities" in payload:
+            return payload
+    return {}
+
+
+def accept_ontology(payload: dict, sentences: list[dict]) -> list[dict]:
+    """Keep an ontology field only when its sentence number was on the crawled page."""
+    by_number = {row["n"]: row for row in sentences}
+    fields = clairic_fields()
+    kept = []
+    seen = set()
+    for key, field in CIQ_FIELDS:
+        spec = fields[field]
+        for row in payload.get(key) or []:
+            if not isinstance(row, dict):
+                continue
+            try:
+                number = int(row.get("n"))
+            except (TypeError, ValueError):
+                continue
+            sentence = by_number.get(number)
+            label = " ".join(str(row.get("label") or "").split())
+            if sentence is None or not label:
+                continue
+            identity = (spec["class"], label.lower())
+            if identity in seen:
+                continue
+            seen.add(identity)
+            kept.append(
+                {
+                    "id": label.lower().replace(" ", "-")[:48],
+                    "label": label[:80],
+                    "detail": sentence["text"],
+                    "url": sentence["url"],
+                    "status": "published",
+                    "class": spec["class"],
+                }
+            )
+    return kept
+
+
+def prior_phrases(slug: str) -> list[str]:
+    """The catalog sentences last accepted for this CIQ product."""
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[3] / "workers" / "zcfg" / "src" / "software.json"
+    try:
+        record = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return []
+    product = (record.get("products") or {}).get(slug) or {}
+    phrases = []
+    for phrase in product.get("features") or []:
+        text = " ".join(str(phrase).split())
+        if text and text not in phrases:
+            phrases.append(text)
+    return phrases
+
+
+def offering_deltas(product: str, records: list[dict], seed_url: str, prior: list[str] | None = None) -> list[dict]:
+    """A catalog sentence the crawled page no longer contains.
+
+    The page was read. The missing sentence is an offering change, not a
+    FeatureDrift individual and not an unread page.
+    """
+    pages = _ranked(records, seed_url)
+    text = " ".join(page["markdown"] for page in pages)
+    if not text:
+        return []
+    phrases = prior_phrases(product) if prior is None else list(prior)
+    confirmed = set(confirm_spans(text, {"prior": {"value": phrases}}).get("prior") or [])
+    rows = []
+    for phrase in phrases:
+        if phrase in confirmed:
+            continue
+        rows.append(drift_signal("unstated", seed_url, phrase))
+    return rows
+
+
 def instruction(product: str, sentences: list[dict]) -> str:
     shape = '{"features":[{"label":"","n":1}]}'
     drift = []
@@ -400,6 +536,8 @@ def extract(product: str, records: list[dict], complete, seed_url: str = "") -> 
     sentences = _sentences(_ranked(records, seed_url))
     if not sentences:
         return []
+    if product in _ciq_slugs():
+        return accept_ontology(_ontology_payload(complete(ciq_instruction(product, sentences))), sentences)
     payload = _features_payload(complete(instruction(product, sentences)))
     found = accept(product, payload, sentences)
     if product == "coguard":
@@ -428,6 +566,7 @@ def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = ()) -> dic
 
     features: dict[str, list[dict]] = {}
     jobs = []
+    changes = []
     for index, seed in enumerate(seeds):
         if index:
             sleep(CRAWL_PAUSE_SECONDS)
@@ -444,6 +583,8 @@ def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = ()) -> dic
         result = _wait(get, job, sleep)
         records = list(result.get("records") or [])
         found = extract(seed["product"], records, complete, seed["url"])
+        if seed["product"] in _ciq_slugs():
+            changes.extend(offering_deltas(seed["product"], records, seed["url"]))
         bucket = features.setdefault(seed["product"], [])
         known = {row["label"].lower() for row in bucket}
         for row in found:
@@ -452,7 +593,7 @@ def crawl_seeds(post, get, complete, sleep, seeds: tuple[dict, ...] = ()) -> dic
             known.add(row["label"].lower())
             bucket.append(row)
         jobs.append({"product": seed["product"], "url": seed["url"], "job": job, "records": len(records), "features": len(found)})
-    return {"capabilities": features, "jobs": jobs, "drift": recovery_from_jobs(seeds, jobs)}
+    return {"capabilities": features, "jobs": jobs, "drift": recovery_from_jobs(seeds, jobs) + changes}
 
 
 def _fetch_text(url: str) -> str:
@@ -519,7 +660,7 @@ def survey(fetch=None) -> dict:
         index = read(DOCS_SITEMAP)
     except Exception as exc:
         _note(drift, seen, "unread", DOCS_SITEMAP, f"The docs sitemap was not read ({exc.__class__.__name__}).")
-        return {"seeds": coguard_seeds(), "drift": drift}
+        return {"seeds": declared_seeds(), "drift": drift}
     chosen = latest_sitemaps(index)
     pages: dict[str, str] = {}
     blocked = set()
@@ -564,7 +705,7 @@ def survey(fetch=None) -> dict:
             continue
         _note(drift, seen, "missing", family, "The current sitemap has no page for this stem.")
     seeds = seeds_from_maps(index, pages, www)
-    seeds.extend(coguard_seeds())
+    seeds.extend(declared_seeds())
     return {"seeds": seeds, "drift": drift}
 
 

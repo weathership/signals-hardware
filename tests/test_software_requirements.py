@@ -166,6 +166,40 @@ def test_a_requirements_flood_and_a_blog_do_not_become_seeds() -> None:
     assert not any("impala-requirements" in url for url in urls)
 
 
+def test_a_ciq_field_is_kept_only_when_its_sentence_was_crawled() -> None:
+    from signals_hardware.catalog.software_features import SOFTWARE, accept_ontology, offering_deltas
+
+    sentences = [
+        {"n": 1, "text": "Warewulf Pro provisions stateless HPC nodes over iPXE and HTTP.", "url": "https://ciq.com/products/warewulfpro"},
+        {"n": 2, "text": "Images are prebuilt for Slurm and OpenPBS.", "url": "https://ciq.com/products/warewulfpro"},
+    ]
+    kept = accept_ontology(
+        {
+            "offering": [{"label": "Warewulf Pro", "n": 1}],
+            "capabilities": [{"label": "Stateless provisioning", "n": 1}, {"label": "Missing", "n": 9}],
+            "upstream": [{"label": "Slurm", "n": 2}],
+            "engines": [],
+        },
+        sentences,
+    )
+    assert [row["label"] for row in kept] == ["Warewulf Pro", "Stateless provisioning", "Slurm"]
+    assert kept[0]["class"] == SOFTWARE + "SupportedOffering"
+    assert kept[1]["class"] == SOFTWARE + "Capability"
+    assert kept[2]["class"] == SOFTWARE + "UpstreamProject"
+    assert kept[1]["detail"] == sentences[0]["text"]
+    page = "Warewulf Pro provisions stateless HPC nodes over iPXE and HTTP."
+    deltas = offering_deltas(
+        "warewulf",
+        [{"url": "https://ciq.com/products/warewulfpro", "markdown": page, "status": "ok"}],
+        "https://ciq.com/products/warewulfpro",
+        prior=["Provision over iPXE and HTTP.", page],
+    )
+    assert [row["detail"] for row in deltas] == ["Provision over iPXE and HTTP."]
+    assert deltas[0]["kind"] == "unstated"
+    assert deltas[0]["class"].endswith("RecoveryDrift")
+    assert offering_deltas("warewulf", [], "https://ciq.com/products/warewulfpro", prior=["Provision over iPXE and HTTP."]) == []
+
+
 def test_coguard_drift_is_kept_only_when_the_sentence_was_crawled() -> None:
     from signals_hardware.catalog.software_features import SOFTWARE, accept_drift
 
@@ -216,21 +250,24 @@ def test_an_unread_cloudera_sitemap_keeps_the_coguard_pages() -> None:
     urls = [row["url"] for row in current_seeds(fetch)]
     assert any("component-versions-735" in url for url in urls)
     assert all("7.3.4" not in url for url in urls)
-    assert not any("apptainer" in url for url in urls)
+    assert not any("apptainer" in url and "ciq.com" not in url for url in urls)
 
     def down(_url: str) -> str:
         raise OSError("sitemap down")
 
     from signals_hardware.catalog.software_features import DOCS_SITEMAP, survey
 
+    from signals_hardware.catalog.ciq import PRODUCTS
     from signals_hardware.catalog.software_features import COGUARD_PAGES
 
+    declared = list(COGUARD_PAGES) + [row["url"] for row in PRODUCTS]
     report = survey(down)
-    assert [row["url"] for row in report["seeds"]] == list(COGUARD_PAGES)
-    assert all(row["product"] == "coguard" for row in report["seeds"])
+    assert [row["url"] for row in report["seeds"]] == declared
+    assert [row["product"] for row in report["seeds"][:2]] == ["coguard", "coguard"]
+    assert [row["product"] for row in report["seeds"][2:]] == [row["slug"] for row in PRODUCTS]
     assert [(row["kind"], row["target"]) for row in report["drift"]] == [("unread", DOCS_SITEMAP)]
     assert report["drift"][0]["detail"] == "The docs sitemap was not read (OSError)."
-    assert [row["url"] for row in current_seeds(lambda _url: "")] == list(COGUARD_PAGES)
+    assert [row["url"] for row in current_seeds(lambda _url: "")] == declared
 
 
 def test_a_missing_stem_and_an_unread_page_are_drift() -> None:
@@ -269,7 +306,9 @@ def test_a_missing_stem_and_an_unread_page_are_drift() -> None:
     seeds = report["seeds"] + [{"product": "awc", "url": "https://example.test/later"}]
     jobs = [{"product": "base", "url": report["seeds"][0]["url"], "stopped": "429", "records": 0}]
     missed = recovery_from_jobs(seeds, jobs)
-    assert [row["detail"] for row in missed] == ["The crawl stopped at HTTP 429.", "The crawl did not read this page."]
+    assert missed[0]["detail"] == "The crawl stopped at HTTP 429."
+    assert missed[0]["target"] == report["seeds"][0]["url"]
+    assert [row["detail"] for row in missed[1:]] == ["The crawl did not read this page."] * (len(seeds) - 1)
 
 
 def test_an_unread_requirement_page_is_recovery_drift() -> None:
