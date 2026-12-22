@@ -106,6 +106,10 @@ def test_a_selected_yard_reserves_two_units_under_inference() -> None:
     assert fit_rack(41, yard=True)["consistent"] is False
     assert fit_rack(42, yard=True)["consistent"] is False
     assert fit_rack(43, yard=False)["consistent"] is False
+    assert fit_rack([21, 21], yard=False)["consistent"] is True
+    assert fit_rack([22, 21], yard=False)["consistent"] is False
+    assert fit_rack([20, 20], yard=True)["consistent"] is True
+    assert fit_rack([21, 20], yard=True)["consistent"] is False
 
 
 def test_hermit_certifies_the_socket_module_and_the_base_services() -> None:

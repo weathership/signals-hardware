@@ -187,37 +187,53 @@ def store(chassis: str, drives: list[tuple[str, str, str]]) -> dict:
     return {"consistent": True, "hosts": hosts}
 
 
-def fit_rack(height: int, yard: bool = False) -> dict:
-    """Place a server of this height in a 42U rack.
+_RACK_CACHE: dict[tuple, dict] = {}
 
-    A yard is optional. When it is present the ontology reserves rack units
-    41 and 42, and a server that also fills one of those units is
-    unsatisfiable. A unit past 42 is not part of the rack.
+
+def fit_rack(height: int | list[int], yard: bool = False) -> dict:
+    """Place these published heights in one 42U rack.
+
+    Each height is one piece of equipment and fills that many distinct rack
+    units. A yard is optional. When it is present the ontology reserves units
+    41 and 42. Overlapping a reserved unit, or using a unit past 42, is
+    unsatisfiable.
     """
+    heights = [height] if isinstance(height, int) else [int(item) for item in height]
+    key = (tuple(heights), yard)
+    if key in _RACK_CACHE:
+        return _RACK_CACHE[key]
     from owlready2 import AllDifferent, World
 
     world = World()
     onto = world.get_ontology(MODULE.as_uri()).load()
+    known = {item.name: item for item in onto.RackUnit.instances()}
     with onto:
         rack = onto.Rack("rack")
-        host = onto.Server("host")
-        held = [host]
-        units = []
+        held = []
         extras = []
-        for number in range(1, height + 1):
-            name = f"rack-u-{number}"
-            found = onto[name] if name in {item.name for item in onto.RackUnit.instances()} else None
-            if found is None:
-                found = onto.RackUnit(name)
-                extras.append(found)
-            units.append(found)
+        cursor = 1
+        for index, span in enumerate(heights):
+            host = onto.Server(f"host{index}")
+            units = []
+            for number in range(cursor, cursor + max(0, span)):
+                name = f"rack-u-{number}"
+                found = known.get(name)
+                if found is None:
+                    found = onto.RackUnit(name)
+                    known[name] = found
+                    extras.append(found)
+                units.append(found)
+            host.fills = units
+            held.append(host)
+            cursor += max(0, span)
         if extras:
             AllDifferent(list(onto.RackUnit.instances()))
-        host.fills = units
         if yard:
             held.append(onto.Yard("yard"))
         rack.holds = held
-    return {"consistent": _reason(world)}
+    found = {"consistent": _reason(world)}
+    _RACK_CACHE[key] = found
+    return found
 
 
 def assemble(socket: str, processor: str, bus: str | None = None) -> dict:

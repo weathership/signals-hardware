@@ -660,6 +660,8 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         used_var.append(used)
         option_var.append(choices)
     for rack in range(racks):
+        # The same limit the ontology checks: equipment fills distinct rack units,
+        # and a selected yard already fills two of them. HermiT accepts the layout.
         model.add(sum(bin_var[index][rack] * item.rack_u for index, item in enumerate(placeable)) <= capacities[rack])
     for role, count in hard_hosts.items():
         if count <= 0:
@@ -717,10 +719,10 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     priced = _solver()
     if priced.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
         return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
-    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps, usable_u)
+    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps, usable_u, rsl)
 
 
-def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str], usable_u: int) -> dict:
+def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str], usable_u: int, rsl: bool) -> dict:
     lines = []
     racks_used = 0
     for rack in range(racks):
@@ -767,6 +769,25 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         if occupied:
             racks_used += 1
     published_cents = sum(row["price_cents"] * row["quantity"] for row in lines if row["price_published"])
+    from signals_hardware.catalog.socket_inference import fit_rack
+
+    for rack in range(1, racks + 1):
+        heights = []
+        for row in lines:
+            if row["rack"] != rack:
+                continue
+            heights.extend([int(row["rack_u"])] * int(row["quantity"]))
+        if not heights and not (rsl and rack == 1):
+            continue
+        if fit_rack(heights, yard=rsl and rack == 1)["consistent"]:
+            continue
+        yard = f" The yard reserves {YARD_U}U." if rsl and rack == 1 else ""
+        return _infeasible(
+            f"Rack {rack} does not fit under inference.{yard}",
+            racks,
+            refused,
+            gaps,
+        )
     published_rack_u = sum(row["rack_u"] * row["quantity"] for row in lines)
     published_power_w = sum(row["power_w"] * row["quantity"] for row in lines)
     chosen = {}
