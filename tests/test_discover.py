@@ -274,7 +274,7 @@ def test_survey_polls_until_completed_and_does_not_hide_an_offered_sku(monkeypat
         }
 
     manifest = survey(post, get, lambda prompt: "{}", sleep=lambda _seconds: None)
-    assert len(manifest["jobs"]) == 5
+    assert len(manifest["jobs"]) == 6
     store = MemoryStore()
     stored = store_manifest(store, manifest)
     hidden = [row for row in store.inventory_stock().values() if row["hidden"]]
@@ -283,6 +283,48 @@ def test_survey_polls_until_completed_and_does_not_hide_an_offered_sku(monkeypat
     offered = [line for line in manifest["lines"] if line["sku"] == "CX22865g-X6"]
     assert offered and offered[0]["hidden"] is True
     assert not any(key.endswith("cx22865g-x6") for key in store.inventory_stock())
+
+
+def test_rolling_stock_keeps_hosted_and_onsite_only_as_page_spans() -> None:
+    from signals_hardware.catalog.discover import RSL_HOME
+    from signals_hardware.catalog.software_features import confirm_spans
+
+    page = "Hosting your hardware by the Rack Unit using power we source. Hosting your hardware Onsite using power you source."
+
+    def extract(text: str, fields=None) -> dict:
+        return {
+            "confirmed": confirm_spans(
+                text,
+                {
+                    "hosted": {"value": ["by the Rack Unit using power we source", "12 kW"]},
+                    "onsite": {"value": ["Onsite", "outside the Rack Unit offering"]},
+                },
+            )
+        }
+
+    def complete(_prompt: str) -> str:
+        raise AssertionError("the page is not parsed by a pattern")
+
+    record = {
+        "url": RSL_HOME,
+        "status": "completed",
+        "outcome": "success",
+        "markdown": page,
+        "metadata": {"title": "Rolling Stock", "url": RSL_HOME},
+    }
+    found, notes = products_from_records("rsl", [record], complete, extract)
+    assert notes == []
+    quotes = {row["sku"]: row["quotes"] for row in found}
+    assert quotes["hosted"] == {"hosted": ["by the Rack Unit using power we source"]}
+    assert quotes["onsite"] == {"onsite": ["Onsite"]}
+    other = {
+        "url": "https://www.rollingstock.net/pricing/",
+        "status": "completed",
+        "outcome": "success",
+        "markdown": page,
+        "metadata": {"title": "Pricing", "url": "https://www.rollingstock.net/pricing/"},
+    }
+    assert products_from_records("rsl", [other], complete, extract)[0] == []
 
 
 def test_tenstorrent_keeps_a_quoted_span_and_drops_a_number_the_page_does_not_say() -> None:

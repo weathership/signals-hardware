@@ -114,10 +114,18 @@ ICC = Family(
 RSL = Family(
     "rsl",
     (
+        ("rsl-home", "https://www.rollingstock.net/", "html"),
         ("rsl-rack-unit", RSL_PRODUCT, "html"),
         ("rsl-pricing", RSL_PRICING, "html"),
     ),
     (
+        _source(
+            "rsl-deployments",
+            "https://www.rollingstock.net/",
+            "Onsite",
+            "Hosted is Rack Unit hosting. Onsite is the other deployment.",
+            "Bind Hosted and Onsite only to spans on the page. Hosted is hosting by the Rack Unit using power Rolling Stock sources. Onsite is outside that offering. Do not pattern-match a wattage.",
+        ),
         _source(
             "rsl-rack-unit",
             RSL_PRODUCT,

@@ -9,7 +9,7 @@ from signals_hardware.catalog.vendors import roster
 
 def test_liqid_is_known_and_not_read_by_a_scheduled_workflow() -> None:
     rows = {row["id"]: row for row in roster()}
-    assert set(rows) == {"colfax", "icc", "liqid", "massed", "tenstorrent", "cerebras"}
+    assert set(rows) == {"colfax", "icc", "liqid", "massed", "tenstorrent", "cerebras", "rsl"}
     liqid = rows["liqid"]
     assert "UltraStack" in liqid["known"]
     assert liqid["source"].endswith("ultrastack-amd-mi350p")

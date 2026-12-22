@@ -184,8 +184,8 @@ def design_path(state: dict) -> str:
         parts.append("vast")
     elif ddn_on and not vast_on:
         parts.append("ddn")
-    if state.get("rsl"):
-        parts.append("rsl")
+    if state.get("rsl") in {"hosted", "onsite"}:
+        parts += ["rsl", state["rsl"]]
     if state.get("liqid"):
         parts.append("liqid")
         gpus = int(state.get("gpus") or 0)
@@ -257,7 +257,7 @@ def _defaults() -> dict:
         "flow": False,
         "material": "tb",
         "liqid": False,
-        "rsl": False,
+        "rsl": "",
         "gpus": 0,
         "cxl": 0,
     }
@@ -330,9 +330,11 @@ def parse_path(path: str) -> dict | None:
     elif parts[:1] == ["ddn"]:
         state["ddn"] = True
         parts = parts[1:]
-    if parts[:1] == ["rsl"]:
-        state["rsl"] = True
-        parts = parts[1:]
+    if len(parts) >= 2 and parts[0] == "rsl" and parts[1] in {"hosted", "onsite"}:
+        state["rsl"] = parts[1]
+        parts = parts[2:]
+    elif parts[:1] == ["rsl"]:
+        return None
     if parts[:1] == ["liqid"]:
         state["liqid"] = True
         parts = parts[1:]

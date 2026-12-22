@@ -2,8 +2,8 @@
 
 A workflow covers a vendor only when its job is to read that vendor.
 Catalog space composes the shelf it is given. It does not fetch a vendor
-page, so it covers none of them. The discovery survey reads Tenstorrent's
-Galaxy page with the other vendor pages. A figure is kept only when the
+page, so it covers none of them. The discovery survey reads Tenstorrent's Galaxy page and the Rolling Stock
+site with the other vendor pages. A figure is kept only when the
 extraction model quotes a span that is on that page.
 """
 
@@ -38,8 +38,8 @@ WORKFLOWS = (
     {
         "dag_id": "hardware_discovery",
         "schedule": "weekly",
-        "reads": ("colfax", "icc", "liqid", "tenstorrent", "cerebras"),
-        "detail": "Crawls colfax, icc, liqid, tenstorrent, and cerebras in one survey. Tenstorrent keeps a span only when the page states it. Estimates fill unpublished chassis specs and stay marked estimated. New hardware is stored hidden.",
+        "reads": ("colfax", "icc", "liqid", "tenstorrent", "cerebras", "rsl"),
+        "detail": "Crawls colfax, icc, liqid, tenstorrent, cerebras, and rolling stock in one survey. Tenstorrent and Rolling Stock keep a span only when the page states it. Estimates fill unpublished chassis specs and stay marked estimated. New hardware is stored hidden.",
     },
 )
 
@@ -93,6 +93,15 @@ VENDORS = (
         "known": (
             "Galaxy Blackhole. The page lists 6U, 6.2 GB SRAM, 1,024 GB GDDR6, "
             f"{money(GALAXY_LIST_CENTS)}, and 12 kW. The price stays off the published bill."
+        ),
+    },
+    {
+        "id": "rsl",
+        "name": "Rolling Stock",
+        "source": "https://www.rollingstock.net/",
+        "known": (
+            "Two deployments. The homepage states hosting by the Rack Unit using power Rolling Stock sources, "
+            "and Onsite. A span is kept only when that page states it."
         ),
     },
     {

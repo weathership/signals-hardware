@@ -28,6 +28,13 @@ from signals_hardware.catalog.lattice_bill import slug
 from signals_hardware.catalog.profiles import LIQID_URL
 from signals_hardware.catalog.vendor_gather import ICC_COLLECTION
 
+RSL_HOME = "https://www.rollingstock.net/"
+RSL_PAGES = (
+    RSL_HOME,
+    "https://www.rollingstock.net/products/rsru/",
+    "https://www.rollingstock.net/products/onsite/",
+)
+
 API = "https://api.cloudflare.com/client/v4"
 PAGE_LIMIT = 25
 DEPTH = 2
@@ -59,6 +66,11 @@ SEEDS = (
         "vendor": "tenstorrent",
         "url": GALAXY_URL,
         "include": [GALAXY_URL],
+    },
+    {
+        "vendor": "rsl",
+        "url": RSL_HOME,
+        "include": list(RSL_PAGES),
     },
     {
         "vendor": "cerebras",
@@ -135,6 +147,9 @@ def products_from_records(vendor: str, records: list[dict], complete, extract=No
             if product:
                 found.append(product)
             continue
+        if vendor == "rsl":
+            found.extend(_rsl_products(record, extract))
+            continue
         if str(record.get("status") or "") == "skipped":
             continue
         if unexpected(record):
@@ -210,11 +225,11 @@ def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
         body = _request("GET", f"{API}/accounts/{account}{path}", token, None, timeout=timeout)
         return body.get("result") or body
 
-    def extract(text: str) -> dict:
+    def extract(text: str, fields: dict | None = None) -> dict:
         from signals_hardware.catalog.hardware_class import accelerator_fields
         from signals_hardware.catalog.software_features import clairic_extract
 
-        return clairic_extract(text, fields=accelerator_fields())
+        return clairic_extract(text, fields=fields or accelerator_fields())
 
     return survey(post, get, call, vendors=vendors, extract=extract)
 
@@ -253,6 +268,47 @@ def _completed(get, job: str, sleep) -> dict:
 
 def _stalled(exc: DiscoveryError) -> bool:
     return "timed out" in str(exc)
+
+
+def _rsl_products(record: dict, extract) -> list[dict]:
+    """Hosted and Onsite. A quote that is not on the page is not a deployment."""
+    from signals_hardware.catalog.hardware_class import deployment_fields
+
+    url = str((record.get("metadata") or {}).get("url") or record.get("url") or "").rstrip("/") + "/"
+    allowed = {item.rstrip("/") + "/" for item in RSL_PAGES}
+    if url not in allowed:
+        return []
+    if str(record.get("status") or "") in {"skipped", "disallowed"}:
+        return []
+    text = " ".join(
+        [
+            str((record.get("metadata") or {}).get("title") or ""),
+            str(record.get("markdown") or ""),
+        ]
+    ).strip()
+    if not text or extract is None:
+        return []
+    try:
+        result = extract(text, deployment_fields())
+    except TypeError:
+        result = extract(text)
+    quotes = result.get("confirmed") if isinstance(result, dict) else None
+    if not isinstance(quotes, dict):
+        return []
+    pages = {
+        "hosted": ("hosted", "Hosted"),
+        "onsite": ("onsite", "Onsite"),
+    }
+    found = []
+    for key, (sku, name) in pages.items():
+        spans = [item for item in (quotes.get(key) or []) if item]
+        if not spans:
+            continue
+        line = _line("rsl", sku, name, url.rstrip("/"))
+        line["known"] = f"Quoted from the Rolling Stock page. {key}: {', '.join(spans)}"
+        line["quotes"] = {key: spans}
+        found.append(line)
+    return found
 
 
 def _tenstorrent_product(record: dict, extract) -> dict | None:

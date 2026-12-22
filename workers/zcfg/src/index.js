@@ -380,7 +380,8 @@ function selectionProjection(step, here, answer) {
   if (here.vastAllowed) appliance.push("VAST");
   if (here.ddn) appliance.push("DDN");
   if (appliance.length) parts.push(`Appliance: ${appliance.join(", ")}`);
-  if (here.rsl) parts.push("RSL");
+  if (here.rsl === "hosted") parts.push("RSL Hosted");
+  if (here.rsl === "onsite") parts.push("RSL Onsite");
   if (here.liqid) {
     const sized = ["Liqid"];
     if (here.gpus) sized.push(`${here.gpus} GPUs`);
@@ -603,7 +604,7 @@ function pathFor(state) {
   const ddnOn = Boolean(state.ddn) && material === "2pb";
   if (vastOn && !ddnOn) parts.push("vast");
   else if (ddnOn && !vastOn) parts.push("ddn");
-  if (state.rsl) parts.push("rsl");
+  if (state.rsl === "hosted" || state.rsl === "onsite") parts.push("rsl", state.rsl);
   if (state.liqid) {
     parts.push("liqid");
     const gpus = Number(state.gpus) || 0;
@@ -631,7 +632,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: false, liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
     material: "tb",
   };
   if (!parts.length) return state;
@@ -674,9 +675,9 @@ function stateFromPath(pathname) {
     state.ddn = true;
     parts.shift();
   }
-  if (parts[0] === "rsl") {
-    state.rsl = true;
-    parts.shift();
+  if (parts[0] === "rsl" && (parts[1] === "hosted" || parts[1] === "onsite")) {
+    state.rsl = parts[1];
+    parts.splice(0, 2);
   }
   if (parts[0] === "liqid") {
     state.liqid = true;
@@ -764,9 +765,11 @@ function synopsisLines(answer) {
       ? `The ontology lists ${rack.units.length} rack units. A yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation.`
       : "The rack region was not certified.",
     "The yard is optional. When it is selected, CP-SAT may assign machines only to the free units. HermiT accepts the layout only when that filling is consistent.",
-    answer.rsl
-      ? `RSL is selected. The yard reserves the certified units, and this page adds ${0.5 * Number(fit.racks)} kW for the Rack Unit allowance. That allowance is not the yard's rack units.`
-      : "RSL is not selected. The yard stays off this configuration, and the Rack Unit allowance is not added.",
+    answer.rsl === "hosted"
+      ? `Hosted is selected. The yard reserves the certified units, and this page adds ${0.5 * Number(fit.racks)} kW for the Rack Unit allowance. That allowance is not the yard's rack units.`
+      : answer.rsl === "onsite"
+        ? "Onsite is selected. It is outside the Rack Unit offering, so the yard is not reserved in these racks and the Rack Unit allowance is not added."
+        : "No Rolling Stock deployment is selected. The yard stays off this configuration, and the Rack Unit allowance is not added.",
     "",
     "Optimization",
     plan ? plan.objective : "No allocation row is published for this chart.",
@@ -933,7 +936,7 @@ async function estimateResponse(request, env) {
     vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb") && !(answer.ddn && answer.material === "2pb"),
     ddn: Boolean(answer.ddn) && answer.material === "2pb",
     tenstorrent: Boolean(answer.galaxyAllowed),
-    rsl: Boolean(answer.rsl),
+    rsl: answer.rsl === "hosted",
     rlc: answer.rlc || "",
     weathership: Boolean(answer.weathership),
     awc: Boolean(answer.awc),
@@ -1670,7 +1673,7 @@ function page(answer) {
     racks: askedRacks,
     vastAllowed: Boolean(answer.vastAllowed) && (material === "pb" || material === "2pb") && !(answer.ddn && material === "2pb"),
     ddn: Boolean(answer.ddn) && material === "2pb" && !answer.vastAllowed,
-    rsl: Boolean(answer.rsl),
+    rsl: answer.rsl === "hosted" || answer.rsl === "onsite" ? answer.rsl : "",
     liqid: Boolean(answer.liqid),
     gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
@@ -1699,7 +1702,7 @@ function page(answer) {
     flow: askedFlow,
     material,
   };
-  const rslKw = here.rsl ? 0.5 * Number(billedRacks) : 0;
+  const rslKw = here.rsl === "hosted" ? 0.5 * Number(billedRacks) : 0;
   const rackChoices = [1, 2, 3].map((count) => ({
     href: pathFor({ ...here, racks: String(count) }),
     on: String(count) === askedRacks,
@@ -1720,11 +1723,11 @@ function page(answer) {
     : (here.workstationAllowed ? "Workstation allowed" : "Allow workstation");
   const workstationChoice = { href: pathFor({ ...here, workstationAllowed: !here.workstationAllowed }), on: here.workstationAllowed, label: workstationLabel };
   const summaryHref = pathFor({ ...here, summary: true });
-  const rslChoice = {
-    href: pathFor({ ...here, rsl: !here.rsl }),
-    on: here.rsl,
-    label: here.rsl ? "RSL on" : "RSL",
-  };
+  const rslChoice = (deployment) => ({
+    href: pathFor({ ...here, rsl: here.rsl === deployment ? "" : deployment }),
+    on: here.rsl === deployment,
+    label: deployment === "hosted" ? "Hosted" : "Onsite",
+  });
   const liqidChoice = {
     href: pathFor({ ...here, liqid: !here.liqid, gpus: here.liqid ? 0 : here.gpus, cxl: here.liqid ? 0 : here.cxl }),
     on: here.liqid,
@@ -1955,7 +1958,8 @@ function page(answer) {
         </div>
         <Text as="h2" bold>Composable</Text>
         <div className="flex flex-wrap gap-2" aria-label="RSL">
-          <ChoiceLink href={rslChoice.href} on={rslChoice.on}>{rslChoice.label}</ChoiceLink>
+          <ChoiceLink href={rslChoice("hosted").href} on={rslChoice("hosted").on}>Hosted</ChoiceLink>
+          <ChoiceLink href={rslChoice("onsite").href} on={rslChoice("onsite").on}>Onsite</ChoiceLink>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Liqid">
           <ChoiceLink href={liqidChoice.href} on={liqidChoice.on}>{liqidChoice.label}</ChoiceLink>
@@ -2044,8 +2048,8 @@ function page(answer) {
         </div>
       </LayerCard>
       <div>
-        <Text>HVAC is {Math.round((power.watts / 1000 + rslKw) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> {here.rsl ? `adds ${rslKw} kW` : "is not on this configuration"}. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
-        <Text>{rack.certified ? `The ontology lists ${rack.units.length} rack units. A Rolling Stock yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation. ${here.rsl ? "This configuration selects that yard." : "This configuration does not select the yard."}` : "The rack region was not certified."}</Text>
+        <Text>HVAC is {Math.round((power.watts / 1000 + rslKw) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> {here.rsl === "hosted" ? `adds ${rslKw} kW` : "is not on this configuration"}. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
+        <Text>{rack.certified ? `The ontology lists ${rack.units.length} rack units. A Rolling Stock yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation. ${here.rsl === "hosted" ? "Hosted selects that yard." : here.rsl === "onsite" ? "Onsite is outside the Rack Unit offering, so these racks do not reserve the yard." : "This configuration does not select a Rolling Stock deployment."}` : "The rack region was not certified."}</Text>
         <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
         <form id="synopsis-form" className="mt-4" action="/synopsis" method="post">
           <Text as="h2" bold>Quantitative synopsis</Text>

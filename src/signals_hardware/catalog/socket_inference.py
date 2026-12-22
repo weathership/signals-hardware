@@ -148,6 +148,18 @@ def galaxy_physical() -> dict:
     return _GALAXY
 
 
+def deployment_probe() -> bool:
+    """False when one deployment is both Hosted and Onsite."""
+    from owlready2 import World
+
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        probe = onto.HostedDeployment("probe")
+        probe.is_a.append(onto.OnsiteDeployment)
+    return _reason(world)
+
+
 def galaxy_probe(kind: str) -> bool:
     """False when a Galaxy system is also a GPU, a CPU server, or a different height."""
     from owlready2 import World

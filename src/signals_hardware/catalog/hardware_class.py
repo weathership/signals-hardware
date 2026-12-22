@@ -65,6 +65,12 @@ HBA = HardwareClass(
     "hw:CxlHostBusAdapter",
     ("supply_w",),
 )
+DEPLOYMENT = HardwareClass(
+    "deployment",
+    "deployment",
+    "hw:Deployment",
+    (),
+)
 LIQID = HardwareClass(
     "composable",
     "composable infrastructure",
@@ -73,6 +79,24 @@ LIQID = HardwareClass(
 )
 
 HARDWARE = "https://signals.zndx.org/sdg/hardware#"
+
+
+def deployment_fields() -> dict:
+    """Clairic fields for the Rolling Stock homepage. Each span must be on the page."""
+    return {
+        "hosted": {
+            "type": "list",
+            "items": "text",
+            "instructions": "Each span that states hosting by the Rack Unit, or that this deployment uses power Rolling Stock sources. Return nothing when the page does not state it.",
+            "class": HARDWARE + "HostedDeployment",
+        },
+        "onsite": {
+            "type": "list",
+            "items": "text",
+            "instructions": "Each span that states the Onsite deployment, or that the deployment is outside the Rack Unit offering. Return nothing when the page does not state it.",
+            "class": HARDWARE + "OnsiteDeployment",
+        },
+    }
 
 
 def accelerator_fields() -> dict:
@@ -108,6 +132,7 @@ _BY_VENDOR = {
     "vast": STORE,
     "tenstorrent": ACCELERATOR,
     "massed": RENTAL,
+    "rsl": DEPLOYMENT,
 }
 
 

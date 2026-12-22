@@ -10,6 +10,12 @@ from signals_hardware.catalog.socket_inference import (
 )
 
 
+def test_hermit_rejects_a_deployment_that_is_both_hosted_and_onsite() -> None:
+    from signals_hardware.catalog.socket_inference import deployment_probe
+
+    assert deployment_probe() is False
+
+
 def test_hermit_entails_the_galaxy_physical_specification_and_rejects_a_gpu() -> None:
     from signals_hardware.catalog.socket_inference import galaxy_physical, galaxy_probe
 

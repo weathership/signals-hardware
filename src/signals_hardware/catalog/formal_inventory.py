@@ -35,6 +35,7 @@ VENDOR_NAMES = {
     "tenstorrent": "Tenstorrent",
     "cerebras": "Cerebras",
     "vast": "VAST",
+    "rsl": "Rolling Stock",
 }
 CHASSIS_FIELDS = ("supply_w", "cores", "bays", "drives_tb", "rack_u")
 RENTAL_FIELDS = ("vram_gb",)
@@ -606,6 +607,8 @@ def _keep_discovery(vendor: str, sku: str, name: str = "") -> bool:
         return cerebras_system(sku)
     if vendor == "tenstorrent":
         return sku.casefold() == "galaxy-blackhole"
+    if vendor == "rsl":
+        return sku.casefold() in {"hosted", "onsite"}
     if vendor == "icc":
         return is_server(sku, name)
     if vendor == "liqid":

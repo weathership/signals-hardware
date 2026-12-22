@@ -19,6 +19,8 @@ def test_recon_families_cover_the_hardware_sources() -> None:
     assert "colfax-api-servers" in endpoints
     assert "icc-products-json" in endpoints
     assert "tenstorrent-galaxy" in endpoints
+    assert "rsl-home" in endpoints
+    assert "rsl-deployments" in watched
     assert "recon-tenstorrent" in watched
     assert "ciq-rlc-pricing" in watched
     assert "cloudera-edge-management" in watched
