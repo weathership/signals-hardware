@@ -50,6 +50,24 @@ def _base():
     return _shelf(worker, other, storage, utility, roles=roles), worker
 
 
+def test_a_selected_yard_reserves_two_rack_units() -> None:
+    worker = _node("colfax", "worker-a", rack_u=41, power_w=1000, price=100_000)
+    shelf = _shelf(worker, roles=[("worker", "colfax", "worker-a")])
+    request = {
+        "racks": 1,
+        "worker_systems": 1,
+        "master_hosts": 0,
+        "utility_hosts": 0,
+        "storage_hosts": 0,
+        "gateway_hosts": 0,
+    }
+    assert compose(shelf, request)["feasible"] is True
+    reserved = compose(shelf, {**request, "rsl": True})
+    assert reserved["feasible"] is False
+    assert "40U" in reserved["summary"]
+    assert "yard reserves 2U" in reserved["summary"]
+
+
 def test_one_rack_cannot_hold_two_tall_workers() -> None:
     shelf, _worker = _base()
     bill = compose(shelf, {"racks": 1, "worker_systems": 2})

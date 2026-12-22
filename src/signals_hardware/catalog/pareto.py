@@ -86,6 +86,20 @@ FLOW_NODE_COUNT = 3
 # Standard storage is Ceph or Ozone on those disks (no extra rack units).
 # VAST is the upgrade: one Ceres enclosure, counted in catalog/storage.py.
 RACK_U = 42
+# One yard, not one yard per rack. The product page and the docs both say a
+# yard fits in 2RU or less. No smaller height is published, so a selected
+# yard reserves that ceiling in one rack.
+# https://www.rollingstock.net/products/yard/
+# https://docs.rollingstock.net/
+YARD_U = 2
+
+
+def rack_capacities(racks: int, rsl: bool = False) -> list[int]:
+    """Usable rack units in each rack. A selected yard reserves YARD_U in the first rack."""
+    capacities = [RACK_U] * max(0, racks)
+    if rsl and capacities:
+        capacities[0] -= YARD_U
+    return capacities
 
 
 def liqid_u(gpus: int) -> int:

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from ortools.sat.python import cp_model
 
 from signals_hardware.catalog.lattice_bill import decode_entity, entity, entity_id, measure
-from signals_hardware.catalog.pareto import FLOW_NODE_COUNT, RACK_U
+from signals_hardware.catalog.pareto import FLOW_NODE_COUNT, RACK_U, YARD_U, rack_capacities
 from signals_hardware.catalog.prices import money
 from signals_hardware.catalog.profiles import CAPTURED_AT, hardware_profiles
 from signals_hardware.catalog.vendor_gather import _one_supply
@@ -548,6 +548,9 @@ def _span(pool: list[Candidate], hosts: int, attr: str) -> int | None:
 def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     """One complete cluster for this application request, or an infeasible shelf."""
     racks = _racks(request)
+    rsl = bool(request.get("rsl"))
+    capacities = rack_capacities(racks, rsl)
+    usable_u = sum(capacities)
     inference = bool(request.get("inference"))
     layout = _layout({**request, "inference": inference}, racks)
     gpu_units = _gpu_needed({**request, "inference": inference})
@@ -585,9 +588,10 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         if inference and gpu_units and known:
             gpu_copies = math.ceil(gpu_units / max(item.devices or 0 for item in known))
         bound_u += gpu_copies * min(item.rack_u for item in by_role["gpu"])
-    if bound_u > racks * RACK_U:
+    if bound_u > usable_u:
+        yard = f" The yard reserves {YARD_U}U." if rsl else ""
         return _infeasible(
-            f"The Cloudera base and its inference servers need {bound_u}U. {racks} racks hold {racks * RACK_U}U.",
+            f"The Cloudera base and its inference servers need {bound_u}U. {racks} racks hold {usable_u}U.{yard}",
             racks,
             refused,
             gaps,
@@ -617,7 +621,7 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             )
         )
         bound_u += galaxy_units() * GALAXY_U
-        if bound_u > racks * RACK_U:
+        if bound_u > usable_u:
             return _infeasible(
                 f"Five Galaxy systems are {galaxy_units() * GALAXY_U}U. They do not fit with this cluster in {racks} racks.",
                 racks,
@@ -631,7 +635,7 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     used_var = []
     option_var: list[list[list]] = []
     for index, item in enumerate(placeable):
-        upper = (racks * RACK_U) // item.rack_u
+        upper = usable_u // item.rack_u
         if not inference and item.role == "gpu":
             upper = 0
         elif item.role == "gpu" and item.sku == "mi350-composable" and not request.get("liqid"):
@@ -656,7 +660,7 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         used_var.append(used)
         option_var.append(choices)
     for rack in range(racks):
-        model.add(sum(bin_var[index][rack] * item.rack_u for index, item in enumerate(placeable)) <= RACK_U)
+        model.add(sum(bin_var[index][rack] * item.rack_u for index, item in enumerate(placeable)) <= capacities[rack])
     for role, count in hard_hosts.items():
         if count <= 0:
             continue
@@ -713,10 +717,10 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     priced = _solver()
     if priced.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
         return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
-    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps)
+    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps, usable_u)
 
 
-def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str]) -> dict:
+def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str], usable_u: int) -> dict:
     lines = []
     racks_used = 0
     for rack in range(racks):
@@ -802,7 +806,7 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         rack_workers.append(sum(row["quantity"] * row["hosts"] for row in lines if row["rack"] == rack and row["role"] == "worker"))
     spanned = racks_used == racks and all(hosts > 0 for hosts in rack_workers)
     inference_u = sum(row["quantity"] * row["rack_u"] for row in lines if row["role"] == "gpu")
-    residual_u = racks * RACK_U - published_rack_u
+    residual_u = usable_u - published_rack_u
     gpu_note = (
         f" Inference servers occupy {inference_u}U inside those racks, with {residual_u}U left."
         if inference
