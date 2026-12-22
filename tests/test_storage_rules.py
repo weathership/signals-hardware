@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from signals_hardware.catalog.heuristics import Snapshot, evaluate
@@ -36,9 +37,15 @@ def test_the_storage_table_picks_a_class_from_racks_and_capabilities() -> None:
     assert "Ozone" not in vast.detail
     assert "VAST remains an allowance" in vast.detail
     page = Path("workers/zcfg/src/index.js").read_text()
-    assert "CDP Base offers Ozone" in page
-    assert "AWC does not offer Ozone" in page
-    assert "so Ozone is rejected" in page
+    assert "store_requirements.json" in page
+    assert "includes_ceph" in page
+    assert "requires_ozone" in page
+    assert "AWC does not offer Ozone" not in page
+    catalog = json.loads(Path("workers/zcfg/src/store_requirements.json").read_text())
+    assert any(row["product"] == "object-store" and row["quote"] == "Required Ozone Nodes" for row in catalog["requires_ozone"])
+    assert any(row["product"] == "cloud-core" and "rook-ceph" in row["quote"] for row in catalog["includes_ceph"])
+    assert all(row["product"] != "awc" for row in catalog["includes_ceph"])
+    assert any(row["product"] == "base" and row["quote"].startswith("Ozone is typically available") for row in catalog["includes_ozone"])
     for state in (
         {"budget": 1, "racks": 1, "material": "tb", "base": True},
         {"budget": 1, "racks": 1, "material": "tb"},

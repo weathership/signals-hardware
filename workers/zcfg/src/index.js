@@ -13,6 +13,7 @@ import socketTable from "./socket.json" with { type: "json" };
 import allocation from "./allocation.json" with { type: "json" };
 import rack from "./rack.json" with { type: "json" };
 import softwareRequirements from "./software_requirements.json" with { type: "json" };
+import storeRequirements from "./store_requirements.json" with { type: "json" };
 import openWeights from "./models.json" with { type: "json" };
 import massedOffers from "./massed.json" with { type: "json" };
 import cerebrasCatalog from "./cerebras.json" with { type: "json" };
@@ -1967,16 +1968,19 @@ function page(answer) {
   const fits = (units) => hbm(units) >= 1061;
   const vastOn = here.vastAllowed && (material === "pb" || material === "2pb");
   const ozoneOn = here.base && step.millions >= 1 && !vastOn;
+  const baseOzone = ((storeRequirements.includes_ozone || []).find((row) => row.product === "base") || {}).quote || "";
+  const cephCheck = ((storeRequirements.includes_ceph || []).find((row) => row.product === "cloud-core") || {}).quote || "";
+  const ozoneNodes = ((storeRequirements.requires_ozone || []).find((row) => row.product === "object-store") || {}).quote || "";
   const cover = vastOn
     ? "VAST. Ozone is not the selected store"
     : ozoneOn
-      ? "Ozone for ECS and Data Services"
+      ? baseOzone
       : step.millions >= 1
-        ? "no Ozone offering, because CDP Base is not selected"
+        ? `no Base deployment. ${baseOzone} CDP Base is not selected`
         : "Ceph";
   const softwareDetail = step.millions === 0
     ? "The software estimate is $0. Self-support does not buy a Cloudera subscription."
-    : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${cover}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
+    : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${cover.endsWith(".") ? cover : `${cover}.`} On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
   const inferenceDetail = !gpus
     ? "This stop does not price a Liqid card."
     : fits(gpus)
@@ -1987,15 +1991,15 @@ function page(answer) {
       ? "Adapter post-training reuses this inference system. Added capital is $0. Full post-training is 16,000 GB. Thirty units hold 4,320 GB, so that job does not fit a priced card."
       : `Post-training needs 8 units, 1,152 GB, to hold the 1,061 GB checkpoint. This stop prices ${gpus} units. That gap is hardware, not a Cloudera allocation.`)
     : "";
-  const objectStoreDetail = vastOn
-    ? (here.base
-      ? "VAST is the selected store. CDP Base offers Ozone, and that offering is not the selected store while VAST is on."
-      : "VAST is the selected store. CDP Base offers Ozone. AWC does not offer Ozone. CDP Base is not selected, and CAI is not selected, so Ozone is rejected.")
-    : ozoneOn
-      ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
-      : step.millions >= 1
-        ? "CDP Base offers Ozone. AWC does not offer Ozone. CDP Base is not selected, so Ozone is rejected. Select CDP Base to offer Ozone, or select VAST from Petabytes up."
-        : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`;
+  const objectStoreDetail = [
+    vastOn ? "VAST is the selected store." : "",
+    baseOzone && (ozoneOn || !here.base) ? baseOzone : "",
+    !here.base && step.millions >= 1 ? "CDP Base is not selected." : "",
+    ozoneOn ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill." : "",
+    !ozoneOn && ozoneNodes ? `${ozoneNodes} is the Cloudera Object Store blueprint, and that blueprint is not selected.` : "",
+    here.awc && cephCheck ? `Cloud Core, within Anywhere Cloud, checks its storage cluster with ${cephCheck}.` : "",
+    !vastOn && !ozoneOn && step.millions === 0 ? `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.` : "",
+  ].filter(Boolean).join(" ");
   const objectFigure = vastOn ? "VAST" : ozoneOn ? "Ozone" : step.millions >= 1 ? "Rejected" : money(shelf.cents);
   const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, vastOn, here.base);
   const dumText = dumDetail(step, storeChoice, here.vastAllowed && (material === "pb" || material === "2pb"));
@@ -2240,7 +2244,7 @@ function page(answer) {
       <div>
         <Text>HVAC is {Math.round((power.watts / 1000 + rslKw) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> {here.rsl === "hosted" ? `adds ${rslKw} kW` : "is not on this configuration"}. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
         <Text>{rack.certified ? `The ontology lists ${rack.units.length} rack units. A Rolling Stock yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation. ${here.rsl === "hosted" ? "Hosted selects that yard." : here.rsl === "onsite" ? "Onsite is outside the Rack Unit offering, so these racks do not reserve the yard." : "This configuration does not select a Rolling Stock deployment."}` : "The rack region was not certified."}</Text>
-        <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. {step.millions === 0 ? "Standard storage is Ceph or Ozone." : vastOn ? "The selected store is VAST. Ozone is rejected." : ozoneOn ? "Standard storage is Ozone." : "Ozone is rejected until CDP Base is selected."}</Text>
+        <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. {step.millions === 0 ? "Standard storage is Ceph or Ozone." : vastOn ? "The selected store is VAST." : ozoneOn ? baseOzone : `${baseOzone} CDP Base is not selected.`}</Text>
         <form id="synopsis-form" className="mt-4" action="/synopsis" method="post">
           <Text as="h2" bold>Quantitative synopsis</Text>
           <Text>Email a PDF of the math for this configuration. It includes the allocation objective, the ontology inference for each role, and the certified rack region.</Text>

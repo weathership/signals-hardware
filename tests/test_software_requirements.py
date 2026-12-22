@@ -3,6 +3,36 @@
 from signals_hardware.catalog.software_requirements import CAPABILITIES, REQUIREMENTS, acquire, bounds
 
 
+def test_the_store_crawl_keeps_a_quote_only_when_the_page_states_it() -> None:
+    from signals_hardware.catalog.software_requirements import STORE_CLAIMS, survey_stores
+
+    pages = {row["url"]: f"<p>Unrelated.</p>" for row in STORE_CLAIMS}
+    ozone = next(row for row in STORE_CLAIMS if row["id"] == "object-store-requires-ozone")
+    ceph = next(row for row in STORE_CLAIMS if row["id"] == "cloud-core-ceph")
+    base = next(row for row in STORE_CLAIMS if row["id"] == "base-ozone")
+    within = next(row for row in STORE_CLAIMS if row["id"] == "cloud-core-within-awc")
+    pages[ozone["url"]] = f"<p>Deploy the {ozone['quote']} group.</p>"
+    pages[ceph["url"]] = f"<p>Check the storage cluster resource. {ceph['quote']}</p>"
+    pages[base["url"]] = f"<p>{base['quote']}</p>"
+    pages[within["url"]] = f"<p>{within['quote']}</p>"
+
+    def fetch(url: str) -> str:
+        if url not in pages:
+            raise OSError(url)
+        return pages[url]
+
+    record = survey_stores(fetch)
+    assert [row["product"] for row in record["requires_ozone"]] == ["object-store"]
+    assert record["requires_ozone"][0]["quote"] == "Required Ozone Nodes"
+    assert [row["product"] for row in record["includes_ceph"]] == ["cloud-core"]
+    assert "rook-ceph" in record["includes_ceph"][0]["quote"]
+    assert record["includes_ozone"][0]["product"] == "base"
+    assert record["within"][0]["store"] == "awc"
+    assert all(row["product"] != "awc" or row["store"] != "ceph" for row in record["includes_ceph"])
+    missed = {row["detail"] for row in record["drift"]}
+    assert "Anywhere Cloud includes Ceph" in missed
+
+
 def test_a_requirement_is_dropped_when_the_page_does_not_state_it() -> None:
     def fetch(url: str) -> str:
         if "impala" in url:

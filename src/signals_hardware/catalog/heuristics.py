@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from signals_hardware.catalog.budget import ML4_FP8_GB, ML4_UNITS, MI350P_GB, gpu_count, racks_for, step_for, vast_fits
+from signals_hardware.catalog.software_requirements import STORE_CLAIMS
 from signals_hardware.catalog.finance import (
     FIVE_MILLION_CENTS,
     full_post_train_fits,
@@ -89,17 +90,19 @@ def software_detail(snapshot: Snapshot) -> str:
     racks, _note = racks_for(step, snapshot.racks)
     cents = step.millions * 100_000_000
     vast = snapshot.vast_allowed and vast_fits(snapshot.material)
+    base_ozone = next(row["quote"] for row in STORE_CLAIMS if row["id"] == "base-ozone")
     if vast:
         stack = "VAST. Ozone is not the selected store"
     elif snapshot.base and step.millions >= 1:
-        stack = "Ozone for ECS and Data Services"
+        stack = base_ozone
     elif step.millions >= 1:
-        stack = "no Ozone offering, because CDP Base is not selected"
+        stack = f"no Base deployment. {base_ozone} CDP Base is not selected"
     else:
         stack = "Ceph"
+    covered = stack if stack.endswith(".") else f"{stack}."
     return (
         f"The software estimate for this {racks}-rack build is {money(cents)}. "
-        f"It covers {stack}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices."
+        f"It covers {covered} On-premises list rates are not published, so this is the planning figure, not a sum of list prices."
     )
 
 

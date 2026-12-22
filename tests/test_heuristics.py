@@ -24,7 +24,7 @@ def test_a_three_million_three_rack_build_estimates_the_stop() -> None:
     assert "Ozone for ECS" not in firing.detail
     assert "CDP Base is not selected" in firing.detail
     based = {row.heuristic: row for row in evaluate(Snapshot(budget=4, racks=3, base=True))}["software_estimate"]
-    assert "Ozone for ECS and Data Services" in based.detail
+    assert "Ozone is typically available in a Cloudera Private Cloud Base deployment." in based.detail
     assert "sum to $0" not in firing.detail
 
 

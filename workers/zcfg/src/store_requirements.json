@@ -1,0 +1,67 @@
+{
+  "requires_ozone": [
+    {
+      "id": "object-store-requires-ozone",
+      "product": "object-store",
+      "relation": "requires",
+      "store": "ozone",
+      "quote": "Required Ozone Nodes",
+      "url": "https://docs.cloudera.com/cloudera-object-store/2.0/deployment/topics/cos-deploying-cos-in-awc.html"
+    }
+  ],
+  "includes_ceph": [
+    {
+      "id": "cloud-core-ceph",
+      "product": "cloud-core",
+      "relation": "includes",
+      "store": "ceph",
+      "quote": "kubectl -n rook-ceph get cephcluster",
+      "url": "https://docs.cloudera.com/cloudera-cloud-core/2.0/installation/topics/ccc-verifying-storage-layer.html"
+    }
+  ],
+  "includes_ozone": [
+    {
+      "id": "base-ozone",
+      "product": "base",
+      "relation": "includes",
+      "store": "ozone",
+      "quote": "Ozone is typically available in a Cloudera Private Cloud Base deployment.",
+      "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/howto-next-gen-storage.html"
+    },
+    {
+      "id": "object-store-powered-by-ozone",
+      "product": "object-store",
+      "relation": "includes",
+      "store": "ozone",
+      "quote": "powered by Apache Ozone",
+      "url": "https://docs.cloudera.com/cloudera-object-store/2.0/index.html"
+    }
+  ],
+  "includes_vast": [
+    {
+      "id": "awc-lists-vast",
+      "product": "awc",
+      "relation": "includes",
+      "store": "vast",
+      "quote": "S3 / S3-Compatible (Cloudera Object Store, AWS S3, Dell, NetApp, VAST)",
+      "url": "https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/index.html"
+    }
+  ],
+  "within": [
+    {
+      "id": "cloud-core-within-awc",
+      "product": "cloud-core",
+      "relation": "within",
+      "store": "awc",
+      "quote": "Cloudera Cloud Core provides the foundational cloud infrastructure services within the Cloudera Anywhere Cloud platform.",
+      "url": "https://docs.cloudera.com/cloudera-cloud-core/2.0/index.html"
+    }
+  ],
+  "drift": [
+    {
+      "kind": "unstated",
+      "target": "https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/admin-center/topics/awc-storage-overview.html",
+      "detail": "Anywhere Cloud includes Ceph"
+    }
+  ]
+}

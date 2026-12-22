@@ -104,6 +104,120 @@ CAPABILITIES: tuple[dict, ...] = (
     },
 )
 
+# A claim is kept only when its quote is a span of the published page.
+# Cloudera Object Store is the option that requires Ozone nodes.
+# Base says Ozone is typically available, not that every deployment requires it.
+# Cloud Core, the Anywhere Cloud infrastructure layer, names a Ceph cluster.
+# The Anywhere Cloud storage overview does not name Ceph.
+STORE_CLAIMS: tuple[dict, ...] = (
+    {
+        "id": "base-ozone",
+        "product": "base",
+        "relation": "includes",
+        "store": "ozone",
+        "quote": "Ozone is typically available in a Cloudera Private Cloud Base deployment.",
+        "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.5/howto-next-gen-storage.html",
+    },
+    {
+        "id": "object-store-requires-ozone",
+        "product": "object-store",
+        "relation": "requires",
+        "store": "ozone",
+        "quote": "Required Ozone Nodes",
+        "url": "https://docs.cloudera.com/cloudera-object-store/2.0/deployment/topics/cos-deploying-cos-in-awc.html",
+    },
+    {
+        "id": "object-store-powered-by-ozone",
+        "product": "object-store",
+        "relation": "includes",
+        "store": "ozone",
+        "quote": "powered by Apache Ozone",
+        "url": "https://docs.cloudera.com/cloudera-object-store/2.0/index.html",
+    },
+    {
+        "id": "cloud-core-ceph",
+        "product": "cloud-core",
+        "relation": "includes",
+        "store": "ceph",
+        "quote": "kubectl -n rook-ceph get cephcluster",
+        "url": "https://docs.cloudera.com/cloudera-cloud-core/2.0/installation/topics/ccc-verifying-storage-layer.html",
+    },
+    {
+        "id": "cloud-core-within-awc",
+        "product": "cloud-core",
+        "relation": "within",
+        "store": "awc",
+        "quote": "Cloudera Cloud Core provides the foundational cloud infrastructure services within the Cloudera Anywhere Cloud platform.",
+        "url": "https://docs.cloudera.com/cloudera-cloud-core/2.0/index.html",
+    },
+    {
+        "id": "awc-lists-vast",
+        "product": "awc",
+        "relation": "includes",
+        "store": "vast",
+        "quote": "S3 / S3-Compatible (Cloudera Object Store, AWS S3, Dell, NetApp, VAST)",
+        "url": "https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/index.html",
+    },
+    {
+        "id": "awc-storage-ceph",
+        "product": "awc",
+        "relation": "includes",
+        "store": "ceph",
+        "quote": "Anywhere Cloud includes Ceph",
+        "url": "https://docs.cloudera.com/cloudera-anywhere-cloud/2.0/admin-center/topics/awc-storage-overview.html",
+    },
+)
+
+
+def _plain(body: str) -> str:
+    import html
+
+    text = re.sub(r"<script[\s\S]*?</script>", " ", body or "", flags=re.I)
+    text = re.sub(r"<style[\s\S]*?</style>", " ", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return " ".join(html.unescape(text).split())
+
+
+def survey_stores(fetch=None) -> dict:
+    """Which published pages require Ozone, and which name Ceph.
+
+    A quote that is not a span of the page is recovery drift. It is not a fact.
+    """
+    from signals_hardware.catalog.software_features import confirm_spans, drift_signal
+
+    read = fetch or fetch_page
+    pages: dict[str, str | None] = {}
+    drift = []
+    for url in sorted({row["url"] for row in STORE_CLAIMS}):
+        try:
+            pages[url] = _plain(read(url))
+        except Exception as exc:
+            pages[url] = None
+            drift.append(drift_signal("unread", url, f"The page was not read ({exc.__class__.__name__})."))
+    kept = []
+    for row in STORE_CLAIMS:
+        page = pages.get(row["url"])
+        if page is None:
+            continue
+        confirmed = confirm_spans(page, {"quote": {"value": [row["quote"]]}})
+        if row["quote"] not in confirmed.get("quote", []):
+            drift.append(drift_signal("unstated", row["url"], row["quote"]))
+            continue
+        kept.append({key: row[key] for key in ("id", "product", "relation", "store", "quote", "url")})
+
+    def pick(relation: str, store: str | None = None) -> list[dict]:
+        return [row for row in kept if row["relation"] == relation and (store is None or row["store"] == store)]
+
+    return {
+        "requires_ozone": pick("requires", "ozone"),
+        "includes_ceph": pick("includes", "ceph"),
+        "includes_ozone": pick("includes", "ozone"),
+        "includes_vast": pick("includes", "vast"),
+        "within": pick("within"),
+        "drift": drift,
+    }
+
+
 PRODUCT_PAGES: tuple[tuple[str, str], ...] = (
     ("awc", "https://www.cloudera.com/products/pricing.html"),
     ("pro", "https://ciq.com/pricing"),
