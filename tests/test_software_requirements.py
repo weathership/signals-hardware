@@ -36,6 +36,14 @@ def test_the_software_platform_module_keeps_drift_unasserted() -> None:
     assert fields["feature_drift"]["class"].endswith("FeatureDrift")
 
 
+def test_the_engine_field_rejects_site_search_widgets() -> None:
+    from signals_hardware.catalog.software_features import clairic_fields
+
+    text = clairic_fields()["engines"]["instructions"]
+    assert "query engine" in text
+    assert "site-search widget" in text
+
+
 def test_a_crawl_request_stays_on_the_seed_url() -> None:
     from signals_hardware.catalog.software_features import limited_crawl_request
 
