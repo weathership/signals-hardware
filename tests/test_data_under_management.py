@@ -8,9 +8,10 @@ def test_data_under_management_covers_every_store_and_vast() -> None:
     assert adjustment_cents({"budget": 5, "vast_allowed": True, "material": "2pb"}) == 0
     assert detail({"budget": 0, "racks": 2, "material": "tb"}) == ZERO
     both = detail({"budget": 5, "racks": 2, "material": "2pb", "vast_allowed": True})
-    assert "storage server (CX4220LPs-S24-X9)" in both
+    assert "WD hard-drive platform (Ultrastar-Data102)" in both
+    assert "Ozone" not in both
     assert VAST_CLAUSE in both
-    supported = detail({"budget": 1, "racks": 1, "material": "tb"})
+    supported = detail({"budget": 1, "racks": 1, "material": "tb", "base": True})
     assert "storage server (CX4220LPs-S24-X9)" in supported
     assert RATE in supported
     assert "VAST" not in supported

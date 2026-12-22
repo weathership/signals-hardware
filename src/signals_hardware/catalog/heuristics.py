@@ -65,6 +65,7 @@ class Snapshot:
     cerebras_allowed: bool = False
     galaxy_allowed: bool = False
     racks: int = 1
+    base: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,15 @@ def software_detail(snapshot: Snapshot) -> str:
         return "The software estimate is $0. Self-support does not buy a Cloudera subscription."
     racks, _note = racks_for(step, snapshot.racks)
     cents = step.millions * 100_000_000
-    stack = "Ozone for ECS and Data Services" if step.millions >= 1 else "Ceph"
+    vast = snapshot.vast_allowed and vast_fits(snapshot.material)
+    if vast:
+        stack = "VAST. Ozone is not the selected store"
+    elif snapshot.base and step.millions >= 1:
+        stack = "Ozone for ECS and Data Services"
+    elif step.millions >= 1:
+        stack = "no Ozone offering, because CDP Base is not selected"
+    else:
+        stack = "Ceph"
     return (
         f"The software estimate for this {racks}-rack build is {money(cents)}. "
         f"It covers {stack}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices."
@@ -177,7 +186,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             )
         )
     shelf = ceph_line(snapshot.material)
-    ozone = step_for(snapshot.budget).millions >= 1
+    ozone = step.millions >= 1 and snapshot.base and not (snapshot.vast_allowed and vast_fits(snapshot.material))
     if ozone:
         ceph_detail = "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
         ceph_evidence = {"cents": 0, "material": snapshot.material}
@@ -206,6 +215,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
             "graph_analysis": snapshot.graph_analysis,
             "post_training": snapshot.post_training,
             "vast_allowed": snapshot.vast_allowed,
+            "base": snapshot.base,
         }
     )
     out.append(
@@ -225,6 +235,7 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
         "graph_analysis": snapshot.graph_analysis,
         "post_training": snapshot.post_training,
         "vast_allowed": snapshot.vast_allowed,
+        "base": snapshot.base,
     }
     out.append(
         Firing(

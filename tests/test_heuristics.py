@@ -21,7 +21,10 @@ def test_a_three_million_three_rack_build_estimates_the_stop() -> None:
     assert firing.evidence["estimate_cents"] == 300_000_000
     assert "3-rack" in firing.detail
     assert "$3,000,000" in firing.detail
-    assert "Ozone for ECS and Data Services" in firing.detail
+    assert "Ozone for ECS" not in firing.detail
+    assert "CDP Base is not selected" in firing.detail
+    based = {row.heuristic: row for row in evaluate(Snapshot(budget=4, racks=3, base=True))}["software_estimate"]
+    assert "Ozone for ECS and Data Services" in based.detail
     assert "sum to $0" not in firing.detail
 
 

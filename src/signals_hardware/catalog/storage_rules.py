@@ -220,7 +220,8 @@ def _flags(state: dict) -> dict:
         "material": material,
         "flash": flash,
         "operational": operational,
-        "ozone": step.millions >= 1,
+        # CDP Base offers Cloudera Ozone. AWC does not. A selected VAST store is not Ozone.
+        "ozone": step.millions >= 1 and bool(state.get("base")) and not (bool(state.get("vast_allowed")) and material in {"pb", "2pb"}),
         "vast": bool(state.get("vast_allowed")) and material in {"pb", "2pb"},
     }
 

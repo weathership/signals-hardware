@@ -1194,14 +1194,15 @@ function summaryDocument(step, here) {
   </>);
 }
 
-function storageChoice(step, racks, material, dataScience, graphAnalysis, postTraining, vast) {
+function storageChoice(step, racks, material, dataScience, graphAnalysis, postTraining, vast, base) {
   const flash = dataScience || postTraining;
   const operational = dataScience || graphAnalysis;
   const installed = step.millions > 0;
   let detail = "";
   let sku = "";
   let prefer = "";
-  if (step.millions >= 1) {
+  // CDP Base offers Ozone. AWC does not. A selected VAST store is not Ozone.
+  if (step.millions >= 1 && base && !vast) {
     prefer = "storage-server"; sku = "CX4220LPs-S24-X9";
     detail = "From the one million supported stop, Ozone is the object store for ECS and Data Services. The layout is 3 masters, each 1U with 2x20 cores, 256 GB, and 2x4 TB NVMe, plus at least 9 DataNodes. CX4220LPs-S24-X9 is the closest captured DataNode: dual Xeon, 24 bays. S3 gateways sit on the DataNodes. A JBOD is not a DataNode, and Ceph is the store only below this threshold. Nine DataNodes is the published minimum for erasure coding RS(6,3). Cores on the captured server are not published, so this CCU is not published. Their price is not in the schedule.";
   } else if (!installed && !operational && (material === "pb" || material === "2pb")) {
@@ -1306,7 +1307,7 @@ function ccuDocument(step, here, billedRacks, flowOn) {
   if (installed && Number(billedRacks) >= 2) hosts += 4;
   if (flowOn) hosts += 3;
   const flash = here.dataScience || here.postTraining;
-  const ozone = step.millions >= 1;
+  const ozone = step.millions >= 1 && here.base && !vast;
   const operational = here.dataScience || here.graphAnalysis;
   const storageServer = installed && !ozone && (
     operational
@@ -1964,9 +1965,18 @@ function page(answer) {
     : { cents: 938929, note: "Colfax CX46012s-P12-JBOD, 60 bays, 4U. Base platform, drives not included. The shelf is empty until the bays have disks." };
   const hbm = (units) => units * 144;
   const fits = (units) => hbm(units) >= 1061;
+  const vastOn = here.vastAllowed && (material === "pb" || material === "2pb");
+  const ozoneOn = here.base && step.millions >= 1 && !vastOn;
+  const cover = vastOn
+    ? "VAST. Ozone is not the selected store"
+    : ozoneOn
+      ? "Ozone for ECS and Data Services"
+      : step.millions >= 1
+        ? "no Ozone offering, because CDP Base is not selected"
+        : "Ceph";
   const softwareDetail = step.millions === 0
     ? "The software estimate is $0. Self-support does not buy a Cloudera subscription."
-    : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${step.millions >= 1 ? "Ozone for ECS and Data Services" : "Ceph"}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
+    : `The software estimate for this ${Number(billedRacks)}-rack build is ${money(budgetCents)}. It covers ${cover}. On-premises list rates are not published, so this is the planning figure, not a sum of list prices.`;
   const inferenceDetail = !gpus
     ? "This stop does not price a Liqid card."
     : fits(gpus)
@@ -1977,10 +1987,17 @@ function page(answer) {
       ? "Adapter post-training reuses this inference system. Added capital is $0. Full post-training is 16,000 GB. Thirty units hold 4,320 GB, so that job does not fit a priced card."
       : `Post-training needs 8 units, 1,152 GB, to hold the 1,061 GB checkpoint. This stop prices ${gpus} units. That gap is hardware, not a Cloudera allocation.`)
     : "";
-  const objectStoreDetail = step.millions >= 1
-    ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
-    : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`;
-  const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, here.vastAllowed && (material === "pb" || material === "2pb"));
+  const objectStoreDetail = vastOn
+    ? (here.base
+      ? "VAST is the selected store. CDP Base offers Ozone, and that offering is not the selected store while VAST is on."
+      : "VAST is the selected store. CDP Base offers Ozone. AWC does not offer Ozone. CDP Base is not selected, and CAI is not selected, so Ozone is rejected.")
+    : ozoneOn
+      ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill."
+      : step.millions >= 1
+        ? "CDP Base offers Ozone. AWC does not offer Ozone. CDP Base is not selected, so Ozone is rejected. Select CDP Base to offer Ozone, or select VAST from Petabytes up."
+        : `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.`;
+  const objectFigure = vastOn ? "VAST" : ozoneOn ? "Ozone" : step.millions >= 1 ? "Rejected" : money(shelf.cents);
+  const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, vastOn, here.base);
   const dumText = dumDetail(step, storeChoice, here.vastAllowed && (material === "pb" || material === "2pb"));
   const vastDetail = material !== "pb" && material !== "2pb"
     ? "VAST fits at Petabytes."
@@ -2173,7 +2190,7 @@ function page(answer) {
         </DecisionCard>
       </Grid>
       <Grid variant="1-2-4up" gap="base" aria-label="Decision support">
-        <DecisionCard title="Object store" figure={step.millions >= 1 ? "Ozone" : money(shelf.cents)} heuristic="ceph_shelf">
+        <DecisionCard title="Object store" figure={objectFigure} heuristic="ceph_shelf">
           <Text>{objectStoreDetail}</Text>
         </DecisionCard>
         <DecisionCard title="Data under management" figure={step.millions === 0 ? "$0" : "Not published"} heuristic="data_under_management">
@@ -2223,7 +2240,7 @@ function page(answer) {
       <div>
         <Text>HVAC is {Math.round((power.watts / 1000 + rslKw) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> {here.rsl === "hosted" ? `adds ${rslKw} kW` : "is not on this configuration"}. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
         <Text>{rack.certified ? `The ontology lists ${rack.units.length} rack units. A Rolling Stock yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation. ${here.rsl === "hosted" ? "Hosted selects that yard." : here.rsl === "onsite" ? "Onsite is outside the Rack Unit offering, so these racks do not reserve the yard." : "This configuration does not select a Rolling Stock deployment."}` : "The rack region was not certified."}</Text>
-        <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
+        <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. {step.millions === 0 ? "Standard storage is Ceph or Ozone." : vastOn ? "The selected store is VAST. Ozone is rejected." : ozoneOn ? "Standard storage is Ozone." : "Ozone is rejected until CDP Base is selected."}</Text>
         <form id="synopsis-form" className="mt-4" action="/synopsis" method="post">
           <Text as="h2" bold>Quantitative synopsis</Text>
           <Text>Email a PDF of the math for this configuration. It includes the allocation objective, the ontology inference for each role, and the certified rack region.</Text>
