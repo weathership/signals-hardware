@@ -77,6 +77,33 @@ REQUIREMENTS: tuple[dict, ...] = (
     },
 )
 
+CAPABILITIES: tuple[dict, ...] = (
+    {
+        "id": "trino",
+        "product": "awc",
+        "phrase": "Tour Apache Trino",
+        "label": "Apache Trino",
+        "detail": "Data Warehouse uses Apache Trino for federated SQL.",
+        "url": "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html",
+    },
+    {
+        "id": "spark",
+        "product": "awc",
+        "phrase": "Apache Spark on Iceberg",
+        "label": "Apache Spark",
+        "detail": "Data Engineering builds pipelines with Apache Spark on Iceberg.",
+        "url": "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html",
+    },
+    {
+        "id": "mistral",
+        "product": "awc",
+        "phrase": "Mistral Medium 3.5 or Mistral Large 4",
+        "label": "Mistral",
+        "detail": "Mistral AI Suite uses Mistral Medium 3.5 or Mistral Large 4. The suite cluster needs no GPUs, because the model runs outside the cluster.",
+        "url": "https://docs.cloudera.com/mistral-ai-suite/2.0/mai-awc-overview/topics/mistral-ai-suite-requirements.html",
+    },
+)
+
 PRODUCT_PAGES: tuple[tuple[str, str], ...] = (
     ("awc", "https://www.cloudera.com/products/pricing.html"),
     ("pro", "https://ciq.com/pricing"),
@@ -100,7 +127,7 @@ def acquire(fetch=None) -> dict:
     read = fetch or fetch_page
     pages: dict[str, str] = {}
     notes = []
-    for url in sorted({row["url"] for row in REQUIREMENTS} | {url for _product, url in PRODUCT_PAGES}):
+    for url in sorted({row["url"] for row in REQUIREMENTS} | {row["url"] for row in CAPABILITIES} | {url for _product, url in PRODUCT_PAGES}):
         try:
             pages[url] = _text(read(url))
             notes.append({"url": url, "status": "read"})
@@ -127,7 +154,21 @@ def acquire(fetch=None) -> dict:
         )
     for product, _url in PRODUCT_PAGES:
         products.setdefault(product, [])
-    return {"products": products, "pages": notes}
+    capabilities: dict[str, list[dict]] = {}
+    for row in CAPABILITIES:
+        page = pages.get(row["url"]) or ""
+        if row["phrase"] not in page:
+            continue
+        capabilities.setdefault(row["product"], []).append(
+            {
+                "id": row["id"],
+                "label": row["label"],
+                "detail": row["detail"],
+                "url": row["url"],
+                "status": "published",
+            }
+        )
+    return {"products": products, "capabilities": capabilities, "pages": notes}
 
 
 def bounds(role: str, products: set[str], record: dict) -> tuple[int, int]:

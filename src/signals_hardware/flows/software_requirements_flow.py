@@ -1,6 +1,6 @@
 """SoftwareRequirementsFlow. Read vendor pages for host requirements.
 
-A requirement is written only when the fetched page contains its phrase.
+A requirement or a product capability is written only when the fetched page contains its phrase.
 The lineup cards and the allocation floors read that record. The flow does
 not invent a core count or a memory size.
 """

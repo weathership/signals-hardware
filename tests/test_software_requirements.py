@@ -1,6 +1,6 @@
 """A software requirement is kept only when the vendor page states it."""
 
-from signals_hardware.catalog.software_requirements import REQUIREMENTS, acquire, bounds
+from signals_hardware.catalog.software_requirements import CAPABILITIES, REQUIREMENTS, acquire, bounds
 
 
 def test_a_requirement_is_dropped_when_the_page_does_not_state_it() -> None:
@@ -24,3 +24,17 @@ def test_the_ozone_master_row_raises_the_master_floor() -> None:
     record = acquire(fetch)
     assert bounds("master", {"base"}, record) == (20, 256)
     assert bounds("master", {"apptainer"}, record) == (1, 1)
+
+
+def test_awc_keeps_trino_and_mistral_only_when_the_page_states_them() -> None:
+    def fetch(url: str) -> str:
+        if "data-warehouse" in url:
+            return "Tour Apache Trino. Apache Spark on Iceberg."
+        if "mistral-ai-suite" in url:
+            return "Mistral Medium 3.5 or Mistral Large 4"
+        return "no capability"
+
+    record = acquire(fetch)
+    kept = {row["id"] for row in record["capabilities"].get("awc") or []}
+    assert kept == {"trino", "spark", "mistral"}
+    assert {row["phrase"] for row in CAPABILITIES} >= {"Tour Apache Trino", "Mistral Medium 3.5 or Mistral Large 4"}

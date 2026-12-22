@@ -452,6 +452,10 @@ function requirementsFor(id) {
   return (softwareRequirements.products || {})[id] || [];
 }
 
+function capabilitiesFor(id) {
+  return (softwareRequirements.capabilities || {})[id] || [];
+}
+
 function allocationSentence(row) {
   if (!row) return "";
   if (row.status === "missing") return row.gap || "";
@@ -1351,6 +1355,7 @@ function lineupDocument(step, here, fit) {
             <LayerCard.Primary>
               <div className="flex flex-col gap-3">
                 <Text>{row.value}</Text>
+                {capabilitiesFor(row.id).length ? <Text>{capabilitiesFor(row.id).map((item) => item.label).join(", ")}.</Text> : null}
                 {requirementsFor(row.id).length ? <Text>{requirementsFor(row.id).map((item) => item.detail).join(" ")}</Text> : <Text>No core or memory requirement is published for this product.</Text>}
                 <LinkButton href={open(["software", softwareGroup.id, row.id])} variant={softwareProduct && softwareProduct.id === row.id ? "primary" : "secondary"}>Details</LinkButton>
               </div>
@@ -1369,6 +1374,11 @@ function lineupDocument(step, here, fit) {
             <Text>{softwareProduct.note}</Text>
             {plan ? <Text>{plan.objective} {plan.objective_roles.length ? `Roles in the objective: ${plan.objective_roles.join(", ")}.` : "No role is in the CCU objective."} {plan.flash ? "Flash is requested." : ""}</Text> : null}
             <Text>Not on the hardware bill.</Text>
+            {capabilitiesFor(softwareProduct.id).map((item) => <div key={item.id}>
+              <Text bold>{item.label}</Text>
+              <Text><Badge>Published</Badge> {item.detail}</Text>
+              <Link href={item.url} target="_blank" rel="noopener noreferrer">Product page</Link>
+            </div>)}
             {requirementsFor(softwareProduct.id).length ? requirementsFor(softwareProduct.id).map((item) => <div key={item.id}>
               <Text bold>{item.label}</Text>
               <Text><Badge>Published</Badge> {item.detail}</Text>

@@ -61,6 +61,31 @@
     "pro": [],
     "apptainer": []
   },
+  "capabilities": {
+    "awc": [
+      {
+        "id": "trino",
+        "label": "Apache Trino",
+        "detail": "Data Warehouse uses Apache Trino for federated SQL.",
+        "url": "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html",
+        "status": "published"
+      },
+      {
+        "id": "spark",
+        "label": "Apache Spark",
+        "detail": "Data Engineering builds pipelines with Apache Spark on Iceberg.",
+        "url": "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html",
+        "status": "published"
+      },
+      {
+        "id": "mistral",
+        "label": "Mistral",
+        "detail": "Mistral AI Suite uses Mistral Medium 3.5 or Mistral Large 4. The suite cluster needs no GPUs, because the model runs outside the cluster.",
+        "url": "https://docs.cloudera.com/mistral-ai-suite/2.0/mai-awc-overview/topics/mistral-ai-suite-requirements.html",
+        "status": "published"
+      }
+    ]
+  },
   "pages": [
     {
       "url": "https://ciq.com/pricing",
@@ -80,6 +105,14 @@
     },
     {
       "url": "https://docs.cloudera.com/cdp-private-cloud-base/7.3.2/cdp-private-cloud-base-installation/topics/cdpdc-ozone.html",
+      "status": "read"
+    },
+    {
+      "url": "https://docs.cloudera.com/mistral-ai-suite/2.0/mai-awc-overview/topics/mistral-ai-suite-requirements.html",
+      "status": "read"
+    },
+    {
+      "url": "https://www.cloudera.com/products/open-data-lakehouse/data-warehouse.html",
       "status": "read"
     },
     {
