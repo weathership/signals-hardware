@@ -27,6 +27,28 @@ MODULE = (
 _CACHE: dict[tuple[str, str], dict] = {}
 
 SOCKETS = {"SP5": "SP5", "LGA4710": "LGA4710", "LGA 4710": "LGA4710"}
+CHASSIS = {
+    "CX2275s-NVMe4-S24-E9": "CX2275s",
+    "CX21460s-NVMe4-E9": "CX21460s",
+    "CX1150s-S4-X6": "CX1150s",
+}
+DRIVE_KINDS = {"nvme": "NvmeDrive", "sata": "SataDrive", "m2": "M2Drive"}
+DISKS = {
+    "1.92 TB": "disk-1-92tb",
+    "3.84 TB": "disk-3-84tb",
+    "7.68 TB": "disk-7-68tb",
+    "15.36 TB": "disk-15-36tb",
+    "480 GB": "disk-480gb",
+    "960 GB": "disk-960gb",
+    "1920 GB": "disk-1920gb",
+    "3840 GB": "disk-3840gb",
+    "8 TB": "disk-8tb",
+    "10 TB": "disk-10tb",
+    "12 TB": "disk-12tb",
+    "16 TB": "disk-16tb",
+    "20 TB": "disk-20tb",
+    "24 TB": "disk-24tb",
+}
 PROCESSORS = {
     "EPYC9004": "EPYC9004",
     "EPYC 9004": "EPYC9004",
@@ -109,6 +131,56 @@ def certificate() -> dict:
         "xeon6_hosts_base": can_host_base("LGA 4710", "Xeon 6"),
         "epyc9005_hosts_base": can_host_base("SP5", "EPYC 9005"),
     }
+
+
+def published_bays(chassis: str) -> dict:
+    """The NVMe, SATA, and M.2 bay counts printed for this chassis."""
+    from owlready2 import World
+
+    if chassis not in CHASSIS:
+        return {}
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    item = getattr(onto, CHASSIS[chassis])
+
+    def count(name: str) -> int:
+        values = getattr(item, name)
+        return int(values[0]) if values else 0
+
+    return {"nvme": count("nvmeBays"), "sata": count("sataBays"), "m2": count("m2Bays")}
+
+
+def store(chassis: str, drives: list[tuple[str, str, str]]) -> dict:
+    """A server with these drives in these bays.
+
+    Each drive is a kind, a published disk, and a bay. A disk the drive
+    class does not publish, a drive the chassis does not accept, a bay
+    that is not one of that chassis, or two drives in one bay, is
+    unsatisfiable.
+    """
+    from owlready2 import AllDifferent, World
+
+    if chassis not in CHASSIS:
+        return {"consistent": False, "hosts": []}
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        server = onto.Server("specimen")
+        server.hasChassis = [getattr(onto, CHASSIS[chassis])]
+        made = []
+        for index, (kind, disk, bay) in enumerate(drives):
+            drive = getattr(onto, DRIVE_KINDS[kind])(f"drive{index}")
+            drive.hasDisk = [onto[DISKS[disk]]]
+            drive.occupies = [onto[bay]]
+            made.append(drive)
+        if len(made) > 1:
+            AllDifferent(made)
+        server.hasDrive = made
+    if not _reason(world):
+        return {"consistent": False, "hosts": []}
+    names = ("CX2275sHost", "CX21460sHost", "CX1150sHost")
+    hosts = [name for name in names if server in getattr(onto, name).instances()]
+    return {"consistent": True, "hosts": hosts}
 
 
 def assemble(socket: str, processor: str, bus: str | None = None) -> dict:
