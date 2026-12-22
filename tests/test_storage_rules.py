@@ -39,7 +39,7 @@ def test_the_storage_table_picks_a_class_from_racks_and_capabilities() -> None:
     page = Path("workers/zcfg/src/index.js").read_text()
     assert "store_requirements.json" in page
     assert "includes_ceph" in page
-    assert "requires_ozone" in page
+    assert "includes_ozone" in page
     assert "AWC does not offer Ozone" not in page
     catalog = json.loads(Path("workers/zcfg/src/store_requirements.json").read_text())
     assert any(row["product"] == "object-store" and row["quote"] == "Required Ozone Nodes" for row in catalog["requires_ozone"])

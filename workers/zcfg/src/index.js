@@ -1970,7 +1970,6 @@ function page(answer) {
   const ozoneOn = here.base && step.millions >= 1 && !vastOn;
   const baseOzone = ((storeRequirements.includes_ozone || []).find((row) => row.product === "base") || {}).quote || "";
   const cephCheck = ((storeRequirements.includes_ceph || []).find((row) => row.product === "cloud-core") || {}).quote || "";
-  const ozoneNodes = ((storeRequirements.requires_ozone || []).find((row) => row.product === "object-store") || {}).quote || "";
   const cover = vastOn
     ? "VAST. Ozone is not the selected store"
     : ozoneOn
@@ -1996,26 +1995,19 @@ function page(answer) {
     baseOzone && (ozoneOn || !here.base) ? baseOzone : "",
     !here.base && step.millions >= 1 ? "CDP Base is not selected." : "",
     ozoneOn ? "Ceph is the store on the self-support levels. This stop uses Ozone, so the Ceph shelf is not on the bill." : "",
-    !ozoneOn && ozoneNodes ? `${ozoneNodes} is the Cloudera Object Store blueprint, and that blueprint is not selected.` : "",
     here.awc && cephCheck ? `Cloud Core, within Anywhere Cloud, checks its storage cluster with ${cephCheck}.` : "",
     !vastOn && !ozoneOn && step.millions === 0 ? `Ceph uses one Colfax shelf: ${shelf.note} The base price is ${money(shelf.cents)}.` : "",
   ].filter(Boolean).join(" ");
   const objectFigure = vastOn ? "VAST" : ozoneOn ? "Ozone" : step.millions >= 1 ? "Rejected" : money(shelf.cents);
   const storeChoice = storageChoice(step, Number(billedRacks), material, here.dataScience, here.graphAnalysis, here.postTraining, vastOn, here.base);
   const dumText = dumDetail(step, storeChoice, here.vastAllowed && (material === "pb" || material === "2pb"));
-  const vastDetail = material !== "pb" && material !== "2pb"
-    ? "VAST fits at Petabytes."
-    : here.vastAllowed
-      ? "VAST is a step, not a slope. Its price is not in the schedule."
-      : "VAST fits from Petabytes up. It will need to be priced in.";
-  const ddnDetail = here.ddn
-    ? "DDN is selected. Its price is not in the schedule."
-    : "DDN fits at Exabytes.";
+  const vastDetail = "VAST is a step, not a slope. Its price is not in the schedule.";
+  const ddnDetail = "DDN is selected. Its price is not in the schedule.";
   const lineCards = priceRows.filter((row) => row[0] !== "Ceph shelf" && row[0] !== "Inference system");
-  const extensionCards = enterprise ? [
-    { heuristic: "cerebras_step", title: "Cerebras allowance", detail: cerebrasDetail(here.cerebrasAllowed) },
-    { heuristic: "galaxy_step", title: "Galaxy allowance", detail: galaxyDetail(here.galaxyAllowed, true) },
-  ] : [];
+  const extensionCards = [
+    enterprise && here.cerebrasAllowed ? { heuristic: "cerebras_step", title: "Cerebras allowance", detail: cerebrasDetail(true) } : null,
+    enterprise && here.galaxyAllowed ? { heuristic: "galaxy_step", title: "Galaxy allowance", detail: galaxyDetail(true, true) } : null,
+  ].filter(Boolean);
   if (answer.summary) return summaryDocument(step, here);
   if (answer.lineup) return lineupDocument(step, { ...here, lineup: true, lineupTrail: answer.lineupTrail || [] }, fit);
   if (answer.ccu) return ccuDocument(step, here, billedRacks, billedFlow);
@@ -2200,12 +2192,12 @@ function page(answer) {
         <DecisionCard title="Data under management" figure={step.millions === 0 ? "$0" : "Not published"} heuristic="data_under_management">
           <Text>{dumText}</Text>
         </DecisionCard>
-        <DecisionCard title="VAST" figure={here.vastAllowed ? "Selected" : "Not in the schedule"} heuristic="vast_step">
+        {vastOn ? <DecisionCard title="VAST" figure="Not in the schedule" heuristic="vast_step">
           <Text>{vastDetail}</Text>
-        </DecisionCard>
-        <DecisionCard title="DDN" figure={here.ddn ? "Selected" : "Exabytes"} heuristic="ddn_step">
+        </DecisionCard> : null}
+        {here.ddn ? <DecisionCard title="DDN" figure="Not in the schedule" heuristic="ddn_step">
           <Text>{ddnDetail}</Text>
-        </DecisionCard>
+        </DecisionCard> : null}
         {postTrainingDetail ? <DecisionCard title="Post-training" figure={fits(gpus) ? "$0 added" : `${gpus} units`} heuristic="post_training">
           <Text>{postTrainingDetail}</Text>
         </DecisionCard> : null}

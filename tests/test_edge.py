@@ -242,6 +242,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert support.index('title="Object store"') < support.index('title="Data under management"')
     assert support.index('title="Data under management"') < support.index('title="VAST"')
     assert support.index('title="VAST"') < support.index('title="DDN"')
+    assert 'vastOn ? <DecisionCard title="VAST"' in support
+    assert 'here.ddn ? <DecisionCard title="DDN"' in support
     assert 'name="viewport"' in text
     assert 'id="app"' in text
     assert "history.pushState" in text

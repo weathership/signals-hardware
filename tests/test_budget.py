@@ -54,7 +54,8 @@ def test_the_phone_page_uses_the_same_stops() -> None:
     assert "DDN fits at Exabytes." in text
     assert 'disabled={material === "tb"}' in text
     assert "VAST fits at Petabytes." in text
-    assert "priced in" in text
+    assert 'vastOn ? <DecisionCard title="VAST"' in text
+    assert 'here.ddn ? <DecisionCard title="DDN"' in text
     assert "not in the schedule" in text
     assert 'type="range"' not in text
     assert 'max="4"' not in text
