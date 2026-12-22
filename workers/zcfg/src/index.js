@@ -139,6 +139,19 @@ const NAV = `(function () {
   window.addEventListener("popstate", function () {
     go(new URL(location.href), false);
   });
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form || form.id !== "synopsis-form") return;
+    event.preventDefault();
+    var status = document.getElementById("synopsis-status");
+    var email = new FormData(form).get("email");
+    if (status) status.textContent = "Sending the synopsis.";
+    fetch("/synopsis", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email, pathname: form.pathname.value }) }).then(function (res) {
+      return res.json().then(function (body) { return body || {}; });
+    }).then(function (body) {
+      if (status) status.textContent = body.message || "The synopsis was not sent.";
+    }).catch(function () { form.submit(); });
+  });
   snapLineup();
   snapCrumbs();
   askEngine();
@@ -151,7 +164,7 @@ function shell(title, node) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="/kumo.css">
-<style>[data-selection]{display:block;width:100%;max-width:100%;min-width:0}[data-selection] > div{display:flex !important;height:auto !important;min-height:0 !important;width:100% !important;max-width:100% !important;align-items:flex-start !important;overflow:visible !important;white-space:normal !important;font-family:inherit;background:transparent;box-shadow:none}[data-selection] .truncate{min-width:0 !important;flex:1 1 auto !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word;line-height:1.5}[data-selection] button{flex:0 0 auto !important}[data-crumbs]{position:sticky;top:0;z-index:30;margin:0 -1rem 0.75rem;padding:0 1rem;background:var(--color-kumo-canvas)}[data-crumbs] nav{min-height:2.75rem;overflow-x:auto !important;overflow-y:hidden !important;margin-inline-end:0 !important;-webkit-overflow-scrolling:touch;scrollbar-width:none}[data-crumbs] nav > .sm\\:hidden{display:none !important}[data-crumbs] nav > .hidden{display:flex !important;flex-wrap:nowrap;align-items:center;width:max-content;min-width:100%}[data-crumbs] nav a{min-height:2.75rem}[data-crumbs] nav a:first-child{position:sticky;left:0;z-index:1;background:var(--color-kumo-canvas);padding-right:0.25rem}[data-lineup]{display:flex;height:calc(100dvh - 8rem);margin-top:0.75rem;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}[data-lineup]>*{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;box-sizing:border-box}</style>
+<style>[data-selection]{display:block;width:100%;max-width:100%;min-width:0}[data-selection] > div{display:flex !important;height:auto !important;min-height:0 !important;width:100% !important;max-width:100% !important;align-items:flex-start !important;overflow:visible !important;white-space:normal !important;font-family:inherit;background:transparent;box-shadow:none}[data-selection] .truncate{min-width:0 !important;flex:1 1 auto !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word;line-height:1.5}[data-selection] button{flex:0 0 auto !important}[data-crumbs]{position:sticky;top:0;z-index:30;margin:0 -1rem 0.75rem;padding:0 1rem;background:var(--color-kumo-canvas)}[data-crumbs] nav{min-height:2.75rem;overflow-x:auto !important;overflow-y:hidden !important;margin-inline-end:0 !important;-webkit-overflow-scrolling:touch;scrollbar-width:none}[data-crumbs] nav > .sm\\:hidden{display:none !important}[data-crumbs] nav > .hidden{display:flex !important;flex-wrap:nowrap;align-items:center;width:max-content;min-width:100%}[data-crumbs] nav a{min-height:2.75rem}[data-crumbs] nav a:first-child{position:sticky;left:0;z-index:1;background:var(--color-kumo-canvas);padding-right:0.25rem}[data-lineup]{display:flex;height:calc(100dvh - 8rem);margin-top:0.75rem;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}[data-lineup]>*{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;box-sizing:border-box}#synopsis-form input,#synopsis-form button{font:inherit}#synopsis-form input{color:inherit}</style>
 </head><body class="isolate bg-kumo-canvas text-kumo-default"><main id="app" class="mx-auto w-full max-w-lg px-4 pb-16 pt-4 sm:px-6 md:max-w-3xl lg:max-w-6xl lg:px-8">${body}</main><script>${NAV}</script></body></html>`;
 }
 
@@ -744,6 +757,166 @@ const STORE = [
   ["2pb", "Exabytes"],
 ];
 
+function synopsisLines(answer) {
+  const step = budgetOf(answer.budget);
+  const fit = racksFor(step, answer.racks);
+  const plan = projection(answer, step, fit);
+  const lines = [
+    "zcfg quantitative synopsis",
+    selectionProjection(step, answer, answer),
+    "",
+    "Rack region",
+    rack.certified
+      ? `The ontology lists ${rack.units.length} rack units. A yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation.`
+      : "The rack region was not certified.",
+    "The yard is optional. When it is selected, CP-SAT may assign machines only to the free units. HermiT accepts the layout only when that filling is consistent.",
+    `This page adds ${0.5 * Number(fit.racks)} kW for the Rack Unit allowance. That allowance is not the yard's rack units.`,
+    "",
+    "Optimization",
+    plan ? plan.objective : "No allocation row is published for this chart.",
+  ];
+  if (plan) {
+    lines.push(plan.objective_roles.length ? `Roles in the CCU objective: ${plan.objective_roles.join(", ")}.` : "No workload puts a role in the CCU objective.");
+    lines.push(plan.flash ? "Post-training or data science asks for flash." : "Flash is not requested.");
+    lines.push("CCU times 12 equals 2 times cores per socket times sockets, plus allocated GB, times nodes. The solver maximizes that integer on the roles in the objective. Other roles stay at the service floor.");
+    for (const row of plan.roles || []) {
+      if (row.status === "missing") {
+        lines.push(`${row.role} ${row.sku || ""}: missing. ${row.gap || "No processor-class menu is published."}`.replace(/\s+/g, " ").trim());
+        continue;
+      }
+      const mark = row.status === "inferred" ? "Inferred. The legal menu had one value." : "Optimum. CP-SAT chose this value inside the HermiT menu.";
+      lines.push(`${row.role} ${row.sku}: ${row.cores_per_socket} cores per socket, ${row.memory_gb} GB, ${row.nodes} nodes, ${row.sockets} sockets. CCU times 12 is ${row.ccu_times_12}. ${mark}`);
+    }
+  }
+  lines.push("");
+  lines.push("Ontology inference");
+  lines.push("HermiT supplies the processor-class menu for cores, memory modules, and bus speed. A published figure wins over an inference. An inference wins over an estimate. The allocation status above is the result of that menu.");
+  lines.push("A drive bay is a hot-swap receptacle. An M.2 position is a slot. A DIMM socket and a PCIe slot are slots. Those classes are disjoint.");
+  return lines;
+}
+
+function wrapSynopsis(text) {
+  const words = String(text || "").replace(/[^\x20-\x7E]/g, " ").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (next.length > 90) {
+      if (line) lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+function pdfBytes(paragraphs) {
+  const lines = paragraphs.flatMap((paragraph) => wrapSynopsis(paragraph));
+  const pages = [];
+  for (let index = 0; index < lines.length; index += 48) pages.push(lines.slice(index, index + 48));
+  const objects = [];
+  const add = (body) => {
+    objects.push(body);
+    return objects.length;
+  };
+  const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const pageIds = pages.map((pageLines) => {
+    const commands = ["BT", "/F1 10 Tf", "54 750 Td", "14 TL"];
+    pageLines.forEach((line, index) => {
+      const safe = line.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+      if (index) commands.push("T*");
+      commands.push(`(${safe}) Tj`);
+    });
+    commands.push("ET");
+    const stream = commands.join("\n");
+    const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    return add(`<< /Type /Page /Parent PAGES /MediaBox [0 0 612 792] /Contents ${content} 0 R /Resources << /Font << /F1 ${font} 0 R >> >> >>`);
+  });
+  const pagesId = add(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`);
+  const catalog = add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+  let body = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const object of objects) {
+    offsets.push(body.length);
+    body += `${offsets.length - 1} 0 obj\n${object.replace("PAGES", `${pagesId} 0 R`)}\nendobj\n`;
+  }
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let index = 1; index < offsets.length; index += 1) body += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new TextEncoder().encode(body);
+}
+
+function bytesToBase64(bytes) {
+  let text = "";
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    text += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  }
+  return btoa(text);
+}
+
+async function synopsisResponse(request, env) {
+  const json = (request.headers.get("content-type") || "").includes("application/json");
+  let email = "";
+  let pathname = "/";
+  if (json) {
+    let body = {};
+    try { body = await request.json(); } catch (err) { body = {}; }
+    email = String(body.email || "");
+    pathname = typeof body.pathname === "string" && body.pathname.startsWith("/") ? body.pathname : "/";
+  } else {
+    const fields = await request.formData();
+    email = String(fields.get("email") || "");
+    const posted = String(fields.get("pathname") || "");
+    pathname = posted.startsWith("/") ? posted : "/";
+  }
+  const reply = (status, message) => {
+    if (json) return new Response(JSON.stringify({ ok: status < 400, message }), { status, headers: { "content-type": "application/json" } });
+    const back = pathname.startsWith("/") && !pathname.includes("?") ? pathname : "/";
+    return new Response(`<!DOCTYPE html><html lang="en"><body><p>${message}</p><p><a href="${back}">Back to the configuration</a></p></body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+  };
+  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) || email.length > 254) {
+    return reply(400, "Enter an email address.");
+  }
+  const answer = pathname === "/" ? stateFromPath("/self-support") : stateFromPath(pathname);
+  if (pathname !== "/" && pathFor(answer) !== pathname) return reply(404, "That configuration was not found.");
+  const pdf = pdfBytes(synopsisLines(answer));
+  if (!env || !env.EMAIL || typeof env.EMAIL.send !== "function") {
+    return reply(503, "The synopsis was built. Mail is not configured on this worker.");
+  }
+  const boundary = "zcfg-synopsis";
+  const raw = [
+    "From: zcfg <zcfg@zndx.org>",
+    `To: ${email}`,
+    "Subject: zcfg quantitative synopsis",
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "The quantitative synopsis for this configuration is attached.",
+    `--${boundary}`,
+    "Content-Type: application/pdf",
+    "Content-Transfer-Encoding: base64",
+    'Content-Disposition: attachment; filename="zcfg-synopsis.pdf"',
+    "",
+    bytesToBase64(pdf),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  try {
+    const { EmailMessage } = await import("cloudflare:email");
+    await env.EMAIL.send(new EmailMessage("zcfg@zndx.org", email, raw));
+  } catch (err) {
+    return reply(502, "The synopsis was built. The message was not sent.");
+  }
+  return reply(200, "The synopsis was sent.");
+}
+
 async function estimateResponse(request, env) {
   let body = {};
   try {
@@ -816,6 +989,9 @@ export default {
     }
     if (url.pathname === "/estimate" && request.method === "POST") {
       return estimateResponse(request, env);
+    }
+    if (url.pathname === "/synopsis" && request.method === "POST") {
+      return synopsisResponse(request, env);
     }
     if (url.search) {
       return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -1726,8 +1902,9 @@ function page(answer) {
     <ConfigurationCrumbs here={here} step={step} />
     <Brand />
     <Text variant="heading" size="lg" as="h1">{step.title}</Text>
-    <div className="mt-4 grid grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-6">
-      <LayerCard className="p-4 md:col-span-2 lg:col-span-4">
+    <div className="mt-4 grid gap-3 md:gap-4">
+      <Grid variant="2-1" gap="base">
+      <LayerCard className="p-4">
         <Text as="h2" bold>Software budget</Text>
         <div className="grid grid-cols-7 gap-1" aria-label="Fibonacci software budget">
           {budgetChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} title={choice.title} fill>{choice.label}</ChoiceLink>)}
@@ -1780,13 +1957,14 @@ function page(answer) {
           <ClipboardText text={projection} className="w-full max-w-full" labels={{ copyAction: "Copy to clipboard" }} />
         </div>
       </LayerCard>
-      <LayerCard className="p-4 lg:col-span-2">
+      <LayerCard className="p-4">
         <Text as="h2" bold>Budgeted racks</Text>
         <div className="grid grid-cols-3 gap-1" aria-label="Budgeted racks">
           {rackChoices.map((choice) => <ChoiceLink key={choice.href} href={choice.href} on={choice.on} fill>{choice.label}</ChoiceLink>)}
         </div>
       </LayerCard>
-      <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
+      </Grid>
+      <LayerCard className="p-4">
         <svg className="mx-auto block h-auto w-full max-w-lg" viewBox="0 0 320 96" role="img" aria-label={`Container for the selected racks${dark.length ? `, plus ${dark.length} dark ${dark.length === 1 ? "rack" : "racks"} for capacity not yet configured` : ""}`}>
           <rect x="8" y="18" width="304" height="64" rx="6" fill="#2a3140" stroke="#e5e8ec" strokeWidth="3" />
           {[1, 2, 3].map((count) => <rect key={count} x={20 + (count - 1) * 36} y="28" width="24" height="44" rx="2" fill={count <= Number(billedRacks) ? "#96a2fc" : "#1b212b"} />)}
@@ -1809,7 +1987,7 @@ function page(answer) {
         {fit.note ? <Text>{fit.note}</Text> : null}
         {dark.length ? <Text>One dark rack for each stop from 2 million through this one. That capacity is not configured yet. {shares.length ? `${Number.isInteger(selectedShares) ? selectedShares : selectedShares.toFixed(1)} of ${shares.length} unbudgeted options fill ${Number.isInteger(extraFill) ? extraFill : extraFill.toFixed(1)} of ${dark.length} extra racks. Liqid at ${GPU_STOPS[GPU_STOPS.length - 1]} GPUs and CXL at ${CXL_STOPS[CXL_STOPS.length - 1]}, with every other available option on, fills them. A share can be part of a rack. This does not change the power.` : ""}</Text> : null}
       </LayerCard>
-      <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
+      <LayerCard className="p-4">
         <Text as="h2" bold>Composable</Text>
         <div className="flex flex-wrap gap-2" aria-label="Liqid">
           <ChoiceLink href={liqidChoice.href} on={liqidChoice.on}>{liqidChoice.label}</ChoiceLink>
@@ -1832,7 +2010,8 @@ function page(answer) {
         <Text>{here.liqid ? composableLabel : "Liqid composes GPUs and CXL memory onto servers. Turn it on to size them."}</Text>
         <Text>GPU stops are the UltraStack card. The kilowatts are that card's estimate. CXL height is the published SmartStack rack for 10, 20, or 40. The chassis power is a range, so this heuristic does not add watts.</Text>
       </LayerCard>
-      <LayerCard className="p-4 lg:col-span-3">
+      <Grid variant="1-2-4up" gap="base">
+      <LayerCard className="p-4">
         <Text as="h2" bold>Workstation</Text>
         <div className="flex flex-wrap gap-2">
           <ChoiceLink href={workstationChoice.href} on={workstationChoice.on}>{workstationChoice.label}</ChoiceLink>
@@ -1853,23 +2032,16 @@ function page(answer) {
           <LinkButton href={summaryHref} variant="secondary" className="shrink-0">Summary</LinkButton>
         </div>
       </LayerCard>
-      <LayerCard className="p-4 md:col-span-2 lg:col-span-6">
-        <Text as="h2" bold>Massed Compute</Text>
-        <Text>Hourly capacity with machines free at the last read. One GPU at a time. The monthly total does not include it yet.</Text>
-        <div className="flex flex-wrap gap-2">
-          {MASSED.map(([slug, label, cents]) => <ChoiceLink key={slug} href={pathFor({ ...here, massed: here.massed === slug ? "" : slug })} on={here.massed === slug}>{label} {massedHourly(cents)}</ChoiceLink>)}
-        </div>
-      </LayerCard>
-      <LayerCard className="p-4 lg:col-span-3">
+      <LayerCard className="p-4">
         <Text as="h2" bold>Tradeoffs</Text>
         {tradeoffs.map((row) => <Text key={row.heuristic}>{row.detail}</Text>)}
       </LayerCard>
-      <LayerCard className="p-4 lg:col-span-3">
+      <LayerCard className="p-4">
         <Text as="h2" bold>Hardware</Text>
         <Text><Badge>{money(publishedCents)}</Badge> published. CPU cluster, {billedRacks} {billedRacks === "1" ? "rack" : "racks"}.{gpus ? " Inference system." : " The Liqid card is not on this stop."}</Text>
         {priceRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1] == null ? "not published" : money(row[1])}. {row[2]}</Text>)}
       </LayerCard>
-      <LayerCard className="p-4 lg:col-span-3">
+      <LayerCard className="p-4">
         <Text as="h2" bold>Software</Text>
         <Text>Separate from the hardware. Annual subscription.</Text>
         {softwareRows.map((row) => <Text key={row[0]}><strong>{row[0]}</strong> {row[1]}. {row[2]}</Text>)}
@@ -1877,10 +2049,28 @@ function page(answer) {
           <LinkButton href={pathFor({ ...here, ccu: true })} variant="secondary" className="shrink-0">Software rates</LinkButton>
         </div>
       </LayerCard>
-      <div className="md:col-span-2 lg:col-span-6">
+      </Grid>
+      <LayerCard className="p-4">
+        <Text as="h2" bold>Massed Compute</Text>
+        <Text>Hourly capacity with machines free at the last read. One GPU at a time. The monthly total does not include it yet.</Text>
+        <div className="flex flex-wrap gap-2">
+          {MASSED.map(([slug, label, cents]) => <ChoiceLink key={slug} href={pathFor({ ...here, massed: here.massed === slug ? "" : slug })} on={here.massed === slug}>{label} {massedHourly(cents)}</ChoiceLink>)}
+        </div>
+      </LayerCard>
+      <div>
         <Text>HVAC is {Math.round((power.watts / 1000 + rsl) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> adds {rsl} kW. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
         <Text>{rack.certified ? `The ontology lists ${rack.units.length} rack units. A Rolling Stock yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation.` : "The rack region was not certified."}</Text>
         <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. Standard storage is Ceph or Ozone.</Text>
+        <form id="synopsis-form" className="mt-4" action="/synopsis" method="post">
+          <Text as="h2" bold>Quantitative synopsis</Text>
+          <Text>Email a PDF of the math for this configuration. It includes the allocation objective, the ontology inference for each role, and the certified rack region.</Text>
+          <input type="hidden" name="pathname" value={pathFor(here)} />
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input type="email" name="email" required autoComplete="email" placeholder="Email" aria-label="Email" className="min-h-11 w-full rounded-md border border-kumo-line bg-transparent px-3" />
+            <button type="submit" className="min-h-11 shrink-0 rounded-md bg-kumo-brand px-4 text-kumo-on-brand">Email the PDF</button>
+          </div>
+          <Text id="synopsis-status"></Text>
+        </form>
         <div className="mt-4">
           <LinkButton href={pathFor({ ...here, lineup: true })} variant="primary">Inventory lineup</LinkButton>
         </div>

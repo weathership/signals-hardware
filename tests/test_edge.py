@@ -83,7 +83,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "The work" not in text
     assert "Computational chemistry" not in text
     assert "on-prem object storage" not in text
-    assert "<form" not in text
+    assert text.count("<form") == 1
     assert "Terabytes" in text
     assert "Petabytes" in text
     assert "Exabytes" in text
@@ -135,6 +135,11 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "chassis.json" in text
     assert "rack.json" in text
     assert "HermiT certified that reservation." in text
+    assert 'variant="2-1"' in text
+    assert 'variant="1-2-4up"' in text
+    assert 'id="synopsis-form"' in text
+    assert 'action="/synopsis"' in text
+    assert "CCU times 12" in text
     assert "software.json" in text
     assert "Not on the hardware bill." in text
     assert "scroll-snap-stop:always" in text
@@ -195,11 +200,12 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "max-w-lg" in text
     assert "md:max-w-3xl" in text
     assert "lg:max-w-6xl" in text
-    assert "lg:grid-cols-6" in text
-    assert "lg:col-span-4" in text
+    assert 'variant="2-1"' in text
+    assert 'variant="1-2-4up"' in text
+    assert "lg:grid-cols-6" not in text
+    assert "lg:col-span-4" not in text
     assert "grid-cols-7" in text
     assert "flex-nowrap" in text
-    assert "md:grid-cols-2" in text
     assert 'count === 1 ? "rack" : "racks"' in text
     assert "HVAC" in text
     assert "VAST" in text
