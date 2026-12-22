@@ -2191,7 +2191,7 @@ function page(answer) {
           <ChoiceLink href={deploymentChoice("neo-cloud").href} on={deploymentChoice("neo-cloud").on}>Neo-Cloud</ChoiceLink>
         </div>
         <Text as="h2" bold>Models</Text>
-        <Text>Open-weight models from the Hugging Face Hub. A selected model stays off the bill.</Text>
+        <Text>Vendor collections from the Hugging Face Hub. A selected collection stays off the bill.</Text>
         <Text as="h3" bold>Nvidia</Text>
         <div className="flex flex-wrap gap-2" aria-label="Nvidia">
           {((openWeights.providers.find((row) => row.slug === "nvidia") || {}).models || []).map((model) => <ChoiceLink key={model.token} href={modelChoice("nvidia", model.token).href} on={modelChoice("nvidia", model.token).on}>{model.label}</ChoiceLink>)}
