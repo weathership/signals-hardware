@@ -500,7 +500,6 @@ def settings_page(
     error: str = "",
     auth: dict | None = None,
     visits: list[dict] | None = None,
-    synopsis: list[dict] | None = None,
     *,
     show_visits: bool = False,
 ) -> bytes:
@@ -542,7 +541,7 @@ def settings_page(
                 "authentication",
                 "Authentication",
                 "Who may open the public site.",
-                _authentication(auth or {}, visits if show_visits else None, show_visits, synopsis if show_visits else None),
+                _authentication(auth or {}, visits if show_visits else None, show_visits),
             ),
             ("map", "Map", "Light and dark styles for this browser.", _map_styles()),
             ("cards", "Card types", "Which events this peer shows.", card_form),
@@ -572,7 +571,7 @@ def _map_styles() -> str:
     )
 
 
-def _authentication(auth: dict, visits: list[dict] | None = None, show_visits: bool = False, synopsis: list[dict] | None = None) -> str:
+def _authentication(auth: dict, visits: list[dict] | None = None, show_visits: bool = False) -> str:
     from signals_hardware.kumo import button, field, secret_input, switch, tabs, text_input
 
     provider = auth.get("provider") or "github"
@@ -619,20 +618,36 @@ def _authentication(auth: dict, visits: list[dict] | None = None, show_visits: b
         + button("Save authentication")
         + "</form>"
         + _sign_in_script()
-        + (_synopsis_requests(synopsis) if show_visits else "")
+        + (_synopsis_requests(visits) if show_visits else "")
         + (_accounts(visits) if show_visits else "")
     )
     return body
 
 
-def _synopsis_requests(events: list[dict] | None) -> str:
+def _synopsis_requests(visits: list[dict] | None) -> str:
     from html import escape
 
     from signals_hardware.catalog.zcfg_auth import synopsis_tally
 
     heading = "<h3>Synopsis requests</h3>"
-    if events is None:
+    if visits is None:
         return f'<section class="auth-accounts">{heading}<p>Synopsis requests could not be read.</p></section>'
+    events = []
+    for visit in visits:
+        visitor = ""
+        if visit.get("visid_high") is not None and visit.get("visid_low") is not None:
+            visitor = f"{visit['visid_high']}.{visit['visid_low']}"
+        for page in visit.get("pages") or []:
+            if page.get("event") != "synopsis":
+                continue
+            events.append({
+                "at": page.get("at") or "",
+                "outcome": page.get("outcome") or "",
+                "path": page.get("path") or "",
+                "login": visit.get("login") or "",
+                "visit_num": visit.get("visit_num") or "",
+                "visitor": visitor,
+            })
     counts = synopsis_tally(events)
     if not counts["total"]:
         return f'<section class="auth-accounts">{heading}<p>No synopsis has been requested.</p></section>'
@@ -648,7 +663,12 @@ def _synopsis_requests(events: list[dict] | None) -> str:
     parts = [f"{counts[key]} {label}" for key, label in labels if counts[key]]
     latest = []
     for event in events[:8]:
-        latest.append(f"<li>{escape(event.get('at') or '')} {escape(event.get('outcome') or '')} {escape(event.get('path') or '')}</li>")
+        latest.append(
+            f"<li>{escape(str(event.get('at') or ''))} {escape(str(event.get('outcome') or ''))} "
+            f"visit {escape(str(event.get('visit_num') or ''))} "
+            f"visitor {escape(str(event.get('visitor') or ''))} "
+            f"{escape(str(event.get('path') or ''))}</li>"
+        )
     return (
         '<section class="auth-accounts">'
         f"{heading}<p>{counts['total']} requests. {escape('. '.join(parts))}.</p>"

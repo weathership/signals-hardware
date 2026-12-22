@@ -451,28 +451,47 @@ def test_a_sealed_session_opens_only_with_the_peer_key() -> None:
     assert "Signed in as" not in page
 
 
-def test_a_synopsis_event_counts_the_outcome_and_drops_an_address() -> None:
+def test_a_synopsis_hit_stays_on_the_same_visit_as_the_click_stream() -> None:
     from signals_hardware.catalog.cards import seed_types, settings_page
-    from signals_hardware.catalog.zcfg_auth import list_synopsis, synopsis_tally
+    from signals_hardware.catalog.zcfg_auth import sessions_from_hits, synopsis_tally
 
-    kept = {"v": 1, "at": "2026-12-22T12:00:00Z", "outcome": "not_onboarded", "path": "/1m/racks/2"}
-    leaked = {"v": 1, "at": "2026-12-22T12:01:00Z", "outcome": "sent", "path": "/1m", "email": "person@example.com"}
-
-    def reader(method, url, token):
-        assert method == "GET"
-        if "prefix=synopsis%2F" in url:
-            return {"result": [{"name": "synopsis/one"}, {"name": "synopsis/two"}]}
-        if url.endswith("/values/synopsis%2Fone"):
-            return kept
-        if url.endswith("/values/synopsis%2Ftwo"):
-            return leaked
-        raise AssertionError(url)
-
-    found = list_synopsis(request=reader, token="test-token", account="account")
-    assert found == [{"at": kept["at"], "outcome": "not_onboarded", "path": "/1m/racks/2"}]
-    assert synopsis_tally(found)["not_onboarded"] == 1
-    assert synopsis_tally(found)["total"] == 1
-    page = settings_page(seed_types(), auth=view({}), visits=[], synopsis=found, show_visits=True).decode()
-    assert "Synopsis requests" in page
-    assert "1 not onboarded" in page
-    assert "person@example.com" not in page
+    page_hit = {
+        "login": "octocat",
+        "provider": "github",
+        "path": "/1m/racks/2",
+        "client": "browser",
+        "agent": "Safari",
+        "at": "2026-12-22T12:00:00Z",
+        "sign_in": False,
+        "visid_high": 11,
+        "visid_low": 22,
+        "visit_num": 4,
+        "visit_page_num": 3,
+        "visit_start": 1_766_400_000,
+    }
+    form_hit = {
+        **page_hit,
+        "at": "2026-12-22T12:00:05Z",
+        "visit_page_num": 4,
+        "event": "synopsis",
+        "outcome": "not_onboarded",
+    }
+    other_visit = {**page_hit, "visit_num": 5, "visit_page_num": 1, "at": "2026-12-22T13:00:00Z", "path": "/2m"}
+    visits = sessions_from_hits([page_hit, form_hit, other_visit])
+    assert len(visits) == 2
+    same = next(row for row in visits if row["visit_num"] == 4)
+    assert same["visid_high"] == 11 and same["visid_low"] == 22
+    assert [page["path"] for page in same["pages"]] == ["/1m/racks/2", "/1m/racks/2"]
+    assert same["pages"][1]["event"] == "synopsis"
+    assert same["pages"][1]["outcome"] == "not_onboarded"
+    events = []
+    for visit in visits:
+        for page in visit["pages"]:
+            if page.get("event") == "synopsis":
+                events.append({"outcome": page["outcome"]})
+    assert synopsis_tally(events)["not_onboarded"] == 1
+    shown = settings_page(seed_types(), auth=view({}), visits=visits, show_visits=True).decode()
+    assert "Synopsis requests" in shown
+    assert "1 not onboarded" in shown
+    assert "visit 4" in shown
+    assert "visitor 11.22" in shown

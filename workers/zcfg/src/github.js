@@ -17,6 +17,11 @@ const STATE = "zcfg_oauth_state";
 const WEEK = 7 * 24 * 60 * 60;
 const HIT = "hit/";
 const HIT_KEY = "hit-key";
+const VID = "zcfg_vid";
+const VISIT = "zcfg_visit";
+const VISIT_GAP = 30 * 60;
+const VISITOR_AGE = 2 * 365 * 24 * 60 * 60;
+const stamps = new WeakMap();
 
 export async function gate(request, env) {
   const url = new URL(request.url);
@@ -28,8 +33,23 @@ export async function gate(request, env) {
   if (url.pathname === "/logout") return end();
   const login = app ? await sessionLogin(request, app.session_secret) : "";
   if (!login) return loginRequired(Boolean(app));
-  await remember(env, app, login, url.pathname, request, false);
+  // The form records one hit after it knows the outcome. Counting it here
+  // would split that hit from the visit it belongs to.
+  if (url.pathname !== "/synopsis") stamps.set(request, await remember(env, app, login, url.pathname, request, false));
   return null;
+}
+
+export function takeStamp(request) {
+  const cookies = stamps.get(request) || [];
+  stamps.delete(request);
+  return cookies;
+}
+
+export async function recordSynopsis(request, env, path, outcome) {
+  const app = await loadApp(env);
+  const login = app ? await sessionLogin(request, app.session_secret) : "";
+  if (!login) return [];
+  return remember(env, app, login, path, request, false, { ev: "synopsis", oc: outcome });
 }
 
 async function loadApp(env) {
@@ -174,16 +194,12 @@ async function finish(request, app, env) {
   const exp = Math.floor(Date.now() / 1000) + WEEK;
   const mac = await sign(`${exp}.${login}`, app.session_secret);
   const next = safeNext(decodeURIComponent(encodedNext || "/"));
-  await remember(env, app, login, next, request, true);
-  return new Response(null, {
-    status: 302,
-    headers: [
-      ["location", next],
-      ["set-cookie", cookie(SESSION, `${exp}.${login}.${mac}`, WEEK)],
-      ["set-cookie", cookie(STATE, "", 0)],
-      ["cache-control", "no-store"],
-    ],
-  });
+  const stamped = await remember(env, app, login, next, request, true);
+  const headers = new Headers({ location: next, "cache-control": "no-store" });
+  headers.append("set-cookie", cookie(SESSION, `${exp}.${login}.${mac}`, WEEK));
+  headers.append("set-cookie", cookie(STATE, "", 0));
+  for (const item of stamped || []) headers.append("set-cookie", item);
+  return new Response(null, { status: 302, headers });
 }
 
 function end() {
@@ -193,11 +209,41 @@ function end() {
   });
 }
 
-async function remember(env, app, login, path, request, signIn) {
-  if (!env || !env.GITHUB || !login) return;
+function clickIdentity(request) {
+  // Adobe Analytics data-feed columns, without an Adobe collection endpoint.
+  // visid_high and visid_low are the visitor. visit_num, visit_page_num, and
+  // visit_start_time_gmt are the visit. A quiet 30 minutes starts the next one.
+  const now = Math.floor(Date.now() / 1000);
+  let [vh, vl] = readCookie(request, VID).split(".").map((part) => Number(part));
+  if (!Number.isInteger(vh) || vh < 0 || vh > 0xffffffff || !Number.isInteger(vl) || vl < 0 || vl > 0xffffffff) {
+    const buf = new Uint32Array(2);
+    crypto.getRandomValues(buf);
+    vh = buf[0];
+    vl = buf[1];
+  }
+  let [vn, vs, pn] = readCookie(request, VISIT).split(".").map((part) => Number(part));
+  const continued = Number.isInteger(vn) && vn >= 1 && Number.isInteger(vs) && Number.isInteger(pn) && now - vs < VISIT_GAP;
+  if (!continued) {
+    vn = Number.isInteger(vn) && vn >= 1 ? vn + 1 : 1;
+    pn = 1;
+  } else {
+    pn += 1;
+  }
+  return {
+    vh, vl, vn, pn, vs: now,
+    cookies: [
+      cookie(VID, `${vh}.${vl}`, VISITOR_AGE),
+      cookie(VISIT, `${vn}.${now}.${pn}`, VISIT_GAP),
+    ],
+  };
+}
+
+async function remember(env, app, login, path, request, signIn, extra) {
+  const ids = clickIdentity(request);
+  if (!env || !env.GITHUB || !login) return ids.cookies;
   const page = pagePath(path);
-  if (!page) return;
-  const agent = cleanAgent(request.headers.get("user-agent") || "").slice(0, 120);
+  if (!page) return ids.cookies;
+  const agent = cleanAgent(request.headers.get("user-agent") || "").slice(0, 80);
   const hit = {
     login,
     provider: app && app.provider === "fusionauth" ? "fusionauth" : "github",
@@ -206,17 +252,31 @@ async function remember(env, app, login, path, request, signIn) {
     agent,
     at: new Date().toISOString(),
     sign_in: Boolean(signIn),
+    vh: ids.vh,
+    vl: ids.vl,
+    vn: ids.vn,
+    pn: ids.pn,
+    vs: ids.vs,
   };
+  if (extra && extra.ev === "synopsis" && /^[a-z_]{1,32}$/.test(extra.oc || "")) {
+    hit.ev = "synopsis";
+    hit.oc = extra.oc;
+  }
   try {
     const key = await hitPublicKey(env);
-    if (!key) return;
-    const plain = new TextEncoder().encode(JSON.stringify(hit));
-    if (plain.length > 400) return;
+    if (!key) return ids.cookies;
+    let plain = new TextEncoder().encode(JSON.stringify(hit));
+    if (plain.length > 400) {
+      hit.agent = "";
+      plain = new TextEncoder().encode(JSON.stringify(hit));
+    }
+    if (plain.length > 400) return ids.cookies;
     const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, plain));
     await env.GITHUB.put(`${HIT}${crypto.randomUUID()}`, JSON.stringify({ v: 1, ct: bytesToBase64(sealed) }));
   } catch {
     // The page still opens when the hit cannot be sealed.
   }
+  return ids.cookies;
 }
 
 async function hitPublicKey(env) {

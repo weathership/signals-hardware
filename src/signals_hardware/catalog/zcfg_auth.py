@@ -347,12 +347,21 @@ def seal_hit(record: dict, hit: dict) -> dict:
 
 
 def sessions_from_hits(hits: list[dict]) -> list[dict]:
-    """Group hits into visits. A quiet gap of 30 minutes starts another visit."""
-    by_login: dict[str, list[dict]] = {}
+    """Group hits into visits.
+
+    Hits that carry the data-feed visit number stay on that visit. Older hits
+    without one still break after 30 quiet minutes.
+    """
+    numbered: dict[tuple, list[dict]] = {}
+    legacy: dict[str, list[dict]] = {}
     for hit in hits:
-        by_login.setdefault(hit["login"], []).append(hit)
-    sessions = []
-    for login, rows in by_login.items():
+        if hit.get("visit_num"):
+            key = (hit["login"], hit.get("visid_high"), hit.get("visid_low"), hit["visit_num"])
+            numbered.setdefault(key, []).append(hit)
+        else:
+            legacy.setdefault(hit["login"], []).append(hit)
+    sessions = [_session(login, rows) for (login, _high, _low, _num), rows in numbered.items()]
+    for login, rows in legacy.items():
         rows.sort(key=lambda item: item.get("at") or "")
         current: list[dict] = []
         previous = None
@@ -634,15 +643,25 @@ def _openssl(args: list[str], payload: bytes, private_pem: str = "", public: boo
 
 
 def _compact_hit(hit: dict) -> dict:
-    return {
+    compact = {
         "login": str(hit.get("login") or "")[:64],
         "provider": "fusionauth" if hit.get("provider") == "fusionauth" else "github",
         "path": str(hit.get("path") or "")[:120],
         "client": _client(hit.get("client")),
-        "agent": _agent(hit.get("agent"))[:120],
+        "agent": _agent(hit.get("agent"))[:80],
         "at": str(hit.get("at") or ""),
         "sign_in": bool(hit.get("sign_in") or hit.get("signIn")),
     }
+    for source, target in (("visid_high", "vh"), ("visid_low", "vl"), ("visit_num", "vn"), ("visit_page_num", "pn"), ("visit_start", "vs")):
+        number = _u32(hit.get(source) if source in hit else hit.get(target))
+        if number is not None:
+            compact[target] = number
+    if hit.get("event") == "synopsis" or hit.get("ev") == "synopsis":
+        compact["ev"] = "synopsis"
+        outcome = str(hit.get("outcome") or hit.get("oc") or "")
+        if re.fullmatch(r"[a-z_]{1,32}", outcome):
+            compact["oc"] = outcome
+    return compact
 
 
 def _shape_hit(raw: dict) -> dict | None:
@@ -655,7 +674,7 @@ def _shape_hit(raw: dict) -> dict | None:
     at = str(raw.get("at") or "")
     if not _stamp(at):
         return None
-    return {
+    shaped = {
         "login": login,
         "provider": "fusionauth" if raw.get("provider") == "fusionauth" else "github",
         "path": path or "/",
@@ -664,15 +683,48 @@ def _shape_hit(raw: dict) -> dict | None:
         "at": at,
         "sign_in": bool(raw.get("sign_in")),
     }
+    # Public Adobe Analytics data-feed columns. visid_* is the visitor.
+    # visit_num is the visit. event_list marks a synopsis submit on that hit.
+    for source, target in (("vh", "visid_high"), ("vl", "visid_low"), ("vn", "visit_num"), ("pn", "visit_page_num"), ("vs", "visit_start")):
+        number = _u32(raw.get(source))
+        if number is not None:
+            shaped[target] = number
+    if raw.get("ev") == "synopsis":
+        shaped["event"] = "synopsis"
+        outcome = str(raw.get("oc") or "")
+        if re.fullmatch(r"[a-z_]{1,32}", outcome):
+            shaped["outcome"] = outcome
+    return shaped
+
+
+def _u32(value) -> int | None:
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    if 0 <= number <= 0xFFFFFFFF:
+        return number
+    return None
 
 
 def _session(login: str, hits: list[dict]) -> dict:
-    pages = [{"path": hit["path"], "at": _stamp(hit.get("at")), "client": hit["client"]} for hit in hits]
+    hits = sorted(hits, key=lambda item: (item.get("visit_page_num") or 0, item.get("at") or ""))
+    pages = []
+    for hit in hits:
+        page = {"path": hit["path"], "at": _stamp(hit.get("at")), "client": hit["client"]}
+        if hit.get("event") == "synopsis":
+            page["event"] = "synopsis"
+            page["outcome"] = hit.get("outcome") or ""
+        pages.append(page)
+    first = hits[0]
     return {
         "login": login,
         "provider": hits[-1]["provider"],
         "client": hits[-1]["client"],
         "agent": hits[-1]["agent"],
+        "visid_high": first.get("visid_high"),
+        "visid_low": first.get("visid_low"),
+        "visit_num": first.get("visit_num"),
         "started": _stamp(hits[0].get("at")),
         "last_seen": _stamp(hits[-1].get("at")),
         "sign_ins": sum(1 for hit in hits if hit.get("sign_in")),

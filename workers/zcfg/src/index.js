@@ -4,7 +4,7 @@
 import React from "react";
 import { renderToString } from "react-dom/server.edge";
 import { Badge, Breadcrumbs, ClipboardText, Grid, LayerCard, Link, LinkButton, Meter, Text } from "@cloudflare/kumo";
-import { gate } from "./github.js";
+import { gate, recordSynopsis, takeStamp } from "./github.js";
 import envelopes from "./envelopes.json" with { type: "json" };
 import charts from "./charts.json" with { type: "json" };
 import chassis from "./chassis.json" with { type: "json" };
@@ -865,10 +865,12 @@ async function synopsisResponse(request, env) {
     pathname = posted.startsWith("/") ? posted : "/";
   }
   const reply = async (status, message, outcome) => {
-    await noteSynopsis(env, outcome, pathname);
-    if (json) return new Response(JSON.stringify({ ok: status < 400, message }), { status, headers: { "content-type": "application/json" } });
+    const cookies = await recordSynopsis(request, env, pathname, outcome);
+    const headers = new Headers({ "content-type": json ? "application/json" : "text/html; charset=utf-8" });
+    for (const item of cookies || []) headers.append("set-cookie", item);
+    if (json) return new Response(JSON.stringify({ ok: status < 400, message }), { status, headers });
     const back = pathname.startsWith("/") && !pathname.includes("?") ? pathname : "/";
-    return new Response(`<!DOCTYPE html><html lang="en"><body><p>${message}</p><p><a href="${back}">Back to the configuration</a></p></body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+    return new Response(`<!DOCTYPE html><html lang="en"><body><p>${message}</p><p><a href="${back}">Back to the configuration</a></p></body></html>`, { status, headers });
   };
   if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) || email.length > 254) {
     return reply(400, "Enter an email address.", "invalid");
@@ -903,21 +905,6 @@ async function synopsisResponse(request, env) {
     return reply(502, "The synopsis was built. The message was not sent.", "failed");
   }
   return reply(200, "The synopsis was sent.", "sent");
-}
-
-async function noteSynopsis(env, outcome, path) {
-  if (!env || !env.GITHUB || typeof env.GITHUB.put !== "function" || !outcome) return;
-  const event = {
-    v: 1,
-    at: new Date().toISOString(),
-    outcome: String(outcome).slice(0, 32),
-    path: String(path || "/").split("?")[0].slice(0, 240),
-  };
-  try {
-    await env.GITHUB.put(`synopsis/${crypto.randomUUID()}`, JSON.stringify(event));
-  } catch (err) {
-    // The form still answers when the event cannot be stored.
-  }
 }
 
 async function estimateResponse(request, env) {
@@ -986,26 +973,30 @@ export default {
   async fetch(request, env) {
     const denied = await gate(request, env);
     if (denied) return denied;
+    const stamp = (response) => {
+      for (const item of takeStamp(request)) response.headers.append("set-cookie", item);
+      return response;
+    };
     const url = new URL(request.url);
     if (url.pathname === "/kumo.css") {
-      return new Response(kumoCss, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=86400" } });
+      return stamp(new Response(kumoCss, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=86400" } }));
     }
     if (url.pathname === "/estimate" && request.method === "POST") {
-      return estimateResponse(request, env);
+      return stamp(await estimateResponse(request, env));
     }
     if (url.pathname === "/synopsis" && request.method === "POST") {
       return synopsisResponse(request, env);
     }
     if (url.search) {
-      return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      return stamp(new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } }));
     }
     const answer = url.pathname === "/" ? stateFromPath("/self-support") : stateFromPath(url.pathname);
     if (url.pathname !== "/" && pathFor(answer) !== url.pathname) {
-      return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      return stamp(new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } }));
     }
-    return new Response(page(answer), {
+    return stamp(new Response(page(answer), {
       headers: { "content-type": "text/html; charset=utf-8" },
-    });
+    }));
   },
 };
 
