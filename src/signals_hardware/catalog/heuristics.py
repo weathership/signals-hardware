@@ -32,7 +32,6 @@ from signals_hardware.catalog.extensions import (
     cerebras_detail,
     dram_units,
     galaxy_detail,
-    galaxy_units,
     sram_units,
 )
 from signals_hardware.catalog.small_inference import (
@@ -263,7 +262,8 @@ def evaluate(snapshot: Snapshot) -> tuple[Firing, ...]:
     )
     galaxy_on = bool(snapshot.galaxy_allowed) and unlocked
     cerebras_on = bool(snapshot.cerebras_allowed) and unlocked
-    counted = galaxy_units() if unlocked else 0
+    # The heuristic records the memory fit. The solver places the systems.
+    counted = 0
     if not unlocked:
         galaxy_sig, cerebras_sig = "galaxy:below", "cerebras:below"
     else:

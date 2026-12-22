@@ -38,8 +38,10 @@ def test_extensions_stay_off_the_bill_until_inference_is_unlocked() -> None:
     assert below["galaxy_step"].evidence["units"] == 0
     closed = {row.heuristic: row for row in evaluate(Snapshot(budget=2))}
     assert closed["galaxy_step"].signature == "galaxy:closed"
-    assert closed["galaxy_step"].evidence["units"] == 5
-    assert closed["galaxy_step"].evidence["u"] == 30
+    assert closed["galaxy_step"].evidence["units"] == 0
+    assert closed["galaxy_step"].evidence["u"] == 0
+    assert closed["galaxy_step"].evidence["sram_units"] == 5
+    assert closed["galaxy_step"].evidence["dram_units"] == 2
     assert closed["galaxy_step"].evidence["list_cents"] == GALAXY_LIST_CENTS
     assert closed["cerebras_step"].evidence["units"] == 0
     opened = {row.heuristic: row for row in evaluate(Snapshot(budget=6, galaxy_allowed=True, cerebras_allowed=True))}

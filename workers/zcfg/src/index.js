@@ -292,8 +292,8 @@ const ML4_UNITS = 8;
 
 function galaxyDetail(allowed, unlocked) {
   if (!unlocked) return "Tenstorrent is rarer than VAST. It is an extension past the inference card, so this stop does not offer it.";
-  if (!allowed) return "Allow Tenstorrent for Mistral Large 4. Five 6U Galaxy systems are the calculated size. A Galaxy lists at $160,000, and that price stays off the bill.";
-  return "Tenstorrent is allowed. Five Galaxy systems size Mistral Large 4. The model card lists 1.05 trillion parameters and 52 billion active, with a 1 million token context. The FP8 checkpoint is about 1,061 GB. One Galaxy has 1,024 GB of GDDR6, so one system does not hold the checkpoint and two systems hold the weights. The active parameters at 4 bits are 26 GB. One Galaxy has 6.2 GB of SRAM, so five systems hold that working set. Each system is 6U, so five systems are 30U. Tenstorrent's large-model configurations start at four systems. The published eight-Galaxy gpt-oss-120b result is a smaller model and is not this size. A Galaxy lists at $160,000. That price stays off the bill, and the 12 kW maximum stays off the HVAC figure.";
+  if (!allowed) return "Allow Tenstorrent for an intended inference workload. The solver places Galaxy systems from the certified specification and that workload. A Galaxy lists at $160,000, and that price stays off the bill.";
+  return "Tenstorrent is allowed. The solver places Galaxy systems from the certified specification and the intended workload. HermiT certifies one system as 6U, with 1,024 GB of GDDR6 and 6.2 GB of SRAM. Mistral Large 4 is the inference workload with a published checkpoint. The model card lists 1.05 trillion parameters and 52 billion active, with a 1 million token context. The FP8 checkpoint is about 1,061 GB. The active parameters at 4 bits are 26 GB. Graph analysis, data science, and post-training publish no Galaxy memory figure. The published eight-Galaxy gpt-oss-120b result is a smaller model and is not this size. A Galaxy lists at $160,000. That price stays off the bill, and the 12 kW maximum stays off the HVAC figure.";
 }
 
 function cerebrasDetail(allowed, unlocked) {
@@ -524,13 +524,6 @@ function envelopePower(here, step, fit) {
     const vast = envelopeOption("VAST-CERES");
     if (vast && vast.supply_w) {
       graph.Supply += vast.supply_w;
-      seen.Supply = true;
-    }
-  }
-  if (here.galaxyAllowed && step.inference && step.millions >= 1) {
-    const galaxy = envelopeOption("TENSTORRENT-GALAXY");
-    if (galaxy && galaxy.supply_w) {
-      graph.Supply += 5 * galaxy.supply_w;
       seen.Supply = true;
     }
   }
@@ -967,6 +960,9 @@ async function estimateResponse(request, env) {
     awc: Boolean(answer.awc),
     base: Boolean(answer.base),
     cai: Boolean(answer.cai),
+    data_science: Boolean(answer.dataScience),
+    graph_analysis: Boolean(answer.graphAnalysis),
+    post_training: Boolean(answer.postTraining),
     efm: Boolean(answer.efm),
     cfm: Boolean(answer.cfm),
     csa: Boolean(answer.csa),
@@ -1061,7 +1057,7 @@ function summaryDocument(step, here) {
     rows.push(["Extensions", "Cerebras CS-3", "https://www.cerebras.ai/blog/cerebras-launches-disaggregated-inference", "Allowance. A CS-3 decodes and Colfax AMD Instinct GPUs run prefill. The count for Mistral Large 4 is not published."]);
   }
   if (enterprise && here.galaxyAllowed) {
-    rows.push(["Extensions", "Tenstorrent", "https://tenstorrent.com/hardware/galaxy", "Allowance. Five 6U Galaxy systems size Mistral Large 4. The $160,000 list stays off the bill."]);
+    rows.push(["Extensions", "Tenstorrent", "https://tenstorrent.com/hardware/galaxy", "Allowance. The solver places Galaxy systems from the certified specification and the intended workload. The $160,000 list stays off the bill."]);
   }
   if (!enterprise || here.workstationAllowed) {
     const tinyNote = enterprise
@@ -1292,9 +1288,6 @@ function allocatedLines(state) {
   if (state.ddn && material === "2pb") {
     lines.push({ sku: "DDN", role: "appliance", quantity: 1, rack_u: 0, power_w: 0, rack: 0 });
   }
-  if (state.galaxyAllowed) {
-    lines.push({ sku: "TENSTORRENT-GALAXY", role: "appliance", quantity: 5, rack_u: 6, power_w: 12000, rack: 0 });
-  }
   return lines;
 }
 
@@ -1507,6 +1500,7 @@ function lineupDocument(step, here, fit) {
             <LayerCard.Primary>
               <div className="flex flex-col gap-3">
                 <Text>{`${racks.filter((key) => key !== "allowance").length} budgeted ${racks.filter((key) => key !== "allowance").length === 1 ? "rack" : "racks"}. ${lines.reduce((sum, row) => sum + row.quantity, 0)} systems. ${lines.reduce((sum, row) => sum + row.quantity * (row.rack_u || 0), 0)}U${lines.some((row) => row.power_w) ? `. ${formatWatts(lines.reduce((sum, row) => sum + row.quantity * (row.power_w || 0), 0))} published.` : "."}`}</Text>
+                {here.galaxyAllowed ? <Text>Tenstorrent servers are selected. The solver places Galaxy systems from the certified specification and the intended workload.</Text> : null}
                 {rolePlan(plan, "worker") ? <Text>Worker. {allocationSentence(rolePlan(plan, "worker"))}</Text> : null}
                 <LinkButton href={open(["hardware"])} variant={layer === "hardware" ? "primary" : "secondary"}>Details</LinkButton>
               </div>

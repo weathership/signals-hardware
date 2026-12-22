@@ -398,8 +398,8 @@ def test_blackhole_names_its_architecture_and_cs3_does_not_invent_a_count() -> N
     assert galaxy.accelerator.memory[1].kind == "SRAM"
     assert galaxy.accelerator.memory[1].tenths.value == 62
     assert not galaxy.accelerator.memory[1].HasField("gibibytes")
-    assert galaxy.hosts[0].devices_required.value == 5
-    assert galaxy.hosts[0].requirement_published is True
+    assert galaxy.hosts[0].requirement_published is False
+    assert not galaxy.hosts[0].HasField("devices_required")
     assert not galaxy.hosts[0].HasField("hosted")
     assert not galaxy.captured.HasField("price_cents")
     wafer = cs3_device("2026-11-30T00:00:00+00:00").pack()

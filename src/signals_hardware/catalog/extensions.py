@@ -65,32 +65,64 @@ def sram_units() -> int:
 
 
 def galaxy_units() -> int:
-    """The larger of the weight fit and the SRAM fit.
+    """Unconstrained Mistral Large 4 memory fit.
 
-    Two systems hold the 1,061 GB checkpoint. Five hold the 26 GB active
-    working set in 6.2 GB of SRAM per system. Five is inside the published
-    large-model range, which starts at four.
+    Two systems hold the 1,061 GB checkpoint in 1,024 GB of GDDR6. Five hold
+    the 26 GB active working set in 6.2 GB of SRAM per system. The solver
+    places the systems from the certified capacity, the racks, the power
+    target, and the intended workload.
     """
     return max(dram_units(), sram_units())
+
+
+def galaxy_demand(request: dict) -> tuple[int, int]:
+    """GDDR6 gigabytes and SRAM tenths the intended workload asks Galaxy to hold.
+
+    The inference workload asks for the Mistral Large 4 checkpoint and the
+    4-bit active set. Graph analysis, data science, post-training, and flow
+    publish no Galaxy memory figure, so they leave this demand unchanged.
+    The pair is demand. The solver chooses the system count.
+    """
+    if not request.get("inference"):
+        return 0, 0
+    return ML4_FP8_GB, active_bf4_gb() * 10
+
+
+def workload_names(request: dict) -> list[str]:
+    """Intended workloads on this configuration, in selection order."""
+    ordered = (
+        ("inference", "inference"),
+        ("cai", "CAI"),
+        ("data_science", "data science"),
+        ("graph_analysis", "graph analysis"),
+        ("post_training", "post-training"),
+        ("flow", "flow"),
+    )
+    return [label for key, label in ordered if request.get(key)]
 
 
 GALAXY_BELOW = (
     "Tenstorrent is rarer than VAST. It is an extension past the inference card, so this stop does not offer it."
 )
 GALAXY_CLOSED = (
-    "Allow Tenstorrent for Mistral Large 4. Five 6U Galaxy systems are the calculated size. "
+    "Allow Tenstorrent for an intended inference workload. "
+    "The solver places Galaxy systems from the certified specification and that workload. "
     "A Galaxy lists at $160,000, and that price stays off the bill."
 )
 GALAXY_OPEN = (
-    "Tenstorrent is allowed. Five Galaxy systems size Mistral Large 4. The model card lists 1.05 trillion parameters "
+    "Tenstorrent is allowed. The solver places Galaxy systems from the certified specification and the intended workload. "
+    "HermiT certifies one system as 6U, with 1,024 GB of GDDR6 and 6.2 GB of SRAM. "
+    "Mistral Large 4 is the inference workload with a published checkpoint. The model card lists 1.05 trillion parameters "
     "and 52 billion active, with a 1 million token context. The FP8 checkpoint is about 1,061 GB. "
-    "One Galaxy has 1,024 GB of GDDR6, so one system does not hold the checkpoint and two systems hold the weights. "
-    "The active parameters at 4 bits are 26 GB. One Galaxy has 6.2 GB of SRAM, so five systems hold that working set. "
-    "Each system is 6U, so five systems are 30U. Tenstorrent's large-model configurations start at four systems. "
+    "The active parameters at 4 bits are 26 GB. "
+    "Graph analysis, data science, and post-training publish no Galaxy memory figure. "
     "The published eight-Galaxy gpt-oss-120b result is a smaller model and is not this size. "
     "A Galaxy lists at $160,000. That price stays off the bill, and the 12 kW maximum stays off the HVAC figure."
 )
-GALAXY_LINK = "Allowance. Five 6U Galaxy systems size Mistral Large 4. The $160,000 list stays off the bill."
+GALAXY_LINK = (
+    "Allowance. The solver places Galaxy systems from the certified specification and the intended workload. "
+    "The $160,000 list stays off the bill."
+)
 
 CEREBRAS_BELOW = (
     "Cerebras is rarer than VAST. It is an extension past the inference card, so this stop does not offer it."

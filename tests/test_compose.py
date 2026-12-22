@@ -199,20 +199,93 @@ def test_a_megawatt_of_workers_is_refused() -> None:
     assert "over the 1 MW target" in bill["summary"]
 
 
-def test_galaxy_is_an_appliance_sized_from_the_ontology() -> None:
+def _galaxy_qty(bill: dict) -> int:
+    return sum(row["quantity"] for row in bill["lines"] if row["sku"] == "TENSTORRENT-GALAXY")
+
+
+def test_galaxy_count_follows_the_workload_and_the_configuration() -> None:
+    from math import ceil
+
+    from signals_hardware.catalog.budget import ML4_FP8_GB
+    from signals_hardware.catalog.extensions import active_bf4_gb
+    from signals_hardware.catalog.socket_inference import galaxy_physical
+
+    spec = galaxy_physical()
+    fit = max(ceil(ML4_FP8_GB / spec["dram_gib"]), ceil(active_bf4_gb() * 10 / spec["sram_tenths"]))
+    worker = _node("colfax", "worker-a", rack_u=2, power_w=1000, price=100)
+    storage = _node("icc", "storage-a", rack_u=2, power_w=100, price=100)
+    utility = _node("colfax", "utility-a", rack_u=1, power_w=100, price=100)
+    gpu = _node("liqid", "gpu-4", rack_u=2, power_w=1000, devices=4)
+    shelf = _shelf(
+        worker,
+        storage,
+        utility,
+        gpu,
+        roles=[
+            ("worker", "colfax", "worker-a"),
+            ("storage", "icc", "storage-a"),
+            ("utility", "colfax", "utility-a"),
+            ("gpu", "liqid", "gpu-4"),
+        ],
+    )
+    seats = {"worker_systems": 1, "utility_hosts": 1, "gateway_hosts": 0, "storage_hosts": 1, "master_hosts": 0, "gpu_units": 0}
+    quiet = compose(shelf, {"racks": 2, "tenstorrent": True, "graph_analysis": True, **seats})
+    assert quiet["feasible"] is True
+    assert _galaxy_qty(quiet) == 0
+    assert "Intended workloads: graph analysis" in quiet["summary"]
+    roomy = compose(shelf, {"racks": 2, "inference": True, "data_science": True, "tenstorrent": True, **seats})
+    assert roomy["feasible"] is True
+    assert _galaxy_qty(roomy) == fit
+    assert all(row["role"] == "appliance" for row in roomy["lines"] if row["sku"] == "TENSTORRENT-GALAXY")
+    assert "Intended workloads: inference, data science" in roomy["summary"]
+    supply = next(row for row in roomy["power_graph"] if row["label"] == "Supply")
+    body = sum(row["quantity"] * row["power_w"] for row in roomy["lines"] if row["sku"] != "TENSTORRENT-GALAXY" and row["role"] != "gpu")
+    assert supply["watts"] == body
+    tight = _shelf(
+        _node("colfax", "worker-a", rack_u=20, power_w=1000, price=100),
+        _node("icc", "storage-a", rack_u=2, power_w=100, price=100),
+        _node("colfax", "utility-a", rack_u=1, power_w=100, price=100),
+        _node("liqid", "gpu-4", rack_u=4, power_w=1000, devices=4),
+        roles=[
+            ("worker", "colfax", "worker-a"),
+            ("storage", "icc", "storage-a"),
+            ("utility", "colfax", "utility-a"),
+            ("gpu", "liqid", "gpu-4"),
+        ],
+    )
+    packed = compose(tight, {"racks": 1, "inference": True, "tenstorrent": True, **seats})
+    assert packed["feasible"] is True
+    assert 0 < _galaxy_qty(packed) < fit
+    assert any("asks for" in gap for gap in packed["gaps"])
+    heavy = _shelf(
+        _node("colfax", "worker-a", rack_u=2, power_w=980_000, price=100),
+        _node("icc", "storage-a", rack_u=2, power_w=1000, price=100),
+        _node("colfax", "utility-a", rack_u=1, power_w=1000, price=100),
+        _node("liqid", "gpu-4", rack_u=2, power_w=1000, devices=4),
+        roles=[
+            ("worker", "colfax", "worker-a"),
+            ("storage", "icc", "storage-a"),
+            ("utility", "colfax", "utility-a"),
+            ("gpu", "liqid", "gpu-4"),
+        ],
+    )
+    limited = compose(heavy, {"racks": 2, "inference": True, "tenstorrent": True, **seats})
+    assert limited["feasible"] is True
+    assert _galaxy_qty(limited) == 1
+    assert limited["sub_megawatt"] is True
+
+
+def test_galaxy_stays_an_appliance_beside_the_composed_gpu() -> None:
     shelf = stock(snap.VendorSnapshot(captured_at=CAPTURED_AT))
-    blocked = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "tenstorrent": True, "weathership": True})
-    assert blocked["feasible"] is True
-    assert sum(row["quantity"] for row in blocked["lines"] if row["sku"] == "TENSTORRENT-GALAXY") == 5
     served = compose(shelf, {"racks": 2, "inference": True, "gpu_units": 4, "tenstorrent": True, "cai": True, "base": True})
     assert served["feasible"] is True
-    galaxy = [row for row in served["lines"] if row["sku"] == "TENSTORRENT-GALAXY"]
-    assert sum(row["quantity"] for row in galaxy) == 5
-    assert all(row["role"] == "appliance" for row in galaxy)
+    assert all(row["role"] == "appliance" for row in served["lines"] if row["sku"] == "TENSTORRENT-GALAXY")
     gpu = next(row for row in served["power_graph"] if row["label"] == "GPU")
     supply = next(row for row in served["power_graph"] if row["label"] == "Supply")
     assert gpu["watts"] == 15750
-    assert supply["watts"] >= 5 * 12_000
+    body = sum(row["quantity"] * row["power_w"] for row in served["lines"] if row["sku"] != "TENSTORRENT-GALAXY" and row["role"] != "gpu")
+    assert supply["watts"] == body
+    assert "Intended workloads: inference, CAI" in served["summary"]
     pooled = compose(
         shelf,
         {"racks": 2, "inference": True, "gpu_units": 4, "liqid": True, "gpus": 4, "tenstorrent": True, "cai": True, "weathership": True, "base": True},
@@ -220,7 +293,7 @@ def test_galaxy_is_an_appliance_sized_from_the_ontology() -> None:
     roles = {row["sku"] for row in pooled["lines"] if row["role"] == "gpu"}
     assert "mi350-composable" in roles
     assert "CX10860s-E9B2" not in roles
-    assert sum(row["quantity"] for row in pooled["lines"] if row["sku"] == "TENSTORRENT-GALAXY") == 5
+    assert "The solver places" in pooled["summary"]
 
 
 def test_the_power_heuristic_follows_the_discovered_inventory() -> None:

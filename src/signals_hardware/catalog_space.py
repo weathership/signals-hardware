@@ -20,7 +20,7 @@ from pathlib import Path
 
 from google.protobuf import text_format
 
-from signals_hardware.catalog.extensions import GALAXY_LIST_CENTS, GALAXY_MAX_KW, GALAXY_U, galaxy_units
+from signals_hardware.catalog.extensions import GALAXY_LIST_CENTS, GALAXY_MAX_KW, GALAXY_U
 from signals_hardware.catalog.prices import (
     COLFAX_CEPH_16_CENTS,
     COLFAX_CEPH_60_CENTS,
@@ -367,9 +367,12 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
         cents = liqid_msrp_cents(gpus)
         if cents is not None:
             add("LIQID-ULTRASTACK-MI350P", 1, price_cents=cents, price_published=True)
-    if request.get("tenstorrent"):
-        units = int(request.get("tenstorrent_units") or galaxy_units())
-        add("TENSTORRENT-GALAXY", units)
+    try:
+        tenstorrent_units = int(request.get("tenstorrent_units") or 0)
+    except (TypeError, ValueError):
+        tenstorrent_units = 0
+    if request.get("tenstorrent") and tenstorrent_units > 0:
+        add("TENSTORRENT-GALAXY", tenstorrent_units)
     if request.get("vast") and material in {"pb", "2pb"}:
         add("VAST-CERES", 1)
     unknown = []
@@ -418,7 +421,6 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
     lines = [_line(option, quantity, price_cents=cents, price_published=flag) for option, quantity, cents, flag in selected]
     published_cents = sum(row["price_cents"] * row["quantity"] for row in lines if row["price_published"])
     published_rack_u = sum(row["rack_u"] * row["quantity"] for row in lines if row["rack_published"])
-    from signals_hardware.catalog.extensions import galaxy_units
     from signals_hardware.catalog.power_envelope import user_power
 
     power = user_power(
@@ -431,7 +433,7 @@ def estimate(request: dict, catalog: catalog_pb2.Catalog | None = None) -> dict:
             "cores": request.get("cores"),
             "vast": bool(request.get("vast")),
             "tenstorrent": bool(request.get("tenstorrent")),
-            "tenstorrent_units": int(request.get("tenstorrent_units") or galaxy_units()) if request.get("tenstorrent") else 0,
+            "tenstorrent_units": tenstorrent_units if request.get("tenstorrent") else 0,
         }
     )
     published_power_w = power["watts"]

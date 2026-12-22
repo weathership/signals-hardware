@@ -27,7 +27,6 @@ from signals_hardware.catalog.extensions import (
     GALAXY_DRAM_GB,
     GALAXY_SRAM_TENTHS,
     GALAXY_URL,
-    galaxy_units,
 )
 from signals_hardware.catalog.massed_offers import OFFERS
 from signals_hardware.catalog.prices import COLFAX_CX22865G_BASE_CENTS, liqid_msrp_cents
@@ -225,7 +224,7 @@ def blackhole_device(captured_at: str) -> Node:
             fmt="FP8",
             checkpoint_gb=ML4_FP8_GB,
             role="checkpoint",
-            devices_required=galaxy_units(),
+            devices_required=None,
             present=None,
         )
     )

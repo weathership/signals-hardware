@@ -9,10 +9,13 @@ covers and not as filler. Without Liqid, an inference ask places one
 Colfax HGX B200. With Liqid on, the composable MI350 covers the GPU
 stop and the HGX is not added on top. Liqid does not compose the HGX.
 
-Tenstorrent Galaxy is an appliance, not a GPU. It is placeable when
-inference is on, the CAI gateway is on, Base or Weathership is on,
-and at least two racks are budgeted. Five galaxies are the allowance.
-They do not fit beside the cluster in one rack.
+Tenstorrent Galaxy is an appliance, not a GPU. HermiT certifies one
+system. The solver chooses how many of those systems to place from
+the certified GDDR6 and SRAM, the racks, the 1 MW target, and the
+intended workload. The inference workload asks for the Mistral Large 4
+checkpoint and its active set. Graph analysis, data science, and
+post-training publish no Galaxy memory figure. The 12 kW maximum
+stays off the published supply.
 
 ## Power
 

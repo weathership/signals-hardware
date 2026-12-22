@@ -105,7 +105,7 @@ class Candidate:
         A GPU system does not collect that score. Extra accelerators would
         otherwise fill the rack after the device count is already met.
         """
-        if self.role == "gpu":
+        if self.role in {"gpu", "appliance"}:
             return 0
         return (
             self.sockets * SOCKET_WEIGHT
@@ -435,12 +435,34 @@ def _gaps(layout: dict, has_master: bool) -> list[str]:
 
 
 def _galaxy_ready(request: dict) -> bool:
-    """The user selected Tenstorrent. Height and supply come from the ontology.
+    """The user selected Tenstorrent servers. One system's specification comes from HermiT.
 
-    A Galaxy is an appliance, not a GPU. The rack fit uses the certified
-    height. The control itself stays selectable.
+    A Galaxy is an appliance, not a GPU. The solver chooses how many of those
+    certified systems this configuration and its workloads will hold.
     """
     return bool(request.get("tenstorrent"))
+
+
+def _galaxy_cover(model, qty, spec: dict, demand: tuple[int, int]):
+    """Memory of the intended workload that the chosen Galaxy count can hold.
+
+    Coverage is capped at the demand, so extra systems do not raise the score.
+    One point of SRAM outranks the whole checkpoint. The active set is the
+    tighter published fit for Mistral Large 4.
+    """
+    demand_dram, demand_sram = demand
+    dram_gib = int(spec["dram_gib"])
+    sram_tenths = int(spec["sram_tenths"])
+    dram_hold = model.new_int_var(0, demand_dram, "galaxy_dram")
+    sram_hold = model.new_int_var(0, demand_sram, "galaxy_sram")
+    model.add(dram_hold <= qty * dram_gib)
+    model.add(dram_hold <= demand_dram)
+    model.add(sram_hold <= qty * sram_tenths)
+    model.add(sram_hold <= demand_sram)
+    span = demand_dram + 1
+    cover = model.new_int_var(0, demand_sram * span + demand_dram, "galaxy_cover")
+    model.add(cover == sram_hold * span + dram_hold)
+    return cover
 
 
 def _gpu_need(request: dict, gpu_units: int) -> int:
@@ -602,13 +624,17 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
             refused,
             gaps,
         )
+    galaxy_spec = None
+    galaxy_need = (0, 0)
     if _galaxy_ready(request):
-        from signals_hardware.catalog.extensions import galaxy_units
+        from signals_hardware.catalog.extensions import galaxy_demand
         from signals_hardware.catalog.socket_inference import galaxy_physical
 
         spec = galaxy_physical()
-        if not spec["consistent"] or not spec["rack_u"] or not spec["supply_w"]:
+        if not spec["consistent"] or not spec["rack_u"] or not spec["supply_w"] or not spec["dram_gib"] or not spec["sram_tenths"]:
             return _infeasible("The Galaxy physical specification was not certified.", racks, refused, gaps)
+        galaxy_spec = spec
+        galaxy_need = galaxy_demand(request)
         placeable.append(
             Candidate(
                 entity_id="tenstorrent:TENSTORRENT-GALAXY",
@@ -623,15 +649,6 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
                 hosts=1,
             )
         )
-        galaxy_u = galaxy_units() * int(spec["rack_u"])
-        bound_u += galaxy_u
-        if bound_u > usable_u:
-            return _infeasible(
-                f"{galaxy_units()} Galaxy systems are {galaxy_u}U. They do not fit with this cluster in {racks} racks.",
-                racks,
-                refused,
-                gaps,
-            )
 
     model = cp_model.CpModel()
     qty_var = []
@@ -687,13 +704,13 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
         model.add(sum(qty_var[index] for index, item in enumerate(placeable) if item.role == "gpu") == 0)
     else:
         _gpu_constraints(model, placeable, qty_var, request, gpu_units)
-    if _galaxy_ready(request):
+    cover = None
+    if galaxy_spec is not None:
         galaxy = [index for index, item in enumerate(placeable) if item.sku == "TENSTORRENT-GALAXY"]
         if len(galaxy) != 1:
             return _infeasible("The shelf has no Tenstorrent Galaxy.", racks, refused, gaps)
-        from signals_hardware.catalog.extensions import galaxy_units
-
-        model.add(qty_var[galaxy[0]] == galaxy_units())
+        if galaxy_need[0] or galaxy_need[1]:
+            cover = _galaxy_cover(model, qty_var[galaxy[0]], galaxy_spec, galaxy_need)
     # One worker system in every rack when the deployment has a system per rack.
     # A GPU does not satisfy the seat. Extra worker systems are not purchased.
     if layout["worker"] >= racks:
@@ -713,6 +730,13 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     if solver.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
         return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
     model.add(over == solver.value(over))
+    if cover is not None:
+        # Power overage stays fixed. Coverage of the intended workload is next.
+        model.maximize(cover)
+        covered = _solver()
+        if covered.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
+            return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
+        model.add(cover == covered.value(cover))
     # ε-constraint: power overage is fixed, then utility picks the system.
     model.minimize(utility * -1)
     ranked = _solver()
@@ -723,10 +747,42 @@ def compose(snapshot: snap.VendorSnapshot, request: dict) -> dict:
     priced = _solver()
     if priced.solve(model) not in {cp_model.OPTIMAL, cp_model.FEASIBLE}:
         return _infeasible("No complete cluster fits in the requested racks.", racks, refused, gaps)
-    return _solution(priced, placeable, qty_var, bin_var, option_var, racks, refused, inference, layout, gaps, usable_u, rsl)
+    report = None
+    if galaxy_spec is not None:
+        from signals_hardware.catalog.extensions import workload_names
+
+        report = {
+            "demand_dram": galaxy_need[0],
+            "demand_sram": galaxy_need[1],
+            "dram_gib": int(galaxy_spec["dram_gib"]),
+            "sram_tenths": int(galaxy_spec["sram_tenths"]),
+            "workloads": workload_names(request),
+        }
+    return _solution(
+        priced,
+        placeable,
+        qty_var,
+        bin_var,
+        option_var,
+        racks,
+        refused,
+        inference,
+        layout,
+        gaps,
+        usable_u,
+        rsl,
+        report,
+    )
 
 
-def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str], usable_u: int, rsl: bool) -> dict:
+def _tenths(value: int) -> str:
+    whole, frac = divmod(int(value), 10)
+    if frac == 0:
+        return str(whole)
+    return f"{whole}.{frac}"
+
+
+def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, inference: bool, layout: dict, gaps: list[str], usable_u: int, rsl: bool, galaxy: dict | None = None) -> dict:
     lines = []
     racks_used = 0
     for rack in range(racks):
@@ -794,7 +850,8 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
             gaps,
         )
     published_rack_u = sum(row["rack_u"] * row["quantity"] for row in lines)
-    published_power_w = sum(row["power_w"] * row["quantity"] for row in lines)
+    # The Galaxy maximum stays off the published supply. The solver still counts it toward the megawatt target.
+    published_power_w = sum(row["power_w"] * row["quantity"] for row in lines if row["sku"] != "TENSTORRENT-GALAXY")
     chosen = {}
     for row in lines:
         chosen.setdefault(row["role"], set()).add((row["vendor"], row["sku"]))
@@ -816,6 +873,8 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
     graph = {"CPU": 0, "Memory": 0, "GPU": 0, "Supply": 0}
     seen = {label: False for label in graph}
     for row in lines:
+        if row["sku"] == "TENSTORRENT-GALAXY":
+            continue
         label = "GPU" if row["role"] == "gpu" else "Supply"
         graph[label] += row["power_w"] * row["quantity"]
         seen[label] = True
@@ -851,6 +910,21 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
             f" and {max(row['service_module_gb'] for row in hosted)} GB modules,"
             f" which covers Impala's 16 cores and 128 GB."
         )
+    galaxy_note = ""
+    if galaxy is not None:
+        qty = sum(row["quantity"] for row in lines if row["sku"] == "TENSTORRENT-GALAXY")
+        named = ", ".join(galaxy["workloads"]) if galaxy["workloads"] else "none"
+        galaxy_note = f" Intended workloads: {named}. The solver places {qty} Galaxy systems."
+        demand_dram = int(galaxy["demand_dram"])
+        demand_sram = int(galaxy["demand_sram"])
+        if demand_dram or demand_sram:
+            held_dram = min(demand_dram, qty * int(galaxy["dram_gib"]))
+            held_sram = min(demand_sram, qty * int(galaxy["sram_tenths"]))
+            if held_dram < demand_dram or held_sram < demand_sram:
+                gaps.append(
+                    f"The inference workload asks for {demand_dram} GB of GDDR6 and {_tenths(demand_sram)} GB of SRAM. "
+                    f"This configuration places {qty} Galaxy systems, holding {held_dram} GB and {_tenths(held_sram)} GB."
+                )
     summary = (
         f"{occupy} "
         f"Worker systems publish {sockets} sockets across {nodes} nodes in {worker_u}U. "
@@ -859,7 +933,7 @@ def _solution(solver, placeable, qty_var, bin_var, option_var, racks, refused, i
         f"Utility hosts {layout['utility']}, gateway hosts {layout['gateway']}. "
         f"Published lines sum to {money(published_cents)}. "
         f"{power_note} "
-        f"Base CPU servers stay on the bill.{gpu_note}{price_note}{hermit_note}"
+        f"Base CPU servers stay on the bill.{gpu_note}{price_note}{hermit_note}{galaxy_note}"
     )
     return {
         "available": True,
