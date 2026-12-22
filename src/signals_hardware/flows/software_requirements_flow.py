@@ -13,9 +13,20 @@ from metaflow import FlowSpec, step
 class SoftwareRequirementsFlow(FlowSpec):
     @step
     def start(self):
+        from signals_hardware.catalog.software_features import live_crawl
         from signals_hardware.catalog.software_requirements import acquire, write_requirements
 
         self.record = acquire()
+        try:
+            self.crawl = live_crawl()
+        except Exception as exc:
+            self.crawl = {"capabilities": {}, "jobs": [], "error": exc.__class__.__name__}
+        capabilities = dict(self.record.get("capabilities") or {})
+        for product, rows in (self.crawl.get("capabilities") or {}).items():
+            if rows:
+                capabilities[product] = rows
+        self.record["capabilities"] = capabilities
+        self.record["crawl"] = self.crawl.get("jobs") or []
         self.path = str(write_requirements(self.record))
         self.next(self.end)
 

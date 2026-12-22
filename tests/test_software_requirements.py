@@ -17,6 +17,16 @@ def test_a_requirement_is_dropped_when_the_page_does_not_state_it() -> None:
     assert bounds("worker", set(), record) == (1, 1)
 
 
+def test_a_crawled_feature_is_kept_only_when_its_sentence_was_crawled() -> None:
+    from signals_hardware.catalog.software_features import accept
+
+    sentences = [{"n": 1, "text": "Tour Apache Trino for federated SQL across systems.", "url": "https://example.test/warehouse"}]
+    payload = {"features": [{"label": "Apache Trino", "n": 1}, {"label": "Mistral", "n": 9}]}
+    kept = accept("awc", payload, sentences)
+    assert [row["label"] for row in kept] == ["Apache Trino"]
+    assert kept[0]["detail"].startswith("Tour Apache Trino")
+
+
 def test_the_ozone_master_row_raises_the_master_floor() -> None:
     def fetch(url: str) -> str:
         return next(row["phrase"] for row in REQUIREMENTS if row["url"] == url)
