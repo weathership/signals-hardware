@@ -604,6 +604,8 @@ def _keep_discovery(vendor: str, sku: str, name: str = "") -> bool:
 
     if vendor == "cerebras":
         return cerebras_system(sku)
+    if vendor == "tenstorrent":
+        return sku.casefold() == "galaxy-blackhole"
     if vendor == "icc":
         return is_server(sku, name)
     if vendor == "liqid":

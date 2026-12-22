@@ -605,17 +605,18 @@ def confirm_spans(state: str, answers: dict) -> dict:
     return kept
 
 
-def _clairic_once(state: str, token: str, account: str) -> dict:
+def _clairic_once(state: str, token: str, account: str, fields: dict | None = None) -> dict:
     import json as _json
     import urllib.request
 
     from signals_hardware.catalog.discover import API
 
-    fields = {name: {key: value for key, value in spec.items() if key != "class"} for name, spec in clairic_fields().items()}
+    asked = fields or clairic_fields()
+    payload_fields = {name: {key: value for key, value in spec.items() if key != "class"} for name, spec in asked.items()}
     url = f"{API}/accounts/{account}/ai/run/@cf/cloudflare/clairic"
     request = urllib.request.Request(
         url,
-        data=_json.dumps({"model": "clairic", "state": state, "fields": fields}).encode(),
+        data=_json.dumps({"model": "clairic", "state": state, "fields": payload_fields}).encode(),
         method="POST",
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
@@ -626,14 +627,14 @@ def _clairic_once(state: str, token: str, account: str) -> dict:
     return confirm_spans(state, answers if isinstance(answers, dict) else {})
 
 
-def clairic_extract(state: str, token: str | None = None) -> dict:
+def clairic_extract(state: str, token: str | None = None, fields: dict | None = None) -> dict:
     """Ask Clairic over sliding windows of the whole page. Drop any phrase not in its window."""
     from signals_hardware.catalog.discover import _account
 
     used = token or workers_ai_token()
     account = _account(used)
     pieces = text_windows(state)
-    confirmed = merge_confirmed([_clairic_once(piece, used, account) for piece in pieces])
+    confirmed = merge_confirmed([_clairic_once(piece, used, account, fields) for piece in pieces])
     return {"windows": len(pieces), "confirmed": confirmed}
 
 

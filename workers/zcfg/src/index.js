@@ -1941,6 +1941,7 @@ function page(answer) {
           <ChoiceLink href={vastHref} on={here.vastAllowed} disabled={material === "tb"} title={material === "tb" ? "VAST fits at Petabytes." : undefined}>VAST</ChoiceLink>
           <ChoiceLink href={ddnHref} on={here.ddn} disabled={material !== "2pb"} title={material !== "2pb" ? "DDN fits at Exabytes." : undefined}>DDN</ChoiceLink>
         </div>
+        <Text as="h2" bold>Composable</Text>
         <div className="flex flex-wrap gap-2" aria-label="Liqid">
           <ChoiceLink href={liqidChoice.href} on={liqidChoice.on}>{liqidChoice.label}</ChoiceLink>
         </div>
@@ -1951,6 +1952,10 @@ function page(answer) {
         <Text as="h2" bold>CXL</Text>
         <div className="flex flex-wrap gap-2" aria-label="CXL stops">
           {cxlChoices.map((choice) => <ChoiceLink key={choice.label} href={choice.href} on={choice.on} disabled={!here.liqid} title={here.liqid ? undefined : "Turn on Liqid to size GPUs and CXL."}>{choice.label}</ChoiceLink>)}
+        </div>
+        <Text as="h2" bold>Tenstorrent</Text>
+        <div className="flex flex-wrap gap-2" aria-label="Tenstorrent">
+          <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on} disabled={!(enterprise && Number(here.racks) >= 2 && here.cai && (here.base || here.weathership))} title={enterprise && Number(here.racks) >= 2 && here.cai && (here.base || here.weathership) ? undefined : (enterprise ? "CAI is the inference gateway. Five Galaxies need two racks. The model is served to Cloudera or Weathership." : galaxyDetail(false, false))}>{galaxyChoice.label}</ChoiceLink>
         </div>
       </LayerCard>
       </Grid>
@@ -1992,7 +1997,6 @@ function page(answer) {
           <Text as="h2" bold>Extensions</Text>
           <div className="flex flex-wrap gap-2">
             <ChoiceLink href={cerebrasChoice.href} on={cerebrasChoice.on}>{cerebrasChoice.label}</ChoiceLink>
-            <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on} disabled={!(Number(here.racks) >= 2 && here.cai && (here.base || here.weathership))} title={Number(here.racks) >= 2 && here.cai && (here.base || here.weathership) ? undefined : "CAI is the inference gateway. Five Galaxies need two racks. The model is served to Cloudera or Weathership."}>{galaxyChoice.label}</ChoiceLink>
           </div>
         </> : null}
         <div className="mt-3">

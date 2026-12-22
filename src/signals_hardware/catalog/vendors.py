@@ -2,8 +2,9 @@
 
 A workflow covers a vendor only when its job is to read that vendor.
 Catalog space composes the shelf it is given. It does not fetch a vendor
-page, so it covers none of them. Liqid, Tenstorrent, and Cerebras are
-known from published pages and are not read by a scheduled workflow.
+page, so it covers none of them. The discovery survey reads Tenstorrent's
+Galaxy page with the other vendor pages. A figure is kept only when the
+extraction model quotes a span that is on that page.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ WORKFLOWS = (
         "dag_id": "hardware_discovery",
         "schedule": "weekly",
         "reads": ("colfax", "icc", "liqid", "tenstorrent", "cerebras"),
-        "detail": "Crawls colfax, icc, liqid, tenstorrent, and cerebras. Estimates fill unpublished chassis specs and stay marked estimated. New hardware is stored hidden.",
+        "detail": "Crawls colfax, icc, liqid, tenstorrent, and cerebras in one survey. Tenstorrent keeps a span only when the page states it. Estimates fill unpublished chassis specs and stay marked estimated. New hardware is stored hidden.",
     },
 )
 

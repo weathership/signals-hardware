@@ -285,6 +285,57 @@ def test_survey_polls_until_completed_and_does_not_hide_an_offered_sku(monkeypat
     assert not any(key.endswith("cx22865g-x6") for key in store.inventory_stock())
 
 
+def test_tenstorrent_keeps_a_quoted_span_and_drops_a_number_the_page_does_not_say() -> None:
+    from signals_hardware.catalog.extensions import GALAXY_URL
+    from signals_hardware.catalog.software_features import confirm_spans
+
+    page = "Tenstorrent Galaxy. The system is 6U and draws 12 kW. Memory is 1,024 GB GDDR6."
+
+    def extract(text: str) -> dict:
+        return {
+            "confirmed": confirm_spans(
+                text,
+                {
+                    "supply": {"value": ["12 kW", "280 W"]},
+                    "rack_units": {"value": ["6U"]},
+                    "memory": {"value": ["32 cores", "1,024 GB GDDR6"]},
+                },
+            )
+        }
+
+    def complete(_prompt: str) -> str:
+        raise AssertionError("the page is not parsed by a pattern or a gap estimate")
+
+    record = {
+        "url": GALAXY_URL,
+        "status": "completed",
+        "outcome": "success",
+        "markdown": page,
+        "metadata": {"title": "Galaxy", "url": GALAXY_URL},
+    }
+    found, notes = products_from_records("tenstorrent", [record], complete, extract)
+    assert notes == []
+    assert len(found) == 1
+    assert found[0]["sku"] == "galaxy-blackhole"
+    assert found[0]["quotes"] == {
+        "supply": ["12 kW"],
+        "rack_units": ["6U"],
+        "memory": ["1,024 GB GDDR6"],
+    }
+    assert "envelope" not in found[0]
+    other = {
+        "url": "https://tenstorrent.com/hardware/tt-loudbox",
+        "status": "completed",
+        "outcome": "success",
+        "markdown": "32 cores 280 W 1 TB",
+        "metadata": {"title": "LoudBox", "url": "https://tenstorrent.com/hardware/tt-loudbox"},
+    }
+    missed, _notes = products_from_records("tenstorrent", [other], complete, extract)
+    assert missed == []
+    bare, _notes = products_from_records("tenstorrent", [record], complete)
+    assert bare == []
+
+
 def test_the_browser_token_comes_from_secretspec_not_the_script(monkeypatch) -> None:
     monkeypatch.delenv("CLOUDFLARE_BROWSER_USE", raising=False)
     with pytest.raises(DiscoveryError, match="CLOUDFLARE_BROWSER_USE"):

@@ -58,7 +58,7 @@ SEEDS = (
     {
         "vendor": "tenstorrent",
         "url": GALAXY_URL,
-        "include": ["https://tenstorrent.com/hardware/**"],
+        "include": [GALAXY_URL],
     },
     {
         "vendor": "cerebras",
@@ -116,13 +116,22 @@ def unexpected(record: dict) -> bool:
     return not title and not markdown
 
 
-def products_from_records(vendor: str, records: list[dict], complete) -> tuple[list[dict], list[dict]]:
-    """Hidden products. complete names an unexpected record, then estimates gaps."""
+def products_from_records(vendor: str, records: list[dict], complete, extract=None) -> tuple[list[dict], list[dict]]:
+    """Hidden products. complete names an unexpected record, then estimates gaps.
+
+    Tenstorrent is not read by a pattern. extract returns spans the model
+    quoted, and only a span that is on the page is kept.
+    """
     found = []
     notes = []
     for record in records:
         if vendor == "cerebras":
             product = _cerebras_product(record)
+            if product:
+                found.append(product)
+            continue
+        if vendor == "tenstorrent":
+            product = _tenstorrent_product(record, extract)
             if product:
                 found.append(product)
             continue
@@ -140,7 +149,7 @@ def products_from_records(vendor: str, records: list[dict], complete) -> tuple[l
     return found, notes
 
 
-def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = None) -> dict:
+def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = None, extract=None) -> dict:
     """Crawl each seed and return a hidden manifest. post and get hide the token."""
     lines = []
     notes = []
@@ -155,7 +164,7 @@ def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = Non
             raise DiscoveryError(f"{seed['vendor']} crawl did not return a job id")
         result = _wait(get, job, sleep)
         records = list(result.get("records") or [])
-        products, extra = products_from_records(seed["vendor"], records, complete)
+        products, extra = products_from_records(seed["vendor"], records, complete, extract)
         for row in products:
             row["hidden"] = True
             row["assigned"] = False
@@ -201,7 +210,13 @@ def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
         body = _request("GET", f"{API}/accounts/{account}{path}", token, None, timeout=timeout)
         return body.get("result") or body
 
-    return survey(post, get, call, vendors=vendors)
+    def extract(text: str) -> dict:
+        from signals_hardware.catalog.hardware_class import accelerator_fields
+        from signals_hardware.catalog.software_features import clairic_extract
+
+        return clairic_extract(text, fields=accelerator_fields())
+
+    return survey(post, get, call, vendors=vendors, extract=extract)
 
 
 def _wait(get, job: str, sleep) -> dict:
@@ -238,6 +253,36 @@ def _completed(get, job: str, sleep) -> dict:
 
 def _stalled(exc: DiscoveryError) -> bool:
     return "timed out" in str(exc)
+
+
+def _tenstorrent_product(record: dict, extract) -> dict | None:
+    """One Galaxy page. A quote that is not on the page is not a fact."""
+    url = str((record.get("metadata") or {}).get("url") or record.get("url") or "")
+    if url.rstrip("/") != GALAXY_URL.rstrip("/"):
+        return None
+    if str(record.get("status") or "") in {"skipped", "disallowed"}:
+        return None
+    text = " ".join(
+        [
+            str((record.get("metadata") or {}).get("title") or ""),
+            str(record.get("markdown") or ""),
+        ]
+    ).strip()
+    if not text or extract is None:
+        return None
+    result = extract(text)
+    quotes = result.get("confirmed") if isinstance(result, dict) else None
+    if not isinstance(quotes, dict):
+        return None
+    kept = {name: [item for item in values if item] for name, values in quotes.items() if values}
+    if not kept:
+        return None
+    line = _line("tenstorrent", "galaxy-blackhole", "Tenstorrent Galaxy", url or GALAXY_URL)
+    line["known"] = "Quoted from the Galaxy page. " + " ".join(
+        f"{name}: {', '.join(values)}" for name, values in kept.items()
+    )
+    line["quotes"] = kept
+    return line
 
 
 def _cerebras_product(record: dict) -> dict | None:

@@ -206,13 +206,6 @@ OTHER = Family(
             "Acquire the published maximum draw and rack units of one Ceres enclosure. Do not record an enclosure price unless the page publishes one.",
         ),
         _source(
-            "recon-tenstorrent",
-            GALAXY_URL,
-            "6U",
-            "Tenstorrent Galaxy list price, rack height, and maximum power.",
-            "Record the published list price, rack units, and maximum watts of one Galaxy. The control name is Tenstorrent. Do not record a token rate.",
-        ),
-        _source(
             "recon-cerebras",
             CEREBRAS_URL,
             "CS-3",
@@ -250,7 +243,21 @@ OTHER = Family(
     ),
 )
 
-FAMILIES: tuple[Family, ...] = (COLFAX, ICC, RSL, MASSED, OTHER)
+TENSTORRENT = Family(
+    "tenstorrent",
+    (("tenstorrent-galaxy", GALAXY_URL, "html"),),
+    (
+        _source(
+            "recon-tenstorrent",
+            GALAXY_URL,
+            "Galaxy",
+            "Tenstorrent Galaxy is an accelerator system. The list price stays off the bill.",
+            "Bind the Galaxy page to the accelerator system class. Keep a figure only when it is a span of the page. Do not pattern-match a wattage or a rack height. Do not record a token rate.",
+        ),
+    ),
+)
+
+FAMILIES: tuple[Family, ...] = (COLFAX, ICC, RSL, MASSED, TENSTORRENT, OTHER)
 
 
 def endpoints() -> tuple[tuple[str, str, str], ...]:

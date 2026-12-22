@@ -72,6 +72,34 @@ LIQID = HardwareClass(
     (),
 )
 
+HARDWARE = "https://signals.zndx.org/sdg/hardware#"
+
+
+def accelerator_fields() -> dict:
+    """Clairic fields for one accelerator page. The class is closed. The span is the quote."""
+    system = HARDWARE + "AcceleratorSystem"
+    return {
+        "supply": {
+            "type": "list",
+            "items": "text",
+            "instructions": "The supply the page states for this accelerator system, copied as a span. Return nothing when the page does not state it.",
+            "class": system,
+        },
+        "rack_units": {
+            "type": "list",
+            "items": "text",
+            "instructions": "The rack height the page states for this accelerator system, copied as a span. Return nothing when the page does not state it.",
+            "class": system,
+        },
+        "memory": {
+            "type": "list",
+            "items": "text",
+            "instructions": "The memory the page states for this accelerator system, copied as a span. Return nothing when the page does not state it.",
+            "class": system,
+        },
+    }
+
+
 _BY_VENDOR = {
     "colfax": SERVER,
     "icc": SERVER,
