@@ -97,12 +97,14 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert design_path({"budget": 5, "material": "pb", "ddn": True, "vast_allowed": True}) == "/5m/store/pb/vast"
     assert parse_path("/self-support/vast") is None
     assert parse_path("/5m/vast") is None
-    assert design_path({"budget": 2, "cerebras_allowed": True, "galaxy_allowed": True}) == "/1m/inf/cerebras/tenstorrent"
-    assert design_path({"budget": 2, "base": True, "cai": True, "weathership": True, "galaxy_allowed": True}) == "/1m/inf/weathership/base/cai/tenstorrent"
-    assert design_path({"budget": 2, "racks": 2, "base": True, "cai": True, "galaxy_allowed": True}) == "/1m/inf/base/cai/racks/2/tenstorrent"
-    assert parse_path("/1m/inf/base/cai/racks/2/tenstorrent")["galaxy_allowed"] is True
-    assert parse_path("/1m/inf/base/cai/tenstorrent")["galaxy_allowed"] is True
-    assert parse_path("/1m/inf/cerebras/tenstorrent")["galaxy_allowed"] is True
+    assert design_path({"budget": 2, "cerebras_allowed": True, "galaxy_allowed": True}) == "/1m/inf/cerebras/tenstorrent/servers"
+    assert design_path({"budget": 2, "base": True, "cai": True, "weathership": True, "galaxy_allowed": True}) == "/1m/inf/weathership/base/cai/tenstorrent/servers"
+    assert design_path({"budget": 2, "racks": 2, "base": True, "cai": True, "galaxy_allowed": True}) == "/1m/inf/base/cai/racks/2/tenstorrent/servers"
+    assert parse_path("/1m/inf/base/cai/racks/2/tenstorrent/servers")["galaxy_allowed"] is True
+    assert parse_path("/1m/inf/base/cai/tenstorrent/servers")["tenstorrent"] == "servers"
+    assert parse_path("/1m/inf/cerebras/tenstorrent/workstations")["tenstorrent"] == "workstations"
+    assert parse_path("/1m/inf/tenstorrent/cards")["tenstorrent"] == "cards"
+    assert parse_path("/1m/inf/tenstorrent") is None
     assert parse_path("/1m/inf/tenstorrent/cerebras") is None
     assert design_path({"budget": 0, "coguard_cli": True, "coguard_github": True}) == "/self-support/coguard/cli/github"
     assert parse_path("/self-support/coguard/cli")["coguard_cli"] is True
@@ -118,8 +120,8 @@ def test_paths_name_the_stops_and_round_trip() -> None:
     assert parse_path("/self-support/rsl") is None
     assert design_path({"budget": 0, "rsl": "hosted", "liqid": True}) == "/self-support/rsl/hosted/liqid"
     assert parse_path("/self-support/liqid/rsl/hosted") is None
-    assert design_path({"budget": 0, "galaxy_allowed": True}) == "/self-support/tenstorrent"
-    assert parse_path("/self-support/tenstorrent")["galaxy_allowed"] is True
+    assert design_path({"budget": 0, "galaxy_allowed": True}) == "/self-support/tenstorrent/servers"
+    assert parse_path("/self-support/tenstorrent/servers")["galaxy_allowed"] is True
     assert parse_path("/1m/inf/galaxy") is None
     assert parse_path("/1m/cerebras") is None
     assert design_path({"budget": 0, "workstation_allowed": True}) == "/self-support/workstation"

@@ -148,6 +148,55 @@ def galaxy_physical() -> dict:
     return _GALAXY
 
 
+def tenstorrent_specs() -> dict:
+    """Published Tenstorrent category specs HermiT reads off each product."""
+    from owlready2 import World
+
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    consistent = _reason(world)
+
+    def read(name: str) -> dict:
+        item = getattr(onto, name)
+
+        def one(prop: str) -> int | None:
+            values = getattr(item, prop, None)
+            if values is None or values == []:
+                return None
+            if isinstance(values, (list, tuple)):
+                return int(values[0]) if values else None
+            return int(values)
+
+        return {
+            "rack_u": one("rackUnits"),
+            "supply_w": one("supplyWatts"),
+            "dram_gib": one("dramGibibytes"),
+            "sram_mb": one("sramMegabytes"),
+            "sram_tenths": one("sramTenths"),
+            "ddr5_gib": one("ddr5Gibibytes"),
+            "tensix_cores": one("tensixCores"),
+        }
+
+    return {
+        "consistent": consistent,
+        "servers": {"galaxy": read("Galaxy"), "loudbox": read("LoudBox")},
+        "workstations": {"quietbox": read("QuietBox")},
+        "cards": {"p100a": read("p100a"), "p150a": read("p150a")},
+    }
+
+
+def category_probe() -> bool:
+    """False when one product is both a Tenstorrent card and a Tenstorrent server."""
+    from owlready2 import World
+
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        probe = onto.TenstorrentCard("probe")
+        probe.is_a.append(onto.TenstorrentServer)
+    return _reason(world)
+
+
 def deployment_probe() -> bool:
     """False when one deployment is both Hosted and Onsite."""
     from owlready2 import World

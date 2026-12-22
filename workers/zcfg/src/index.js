@@ -399,7 +399,9 @@ function selectionProjection(step, here, answer) {
   if (here.postTraining) parts.push("Post-training");
   if (here.flow) parts.push("Flow management");
   if (here.cerebrasAllowed) parts.push("Cerebras");
-  if (here.galaxyAllowed) parts.push("Tenstorrent");
+  if (here.tenstorrent === "servers") parts.push("Tenstorrent Servers");
+  if (here.tenstorrent === "workstations") parts.push("Tenstorrent Workstations");
+  if (here.tenstorrent === "cards") parts.push("Tenstorrent Cards");
   if (here.massed) {
     const offer = MASSED.find((row) => row[0] === here.massed);
     if (offer) parts.push(offer[1]);
@@ -623,7 +625,8 @@ function pathFor(state) {
     if (CXL_STOPS.includes(cxl)) parts.push("cxl", String(cxl));
   }
   if (step.inference && step.millions >= 1 && state.cerebrasAllowed) parts.push("cerebras");
-  if (state.galaxyAllowed) parts.push("tenstorrent");
+  const tenstorrent = state.tenstorrent || (state.galaxyAllowed ? "servers" : "");
+  if (tenstorrent === "servers" || tenstorrent === "workstations" || tenstorrent === "cards") parts.push("tenstorrent", tenstorrent);
   if (state.workstationAllowed) parts.push("workstation");
   if (MASSED.some((row) => row[0] === state.massed)) parts.push("massed", state.massed);
   if (state.flow) parts.push("flow");
@@ -642,7 +645,7 @@ function pathFor(state) {
 function stateFromPath(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const state = {
-    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
+    budget: 0, racks: "1", vastAllowed: false, ddn: false, rsl: "", liqid: false, gpus: 0, cxl: 0, workstationAllowed: false, cerebrasAllowed: false, galaxyAllowed: false, tenstorrent: "", coguardCli: false, coguardGithub: false, coguardCloudera: false, massed: "", rlc: "", weathership: false, awc: false, base: false, cai: false, efm: false, cfm: false, csa: false, csm: false, fuzzball: false, stratum: false, apptainer: false, warewulf: false, ascender: false, dataScience: false, graphAnalysis: false, postTraining: false, flow: false, summary: false, ccu: false, lineup: false, lineupTrail: [],
     material: "tb",
   };
   if (!parts.length) return state;
@@ -716,9 +719,10 @@ function stateFromPath(pathname) {
     state.cerebrasAllowed = true;
     parts.shift();
   }
-  if (parts[0] === "tenstorrent") {
-    state.galaxyAllowed = true;
-    parts.shift();
+  if (parts[0] === "tenstorrent" && (parts[1] === "servers" || parts[1] === "workstations" || parts[1] === "cards")) {
+    state.tenstorrent = parts[1];
+    state.galaxyAllowed = parts[1] === "servers";
+    parts.splice(0, 2);
   }
   if (parts[0] === "workstation") {
     state.workstationAllowed = true;
@@ -956,7 +960,7 @@ async function estimateResponse(request, env) {
     gpus: answer.liqid && GPU_STOPS.includes(Number(answer.gpus)) ? Number(answer.gpus) : 0,
     vast: Boolean(answer.vastAllowed) && (answer.material === "pb" || answer.material === "2pb") && !(answer.ddn && answer.material === "2pb"),
     ddn: Boolean(answer.ddn) && answer.material === "2pb",
-    tenstorrent: Boolean(answer.galaxyAllowed),
+    tenstorrent: answer.tenstorrent === "servers",
     rsl: answer.rsl === "hosted",
     rlc: answer.rlc || "",
     weathership: Boolean(answer.weathership),
@@ -1700,7 +1704,8 @@ function page(answer) {
     cxl: answer.liqid && CXL_STOPS.includes(Number(answer.cxl)) ? Number(answer.cxl) : 0,
     workstationAllowed: Boolean(answer.workstationAllowed),
     cerebrasAllowed: Boolean(answer.cerebrasAllowed),
-    galaxyAllowed: Boolean(answer.galaxyAllowed),
+    tenstorrent: ["servers", "workstations", "cards"].includes(answer.tenstorrent) ? answer.tenstorrent : "",
+    galaxyAllowed: answer.tenstorrent === "servers" || Boolean(answer.galaxyAllowed),
     coguardCli: Boolean(answer.coguardCli),
     coguardGithub: Boolean(answer.coguardGithub),
     coguardCloudera: Boolean(answer.coguardCloudera) && ["awc", "base", "cai", "efm", "cfm", "csa", "csm"].some((slug) => answer[slug]),
@@ -1740,7 +1745,11 @@ function page(answer) {
   const vastHref = pathFor({ ...here, vastAllowed: !here.vastAllowed, ddn: false });
   const ddnHref = pathFor({ ...here, ddn: !here.ddn, vastAllowed: false });
   const cerebrasChoice = { href: pathFor({ ...here, cerebrasAllowed: !here.cerebrasAllowed }), on: here.cerebrasAllowed, label: here.cerebrasAllowed ? "Cerebras allowed" : "Allow Cerebras" };
-  const galaxyChoice = { href: pathFor({ ...here, galaxyAllowed: !here.galaxyAllowed }), on: here.galaxyAllowed, label: here.galaxyAllowed ? "Tenstorrent allowed" : "Allow Tenstorrent" };
+  const tenstorrentChoice = (category) => ({
+    href: pathFor({ ...here, tenstorrent: here.tenstorrent === category ? "" : category, galaxyAllowed: category === "servers" && here.tenstorrent !== "servers" }),
+    on: here.tenstorrent === category,
+    label: category === "servers" ? "Servers" : category === "workstations" ? "Workstations" : "Cards",
+  });
   const enterprise = step.inference && step.millions >= 1;
   const workstationLabel = !enterprise
     ? (here.workstationAllowed ? "Workstation on" : "Workstation, recommended")
@@ -2004,7 +2013,9 @@ function page(answer) {
         </div>
         <Text as="h2" bold>Tenstorrent</Text>
         <div className="flex flex-wrap gap-2" aria-label="Tenstorrent">
-          <ChoiceLink href={galaxyChoice.href} on={galaxyChoice.on}>{galaxyChoice.label}</ChoiceLink>
+          <ChoiceLink href={tenstorrentChoice("servers").href} on={tenstorrentChoice("servers").on}>Servers</ChoiceLink>
+          <ChoiceLink href={tenstorrentChoice("workstations").href} on={tenstorrentChoice("workstations").on}>Workstations</ChoiceLink>
+          <ChoiceLink href={tenstorrentChoice("cards").href} on={tenstorrentChoice("cards").on}>Cards</ChoiceLink>
         </div>
       </LayerCard>
       </Grid>

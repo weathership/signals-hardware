@@ -209,8 +209,11 @@ def design_path(state: dict) -> str:
             parts += ["cxl", str(cxl)]
     if step.inference and step.millions >= 1 and state.get("cerebras_allowed"):
         parts.append("cerebras")
-    if state.get("galaxy_allowed"):
-        parts.append("tenstorrent")
+    category = str(state.get("tenstorrent") or "")
+    if category not in {"servers", "workstations", "cards"} and state.get("galaxy_allowed"):
+        category = "servers"
+    if category in {"servers", "workstations", "cards"}:
+        parts += ["tenstorrent", category]
     if state.get("workstation_allowed"):
         parts.append("workstation")
     massed = str(state.get("massed") or "")
@@ -248,6 +251,7 @@ def _defaults() -> dict:
         "workstation_allowed": False,
         "cerebras_allowed": False,
         "galaxy_allowed": False,
+        "tenstorrent": "",
         "massed": "",
         "rlc": "",
         "weathership": False,
@@ -377,9 +381,12 @@ def parse_path(path: str) -> dict | None:
     if parts[:1] == ["cerebras"]:
         state["cerebras_allowed"] = True
         parts = parts[1:]
-    if parts[:1] == ["tenstorrent"]:
-        state["galaxy_allowed"] = True
-        parts = parts[1:]
+    if len(parts) >= 2 and parts[0] == "tenstorrent" and parts[1] in {"servers", "workstations", "cards"}:
+        state["tenstorrent"] = parts[1]
+        state["galaxy_allowed"] = parts[1] == "servers"
+        parts = parts[2:]
+    elif parts[:1] == ["tenstorrent"]:
+        return None
     if parts[:1] == ["workstation"]:
         state["workstation_allowed"] = True
         parts = parts[1:]

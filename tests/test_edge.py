@@ -197,6 +197,9 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert text.index(">Composable<") < text.index(">GPUs<")
     assert text.index(">GPUs<") < text.index(">CXL<")
     assert text.index(">CXL<") < text.index(">Tenstorrent<")
+    group = text[text.index('aria-label="Tenstorrent"'):]
+    assert group.index(">Servers<") < group.index(">Workstations<")
+    assert group.index(">Workstations<") < group.index(">Cards<")
     assert text.index(">Tenstorrent<") < text.index(">Workstation<")
     assert text.index("not on this bill") < text.index("data-selection={projection}")
     assert "word-break:break-word" in text

@@ -10,6 +10,28 @@ from signals_hardware.catalog.socket_inference import (
 )
 
 
+def test_hermit_reads_each_tenstorrent_category_and_rejects_a_card_that_is_a_server() -> None:
+    from signals_hardware.catalog.socket_inference import category_probe, tenstorrent_specs
+
+    specs = tenstorrent_specs()
+    assert specs["consistent"] is True
+    assert specs["servers"]["galaxy"]["rack_u"] == 6
+    assert specs["servers"]["galaxy"]["supply_w"] == 12000
+    assert specs["servers"]["galaxy"]["dram_gib"] == 1024
+    assert specs["servers"]["galaxy"]["sram_tenths"] == 62
+    assert specs["servers"]["loudbox"] == {"rack_u": 4, "supply_w": 4000, "dram_gib": None, "sram_mb": None, "sram_tenths": None, "ddr5_gib": 768, "tensix_cores": None}
+    assert specs["workstations"]["quietbox"]["sram_mb"] == 720
+    assert specs["workstations"]["quietbox"]["dram_gib"] == 128
+    assert specs["workstations"]["quietbox"]["tensix_cores"] == 480
+    assert specs["workstations"]["quietbox"]["rack_u"] is None
+    assert specs["cards"]["p100a"]["dram_gib"] == 28
+    assert specs["cards"]["p150a"]["dram_gib"] == 32
+    assert specs["cards"]["p150a"]["supply_w"] == 300
+    assert specs["cards"]["p150a"]["sram_mb"] == 180
+    assert specs["cards"]["p150a"]["tensix_cores"] == 120
+    assert category_probe() is False
+
+
 def test_hermit_rejects_a_deployment_that_is_both_hosted_and_onsite() -> None:
     from signals_hardware.catalog.socket_inference import deployment_probe
 
