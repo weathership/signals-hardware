@@ -1,9 +1,9 @@
 """Quality of the SDG extensions and coverage of the live projection.
 
-The ontology profile is the same metric set Aegir uses for a BFO ontology:
-definitional completeness, BFO grounding, realizable-entity use, definition
-annotations, and the OntoQA ratios. A later extension degrades quality when
-one of those rates falls below the recorded baseline.
+The ontology profile is implemented here. It does not import another project.
+The rates are definitional completeness, BFO grounding, realizable-entity use,
+definition annotations, and the OntoQA ratios. A later extension degrades
+quality when one of those rates falls below the recorded baseline.
 
 The projection counts each applicable hardware field, software requirement,
 and software price once:

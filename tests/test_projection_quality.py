@@ -1,4 +1,6 @@
-"""The SDG extensions keep Aegir's quality profile, and the projection names its gaps."""
+"""The SDG extensions keep the local quality profile, and the projection names its gaps."""
+
+from pathlib import Path
 
 from signals_hardware.catalog.projection_quality import (
     BUCKETS,
@@ -8,6 +10,21 @@ from signals_hardware.catalog.projection_quality import (
     field_provenance,
     load_baseline,
 )
+
+
+def test_this_project_does_not_import_aegir() -> None:
+    hits = []
+    for folder in ("src", "tests", "scripts", "flows", "workers"):
+        for path in Path(folder).rglob("*"):
+            if "node_modules" in path.parts or path.name == "test_projection_quality.py":
+                continue
+            if path.suffix not in {".py", ".js", ".sh", ".nix"}:
+                continue
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                stripped = line.strip()
+                if stripped.startswith("import aegir") or stripped.startswith("from aegir") or "/zndx/aegir" in stripped:
+                    hits.append(f"{path}: {stripped}")
+    assert hits == []
 
 
 def test_extension_rates_match_the_recorded_baseline() -> None:
