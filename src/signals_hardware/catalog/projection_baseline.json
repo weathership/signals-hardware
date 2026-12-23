@@ -1,0 +1,53 @@
+{
+  "extensions": {
+    "hardware": {
+      "path": "hardware-socket.owl",
+      "namespace": "https://signals.zndx.org/sdg/hardware#",
+      "n_domain_classes": 52,
+      "n_object_properties": 19,
+      "n_datatype_properties": 12,
+      "definitional_completeness": 0.3077,
+      "bfo_grounded": 0.5192,
+      "realizable_machinery": 0,
+      "def_annotation_coverage": 0.0,
+      "rr": 0.0541,
+      "ir": 1.3462,
+      "ar": 0.2308,
+      "aronto": 0.7115,
+      "dit": 5,
+      "tm": 0.3654,
+      "subsumption_cycles": 0,
+      "orphan_rate": 0.1923,
+      "consistent": true
+    },
+    "software": {
+      "path": "software-platform.owl",
+      "namespace": "https://signals.zndx.org/sdg#",
+      "n_domain_classes": 7,
+      "n_object_properties": 5,
+      "n_datatype_properties": 0,
+      "definitional_completeness": 0.0,
+      "bfo_grounded": 1.0,
+      "realizable_machinery": 0,
+      "def_annotation_coverage": 0.2857,
+      "rr": 0.0,
+      "ir": 1.5714,
+      "ar": 0.0,
+      "aronto": 0.0,
+      "dit": 5,
+      "tm": 0.0,
+      "subsumption_cycles": 0,
+      "orphan_rate": 0.0,
+      "consistent": null
+    }
+  },
+  "projection": {
+    "fields": 231,
+    "vendor": 161,
+    "cross_reference": 0,
+    "relationship": 3,
+    "inference": 11,
+    "agent": 56,
+    "lines": 107
+  }
+}
