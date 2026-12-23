@@ -2283,32 +2283,54 @@ function page(answer) {
           </div>
           <Text id="synopsis-status"></Text>
         </form>
-        <LayerCard className="mt-4 p-4">
+        <LayerCard className="mt-4 p-4" aria-label="Coverage">
           <Text as="h2" bold>Coverage</Text>
-          <Text>Recorded baseline for the extensions. A lower rate after a change is quality drift. The lineup counts are this configuration.</Text>
+          <Text>Recorded baseline for the extensions. A lower rate after a change is quality drift.</Text>
           <Grid variant="2up" gap="sm">
-            <div>
-              <Text bold>Hardware ontology</Text>
-              <Text><Badge>{Math.round(quality.hardware.definitional_completeness * 100)}% defined</Badge> <Badge>{Math.round(quality.hardware.bfo_grounded * 100)}% grounded</Badge> <Badge>{quality.hardware.consistent ? "Consistent" : "Unchecked"}</Badge></Text>
-              <Text>{quality.hardware.n_domain_classes} classes. Annotations {Math.round(quality.hardware.def_annotation_coverage * 100)}%. Realizable uses {quality.hardware.realizable_machinery}.</Text>
-            </div>
-            <div>
-              <Text bold>Software ontology</Text>
-              <Text><Badge>{Math.round(quality.software.definitional_completeness * 100)}% defined</Badge> <Badge>{Math.round(quality.software.bfo_grounded * 100)}% grounded</Badge> <Badge>{quality.software.consistent ? "Consistent" : "No certificate"}</Badge></Text>
-              <Text>{quality.software.n_domain_classes} classes. Annotations {Math.round(quality.software.def_annotation_coverage * 100)}%. Realizable uses {quality.software.realizable_machinery}.</Text>
-            </div>
+            <LayerCard>
+              <LayerCard.Secondary>
+                <Text bold>Hardware ontology</Text>
+              </LayerCard.Secondary>
+              <LayerCard.Primary>
+                <div className="flex flex-wrap gap-2">
+                  <Badge>{Math.round(quality.hardware.definitional_completeness * 100)}% defined</Badge>
+                  <Badge>{Math.round(quality.hardware.bfo_grounded * 100)}% grounded</Badge>
+                  <Badge>{quality.hardware.consistent ? "Consistent" : "Unchecked"}</Badge>
+                </div>
+                <Text>{quality.hardware.n_domain_classes} classes. Annotations {Math.round(quality.hardware.def_annotation_coverage * 100)}%. Realizable uses {quality.hardware.realizable_machinery}.</Text>
+              </LayerCard.Primary>
+            </LayerCard>
+            <LayerCard>
+              <LayerCard.Secondary>
+                <Text bold>Software ontology</Text>
+              </LayerCard.Secondary>
+              <LayerCard.Primary>
+                <div className="flex flex-wrap gap-2">
+                  <Badge>{Math.round(quality.software.definitional_completeness * 100)}% defined</Badge>
+                  <Badge>{Math.round(quality.software.bfo_grounded * 100)}% grounded</Badge>
+                  <Badge>{quality.software.consistent ? "Consistent" : "No certificate"}</Badge>
+                </div>
+                <Text>{quality.software.n_domain_classes} classes. Annotations {Math.round(quality.software.def_annotation_coverage * 100)}%. Realizable uses {quality.software.realizable_machinery}.</Text>
+              </LayerCard.Primary>
+            </LayerCard>
           </Grid>
-          <Text bold>This lineup</Text>
-          <div className="flex flex-wrap gap-2" aria-label="Lineup coverage">
-            <Badge>Vendor {coverage.vendor}</Badge>
-            <Badge>Inferred {coverage.inference}</Badge>
-            <Badge>Relationship {coverage.relationship}</Badge>
-            <Badge>Unspecified {coverage.agent}</Badge>
-          </div>
-          <Text>No value on this lineup is copied from the same label at another vendor. An inferred value is a class entailment, not an installed part. Unspecified values are still open.</Text>
-          <div className="mt-3">
-            <LinkButton href={pathFor({ ...here, lineup: true })} variant="primary">Inventory lineup</LinkButton>
-          </div>
+          <LayerCard className="mt-3">
+            <LayerCard.Secondary>
+              <Text bold>This lineup</Text>
+              <div className="flex flex-wrap gap-2" aria-label="Lineup coverage">
+                <Badge>Vendor {coverage.vendor}</Badge>
+                <Badge>Inferred {coverage.inference}</Badge>
+                <Badge>Relationship {coverage.relationship}</Badge>
+                <Badge>Unspecified {coverage.agent}</Badge>
+              </div>
+            </LayerCard.Secondary>
+            <LayerCard.Primary>
+              <Text>No value on this lineup is copied from the same label at another vendor. An inferred value is a class entailment, not an installed part. Unspecified values are still open.</Text>
+              <div className="mt-3">
+                <LinkButton href={pathFor({ ...here, lineup: true })} variant="primary">Inventory lineup</LinkButton>
+              </div>
+            </LayerCard.Primary>
+          </LayerCard>
         </LayerCard>
       </div>
     </div>
