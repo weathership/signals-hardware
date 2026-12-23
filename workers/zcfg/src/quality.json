@@ -1,0 +1,18 @@
+{
+  "hardware": {
+    "n_domain_classes": 52,
+    "definitional_completeness": 0.3077,
+    "bfo_grounded": 0.5192,
+    "def_annotation_coverage": 0.0,
+    "realizable_machinery": 0,
+    "consistent": true
+  },
+  "software": {
+    "n_domain_classes": 7,
+    "definitional_completeness": 0.0,
+    "bfo_grounded": 1.0,
+    "def_annotation_coverage": 0.2857,
+    "realizable_machinery": 0,
+    "consistent": null
+  }
+}

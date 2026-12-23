@@ -55,6 +55,20 @@ def test_a_field_is_counted_in_one_coverage_bucket() -> None:
     assert field_provenance(vendor, "cpus", {"status": "not_applicable"}) == ""
 
 
+def test_the_public_page_uses_the_recorded_ontology_rates() -> None:
+    import json
+    from pathlib import Path
+
+    recorded = load_baseline()["extensions"]
+    shown = json.loads(Path("workers/zcfg/src/quality.json").read_text())
+    page = Path("workers/zcfg/src/index.js").read_text()
+    for name in ("hardware", "software"):
+        for metric in ("definitional_completeness", "bfo_grounded", "def_annotation_coverage", "realizable_machinery", "consistent"):
+            assert shown[name][metric] == recorded[name][metric]
+    assert "import quality from \"./quality.json\"" in page
+    assert "function lineupCoverage" in page
+
+
 def test_the_baseline_names_every_bucket_and_the_open_gaps() -> None:
     record = load_baseline()
     projection = record["projection"]

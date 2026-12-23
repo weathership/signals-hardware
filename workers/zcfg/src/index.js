@@ -17,6 +17,7 @@ import storeRequirements from "./store_requirements.json" with { type: "json" };
 import openWeights from "./models.json" with { type: "json" };
 import massedOffers from "./massed.json" with { type: "json" };
 import cerebrasCatalog from "./cerebras.json" with { type: "json" };
+import quality from "./quality.json" with { type: "json" };
 import kumoCss from "@cloudflare/kumo/styles/standalone";
 
 function Brand() {
@@ -1443,6 +1444,33 @@ function undividedMemory(parts) {
   return { gb, count };
 }
 
+function lineupCoverage(state) {
+  const counts = { vendor: 0, cross_reference: 0, relationship: 0, inference: 0, agent: 0 };
+  for (const line of allocatedLines(state)) {
+    const parts = (chassis[line.sku] && chassis[line.sku].parts) || [];
+    if (!parts.length) {
+      if (line.role === "rental") counts.vendor += 1;
+      else if (line.sku === "VAST-CERES") {
+        counts.vendor += 1;
+        counts.agent += 1;
+      } else counts.agent += 1;
+      continue;
+    }
+    const cpu = parts.find((row) => row.id === "cpu");
+    const entailed = classifyCpu(cpu && cpu.spec);
+    const gap = undividedMemory(parts);
+    for (const part of parts) {
+      if (part.spec) counts.vendor += 1;
+      else counts.agent += 1;
+      if ((part.id === "cpu" || part.id === "memory" || part.id === "system_gb") && entailed) counts.inference += 1;
+      if (part.id === "system_gb" && gap) counts.agent += 1;
+      if (part.id === "tdp" || part.id === "power" || part.id === "form" || part.id === "drives") counts.agent += 1;
+      if (!["tdp", "cpu", "memory", "system_gb", "power", "form", "drives"].includes(part.id)) counts.agent += 1;
+    }
+  }
+  return counts;
+}
+
 function configurationSentence(here, step) {
   const picks = [];
   for (const [slug, label] of CLOUDERA) if (here[slug]) picks.push(label);
@@ -2023,6 +2051,7 @@ function page(answer) {
   const selectedShares = shares.reduce((sum, row) => sum + row.weight, 0);
   const extraFill = extraRackFill(selectedShares, shares.length, dark.length);
   const power = envelopePower(here, step, fit);
+  const coverage = lineupCoverage(here);
   const projection = selectionProjection(step, here, answer);
   return shell(step.title, <>
     <ConfigurationCrumbs here={here} step={step} />
@@ -2254,9 +2283,33 @@ function page(answer) {
           </div>
           <Text id="synopsis-status"></Text>
         </form>
-        <div className="mt-4">
-          <LinkButton href={pathFor({ ...here, lineup: true })} variant="primary">Inventory lineup</LinkButton>
-        </div>
+        <LayerCard className="mt-4 p-4">
+          <Text as="h2" bold>Coverage</Text>
+          <Text>Recorded baseline for the extensions. A lower rate after a change is quality drift. The lineup counts are this configuration.</Text>
+          <Grid variant="2up" gap="sm">
+            <div>
+              <Text bold>Hardware ontology</Text>
+              <Text><Badge>{Math.round(quality.hardware.definitional_completeness * 100)}% defined</Badge> <Badge>{Math.round(quality.hardware.bfo_grounded * 100)}% grounded</Badge> <Badge>{quality.hardware.consistent ? "Consistent" : "Unchecked"}</Badge></Text>
+              <Text>{quality.hardware.n_domain_classes} classes. Annotations {Math.round(quality.hardware.def_annotation_coverage * 100)}%. Realizable uses {quality.hardware.realizable_machinery}.</Text>
+            </div>
+            <div>
+              <Text bold>Software ontology</Text>
+              <Text><Badge>{Math.round(quality.software.definitional_completeness * 100)}% defined</Badge> <Badge>{Math.round(quality.software.bfo_grounded * 100)}% grounded</Badge> <Badge>{quality.software.consistent ? "Consistent" : "No certificate"}</Badge></Text>
+              <Text>{quality.software.n_domain_classes} classes. Annotations {Math.round(quality.software.def_annotation_coverage * 100)}%. Realizable uses {quality.software.realizable_machinery}.</Text>
+            </div>
+          </Grid>
+          <Text bold>This lineup</Text>
+          <div className="flex flex-wrap gap-2" aria-label="Lineup coverage">
+            <Badge>Vendor {coverage.vendor}</Badge>
+            <Badge>Inferred {coverage.inference}</Badge>
+            <Badge>Relationship {coverage.relationship}</Badge>
+            <Badge>Unspecified {coverage.agent}</Badge>
+          </div>
+          <Text>No value on this lineup is copied from the same label at another vendor. An inferred value is a class entailment, not an installed part. Unspecified values are still open.</Text>
+          <div className="mt-3">
+            <LinkButton href={pathFor({ ...here, lineup: true })} variant="primary">Inventory lineup</LinkButton>
+          </div>
+        </LayerCard>
       </div>
     </div>
   </>);
