@@ -228,6 +228,7 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert panel.index(">Hardware ontology<") < panel.index(">Software ontology<")
     assert panel.index(">Software ontology<") < panel.index(">This lineup<")
     assert panel.index(">This lineup<") < panel.index(">Inventory lineup<")
+    assert panel.index(">Inventory lineup<") < panel.index(">Quantitative synopsis<")
     assert panel.index('aria-label="Coverage"') < panel.index('aria-label="Lineup coverage"')
     assert 'aria-label="Lineup coverage"' in panel
     assert ">Summary<" not in text

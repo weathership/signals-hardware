@@ -2273,16 +2273,6 @@ function page(answer) {
         <Text>HVAC is {Math.round((power.watts / 1000 + rslKw) * 100) / 100} kW. Equipment power is the published supplies on this configuration. The <Link href="https://rsl-website-dev.b-cdn.net/products/rsru/" target="_blank" rel="noopener noreferrer">Rack Unit</Link> {here.rsl === "hosted" ? `adds ${rslKw} kW` : "is not on this configuration"}. The VAST enclosure maximum is 850 W. A shelf with no published supply does not add watts.</Text>
         <Text>{rack.certified ? `The ontology lists ${rack.units.length} rack units. A Rolling Stock yard fills ${rack.yard.join(" and ")}. ${rack.free.length} units remain. HermiT certified that reservation. ${here.rsl === "hosted" ? "Hosted selects that yard." : here.rsl === "onsite" ? "Onsite is outside the Rack Unit offering, so these racks do not reserve the yard." : "This configuration does not select a Rolling Stock deployment."}` : "The rack region was not certified."}</Text>
         <Text>A regular inspection still finds the 3000 W four-node chassis and the 860 W 1U page. That 1U page is not the HA master. Solid-state or flash for operational tables stays on the servers: the log prefers one dedicated NVMe or SSD, and it cannot sit inside the data directory. {step.millions === 0 ? "Standard storage is Ceph or Ozone." : vastOn ? "The selected store is VAST." : ozoneOn ? baseOzone : `${baseOzone} CDP Base is not selected.`}</Text>
-        <form id="synopsis-form" className="mt-4" action="/synopsis" method="post">
-          <Text as="h2" bold>Quantitative synopsis</Text>
-          <Text>Email a PDF of the math for this configuration. It includes the allocation objective, the ontology inference for each role, and the certified rack region.</Text>
-          <input type="hidden" name="pathname" value={pathFor(here)} />
-          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-            <input type="email" name="email" required autoComplete="email" placeholder="Email" aria-label="Email" className="min-h-11 w-full rounded-md border border-kumo-line bg-transparent px-3" />
-            <button type="submit" className="min-h-11 shrink-0 rounded-md bg-kumo-brand px-4 text-kumo-on-brand">Email the PDF</button>
-          </div>
-          <Text id="synopsis-status"></Text>
-        </form>
         <LayerCard className="mt-4 p-4" aria-label="Coverage">
           <Text as="h2" bold>Coverage</Text>
           <Text>Recorded baseline for the extensions. A lower rate after a change is quality drift.</Text>
@@ -2332,6 +2322,16 @@ function page(answer) {
             </LayerCard.Primary>
           </LayerCard>
         </LayerCard>
+        <form id="synopsis-form" className="mt-4" action="/synopsis" method="post">
+          <Text as="h2" bold>Quantitative synopsis</Text>
+          <Text>Email a PDF of the math for this configuration. It includes the allocation objective, the ontology inference for each role, and the certified rack region.</Text>
+          <input type="hidden" name="pathname" value={pathFor(here)} />
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input type="email" name="email" required autoComplete="email" placeholder="Email" aria-label="Email" className="min-h-11 w-full rounded-md border border-kumo-line bg-transparent px-3" />
+            <button type="submit" className="min-h-11 shrink-0 rounded-md bg-kumo-brand px-4 text-kumo-on-brand">Email the PDF</button>
+          </div>
+          <Text id="synopsis-status"></Text>
+        </form>
       </div>
     </div>
   </>);
