@@ -24,6 +24,15 @@ function Brand() {
   return <Link href="/">zcfg</Link>;
 }
 
+function Footer() {
+  return (
+    <footer className="mt-8 border-t border-kumo-line pt-4">
+      <Text><Brand /></Text>
+      <Text>A configuration plan. Published figures stay separate from estimates and from rates that are not published.</Text>
+    </footer>
+  );
+}
+
 // Same-origin choices swap the main column and the address bar. The document,
 // stylesheet, and scroll position stay. Modified clicks and external links still navigate.
 const NAV = `(function () {
@@ -163,7 +172,7 @@ const NAV = `(function () {
 })();`;
 
 function shell(title, node) {
-  const body = renderToString(node);
+  const body = renderToString(<>{node}<Footer /></>);
   return `<!DOCTYPE html><html lang="en" data-theme="kumo" data-mode="dark"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

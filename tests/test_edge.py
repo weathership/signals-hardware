@@ -229,6 +229,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert panel.index(">Software ontology<") < panel.index(">This lineup<")
     assert panel.index(">This lineup<") < panel.index(">Inventory lineup<")
     assert panel.index(">Inventory lineup<") < panel.index(">Quantitative synopsis<")
+    assert "<footer" in text
+    assert "A configuration plan." in text
     assert panel.index('aria-label="Coverage"') < panel.index('aria-label="Lineup coverage"')
     assert 'aria-label="Lineup coverage"' in panel
     assert ">Summary<" not in text
@@ -256,7 +258,8 @@ def test_worker_requires_github_and_does_not_name_the_lab() -> None:
     assert "history.pushState" in text
     assert 'url.pathname === location.pathname' in text
     assert ">zcfg<" in text
-    assert text.count("<Brand />") == 4
+    assert text.count("<Brand />") == 5
+    assert "<footer" in text
     assert "@cloudflare/kumo" in text
     assert 'data-mode="dark"' in text
     assert "max-w-lg" in text
