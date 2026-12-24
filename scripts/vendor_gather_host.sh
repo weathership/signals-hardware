@@ -13,7 +13,11 @@ if [ "$USERNAME" = "root" ]; then export USERNAME=rch; fi
 export LOGNAME="${LOGNAME:-$USER}"
 export HOME=/home/rch
 # The devenv profile has the JDK HermiT calls. The user profile does not.
-export PATH="${ROOT}/.devenv/profile/bin:${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
+# The ground step names each system through the local grok harness.
+export PATH="${ROOT}/.devenv/profile/bin:/home/rch/.local/bin:${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
+if [ -x /home/rch/.local/bin/grok ]; then
+  export HARDWARE_GROK_BIN=/home/rch/.local/bin/grok
+fi
 export METAFLOW_DEFAULT_DATASTORE=local
 export METAFLOW_DEFAULT_METADATA=local
 export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
