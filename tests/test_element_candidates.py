@@ -92,6 +92,43 @@ def test_brave_search_returns_titles_without_the_token(monkeypatch) -> None:
     assert "secret-token" not in str(found)
 
 
+def test_a_mapping_records_the_text_the_elements_and_the_ontology() -> None:
+    import hashlib
+
+    from signals_hardware.catalog.element_candidates import mapping_lineage, publish_lineage
+    from signals_hardware.catalog.socket_inference import MODULE
+    from signals_hardware.catalog.zettle import MemoryStore
+
+    pages = [
+        {"url": "https://example.test/onsite", "vendor": "rsl", "title": "Onsite", "markdown": "Onsite power"},
+        {"url": "https://example.test/galaxy", "vendor": "tenstorrent", "title": "Galaxy", "markdown": "6U"},
+    ]
+    assignment = {
+        "assignments": [
+            {"url": "https://example.test/onsite", "elements": ["deployment"]},
+            {"url": "https://example.test/galaxy", "elements": ["tenstorrent", "accelerator-memory"]},
+        ]
+    }
+    record = mapping_lineage(pages, assignment, [{"vendor": "rsl", "job": "job-1", "status": "completed"}])
+    assert record["prototype"] is True
+    assert record["ontology"]["sha256"] == hashlib.sha256(MODULE.read_bytes()).hexdigest()
+    assert record["crawls"] == [{"vendor": "rsl", "job": "job-1", "status": "completed"}]
+    onsite = next(row for row in record["mappings"] if row["url"].endswith("/onsite"))
+    galaxy = next(row for row in record["mappings"] if row["url"].endswith("/galaxy"))
+    assert onsite["text_sha256"] == hashlib.sha256(b"Onsite power").hexdigest()
+    assert onsite["elements"] == ["deployment"]
+    assert galaxy["elements"] == ["tenstorrent", "accelerator-memory"]
+    assert any(slot["term"].endswith("dramGibibytes") for slot in galaxy["slots"])
+    assert onsite["text_sha256"] != galaxy["text_sha256"]
+    store = MemoryStore()
+    published = publish_lineage(record, store, when=__import__("datetime").datetime(2026, 12, 24, 12, 0, 0))
+    assert published["status"] == "ok"
+    saved = store.get(published["key"]).decode()
+    assert "secret" not in saved
+    assert onsite["text_sha256"] in saved
+    assert store.get(f"de-text/{onsite['text_sha256']}.md") == b"Onsite power"
+
+
 def test_an_incomplete_assignment_keeps_the_step_open(tmp_path: Path) -> None:
     pages = [{"url": "https://example.test/galaxy", "vendor": "tenstorrent", "title": "Galaxy", "markdown": "6U"}]
 

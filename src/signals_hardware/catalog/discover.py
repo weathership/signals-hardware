@@ -218,6 +218,11 @@ def survey(
         )
     pages = list(page_map.values())
     assignment = mediate(pages) if mediate is not None else None
+    lineage = None
+    if assignment is not None:
+        from signals_hardware.catalog.element_candidates import mapping_lineage
+
+        lineage = mapping_lineage(pages, assignment, jobs)
     for vendor, records in collected:
         products, extra = products_from_records(
             vendor, records, complete, extract, assignment=assignment
@@ -234,6 +239,7 @@ def survey(
         "stopped": stopped,
         "pages": [_public_page(page) for page in pages],
         "assignment": assignment,
+        "lineage": lineage,
     }
 
 

@@ -3,6 +3,9 @@
 Cloudflare Browser Run /crawl reads the pages. The candidates step is a
 prototype: one ACP session must name a Data Element candidate for every
 crawled URL before extraction. That assignment is not a finished fact.
+``self.lineage`` is the Metaflow artifact for the mapping. The same JSON,
+and the crawled text addressed by its hash, is written under the zcfg
+RustFS prefix. The scheduled run's Metaflow datastore is local.
 ACP also names an unexpected record, and estimates the chassis specs a
 page does not publish. Those estimates stay estimates. Discovered
 hardware is stored hidden and folded into the formal inventory.
@@ -28,6 +31,19 @@ class HardwareDiscoveryFlow(FlowSpec):
         from signals_hardware.catalog.formal_inventory import refresh
 
         self.manifest = live_survey(mediate=assign_candidates)
+        self.lineage = self.manifest.get("lineage")
+        texts = (self.lineage or {}).pop("texts", {}) if isinstance(self.lineage, dict) else {}
+        try:
+            from signals_hardware.catalog.element_candidates import publish_lineage
+            from signals_hardware.catalog.zettle import rustfs_store
+
+            self.lineage_rustfs = (
+                publish_lineage({**(self.lineage or {}), "texts": texts}, rustfs_store())
+                if self.lineage
+                else {"status": "empty"}
+            )
+        except Exception as exc:
+            self.lineage_rustfs = {"status": "unavailable", "reason": exc.__class__.__name__}
         store = open_store()
         self.stored = store_manifest(store, self.manifest)
         self.product = refresh(store=store, discovery=self.manifest.get("lines") or [])

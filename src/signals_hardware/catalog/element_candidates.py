@@ -178,6 +178,101 @@ def check_workspace(root: Path) -> dict:
     return {"ok": not errors, "errors": errors, "assignments": rows if isinstance(rows, list) else []}
 
 
+def mapping_lineage(pages: list[dict], assignment: dict | None, jobs: list[dict] | None = None) -> dict:
+    """Which text, which elements, which ontology. A later run can compare this."""
+    import hashlib
+
+    from signals_hardware.catalog.hardware_class import leaves
+
+    rows = []
+    if isinstance(assignment, dict):
+        rows = assignment.get("assignments") or []
+    by_url = {
+        str(row.get("url") or "").rstrip("/"): row
+        for row in rows
+        if isinstance(row, dict)
+    }
+    by_id = {}
+    for group in catalog():
+        for element in _walk(group):
+            by_id[element.id] = element
+    mappings = []
+    texts: dict[str, str] = {}
+    for page in pages:
+        url = str(page.get("url") or "").strip()
+        if not url:
+            continue
+        text = str(page.get("markdown") or "")
+        digest = hashlib.sha256(text.encode()).hexdigest()
+        texts[digest] = text
+        chosen = [str(item) for item in (by_url.get(url.rstrip("/")) or {}).get("elements") or []]
+        slots = []
+        for element_id in chosen:
+            element = by_id.get(element_id)
+            if element is None:
+                continue
+            for field in leaves(element):
+                slots.append({"element": element_id, "name": field.name, "term": field.term})
+        mappings.append(
+            {
+                "url": url,
+                "vendor": page.get("vendor") or "",
+                "title": page.get("title") or "",
+                "text_sha256": digest,
+                "elements": chosen,
+                "slots": slots,
+            }
+        )
+    return {
+        "prototype": True,
+        "ontology": _ontology_identity(),
+        "elements": [_describe(element) for element in by_id.values()],
+        "crawls": [
+            {"vendor": job.get("vendor"), "job": job.get("job"), "status": job.get("status")}
+            for job in jobs or []
+            if isinstance(job, dict)
+        ],
+        "mappings": mappings,
+        "texts": texts,
+    }
+
+
+def publish_lineage(document: dict, store, when=None) -> dict:
+    """Write the mapping and the crawled texts under the zcfg RustFS prefix."""
+    from datetime import datetime
+
+    when = when or datetime.now().astimezone()
+    body = {key: value for key, value in document.items() if key != "texts"}
+    rel = f"scratch/{when:%Y-%m-%d}/{when:%H%M%S}_de_mapping.json"
+    store.put(rel, (json.dumps(body, indent=2) + "\n").encode(), "application/json")
+    for digest, text in (document.get("texts") or {}).items():
+        store.put(f"de-text/{digest}.md", str(text).encode(), "text/markdown; charset=utf-8")
+    return {"status": "ok", "key": rel, "texts": len(document.get("texts") or {})}
+
+
+def _ontology_identity() -> dict:
+    import hashlib
+    import subprocess
+
+    from signals_hardware.catalog.socket_inference import MODULE
+
+    raw = MODULE.read_bytes()
+    git = ""
+    try:
+        git = subprocess.check_output(
+            ["git", "-C", str(MODULE.parents[2]), "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        git = ""
+    return {
+        "module": "components/sdg-corpora/ontology/extensions/hardware-socket.owl",
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "sdg_git": git,
+    }
+
+
 def assign_candidates(pages: list[dict], *, complete=None, root: Path | None = None) -> dict:
     """One session. The checker must accept a candidate for every URL."""
     import tempfile
