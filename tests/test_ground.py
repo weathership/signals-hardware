@@ -121,8 +121,10 @@ def test_a_slow_harness_keeps_the_timeout_reason() -> None:
 
     with pytest.raises(GroundingError, match="ACP 3 timed out"):
         ground_snapshot(_shelf(), complete)
-    text = Path("src/signals_hardware/catalog/ground.py").read_text()
-    assert "prompt_timeout=600" in text
+    harness = Path("src/signals_hardware/catalog/acp.py").read_text()
+    assert "prompt_timeout: float = 1800" in harness
+    assert "max_completion_tokens = 16384" in harness
+    assert "prompt_timeout=" not in Path("src/signals_hardware/catalog/ground.py").read_text()
 
 
 def test_an_unknown_individual_never_binds() -> None:

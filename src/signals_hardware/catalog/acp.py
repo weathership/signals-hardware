@@ -51,7 +51,9 @@ def write_thinking_home(dest: Path, base_url: str | None = None) -> Path:
                 'api_key = "local"',
                 'api_backend = "chat_completions"',
                 "context_window = 32768",
-                "max_completion_tokens = 2048",
+                # 2048 ended the reply while the model was still naming systems,
+                # so the JSON object never arrived.
+                "max_completion_tokens = 16384",
                 "",
                 "[ui]",
                 'permission_mode = "always-approve"',
@@ -96,7 +98,7 @@ class AcpSession:
         self._next_id = 0
         self._chunks: list[str] = []
 
-    def complete(self, prompt: str, *, init_timeout: float = 20, prompt_timeout: float = 90) -> str:
+    def complete(self, prompt: str, *, init_timeout: float = 120, prompt_timeout: float = 1800) -> str:
         self._proc = subprocess.Popen(
             self._argv,
             stdin=subprocess.PIPE,
@@ -215,7 +217,7 @@ class AcpSession:
             self._chunks.append(str(text))
 
 
-def complete_with_harness(prompt: str, *, prompt_timeout: float = 90) -> str:
+def complete_with_harness(prompt: str, *, prompt_timeout: float = 1800) -> str:
     """Run one prompt on the base-case harness and return its message."""
     agent = os.environ.get("HARDWARE_ACP_AGENT", "thinking").strip().lower() or "thinking"
     binary = _grok_bin()

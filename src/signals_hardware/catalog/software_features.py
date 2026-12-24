@@ -719,7 +719,7 @@ def live_crawl(complete=None, seeds: tuple[dict, ...] | None = None):
     import time
 
     from signals_hardware.catalog.acp import complete_with_harness
-    from signals_hardware.catalog.discover import API, _request
+    from signals_hardware.catalog.discover import API, RESULT_TIMEOUT, _request
 
     chosen = tuple(seeds) if seeds is not None else tuple(current_seeds())
     token = browser_token()
@@ -734,7 +734,7 @@ def live_crawl(complete=None, seeds: tuple[dict, ...] | None = None):
         return body
 
     def get(path: str) -> dict:
-        timeout = 30 if "limit=1" in path else 180
+        timeout = 30 if "limit=1" in path else RESULT_TIMEOUT
         body = _request("GET", f"{API}/accounts/{account}{path}", token, None, timeout=timeout)
         return body.get("result") or body
 

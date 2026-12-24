@@ -39,7 +39,10 @@ API = "https://api.cloudflare.com/client/v4"
 PAGE_LIMIT = 25
 DEPTH = 2
 POLL_SECONDS = 5
-POLL_ATTEMPTS = 60
+# A crawl that is still running has not failed. 60 attempts was five minutes.
+POLL_ATTEMPTS = 360
+# The finished record set is larger than a status poll.
+RESULT_TIMEOUT = 600
 
 # Web catalogs. MassedCompute is an API inventory, not a crawl target.
 SEEDS = (
@@ -221,7 +224,7 @@ def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
 
     def get(path: str) -> dict:
         # The status poll is small. The finished crawl is the full record set.
-        timeout = 30 if "limit=1" in path else 180
+        timeout = 30 if "limit=1" in path else RESULT_TIMEOUT
         body = _request("GET", f"{API}/accounts/{account}{path}", token, None, timeout=timeout)
         return body.get("result") or body
 

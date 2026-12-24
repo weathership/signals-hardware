@@ -150,9 +150,7 @@ def ground_snapshot(snapshot, complete=None) -> dict:
         lattice = check_snapshot(snapshot)
     except LatticeConformError as exc:
         raise GroundingError(str(exc)) from exc
-    # One session names every system in the snapshot. The default 90s wait
-    # expires before a hundred-system reply comes back.
-    call = complete or (lambda prompt: complete_with_harness(prompt, prompt_timeout=600))
+    call = complete or complete_with_harness
     try:
         decided = judgment(parse_object(call(instruction(subjects))))
     except (AcpError, OSError) as exc:
