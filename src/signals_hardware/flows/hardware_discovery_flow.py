@@ -6,8 +6,10 @@ crawled URL before extraction. That assignment is not a finished fact.
 ``self.lineage`` is the Metaflow artifact for the mapping. The same JSON,
 and the crawled text addressed by its hash, is written under the zcfg
 RustFS prefix. The scheduled run's Metaflow datastore is local. Atlas
-does not read that datastore. The step posts one OpenLineage run to
-Atlas ``/api/v1/lineage``, which Marquez-web shows. The run's output is
+does not read that datastore. The step sends one OpenLineage run
+through ``zndx.engine.v1.Engine/RecordLineage`` on the signals peer.
+That peer writes Atlas, and Marquez-web shows it. This project does
+not call Atlas. The run's output is
 ``zcfg.extraction.de_mapping``. The zcfg projection at zcfg.zndx.org is
 the product that mapping feeds. This step does not publish the projection.
 ACP also names an unexpected record, and estimates the chassis specs a

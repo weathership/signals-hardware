@@ -40,8 +40,10 @@ element ids, the ontology terms those elements asked for, the
 bytes sit at `de-text/{sha256}.md`. Metaflow keeps the same JSON as
 `self.lineage` on `HardwareDiscoveryFlow.candidates`. The scheduled
 Metaflow datastore is local, so Atlas does not see the artifact by
-itself. The candidates step posts one OpenLineage run to Atlas at
-`/api/v1/lineage`. Marquez-web reads that API. The run's inputs are the
+itself. The candidates step sends one OpenLineage run through
+`zndx.engine.v1.Engine/RecordLineage` on the signals lattice peer.
+That peer writes Atlas. Marquez-web reads Atlas. This project does
+not call Atlas. The run's inputs are the
 crawled page texts and `hardware-socket.owl`. Its output is
 `zcfg.extraction.de_mapping`. The zcfg projection a person uses at
 zcfg.zndx.org is the product that mapping feeds. This run does not

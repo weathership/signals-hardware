@@ -1,23 +1,23 @@
 """One OpenLineage run for a discovery mapping.
 
-Atlas stores lineage only when a producer posts a RunEvent to
-``/api/v1/lineage``. Marquez-web reads that API. A Metaflow artifact on
-the local datastore is not an Atlas entity. The zcfg projection is the
-product a person uses at zcfg.zndx.org. This run does not publish that
-projection. It names the projection as the dataset the mapping feeds.
+Atlas stores the event only after Signals accepts ``RecordLineage``.
+This peer calls ``zndx.engine.v1.Engine/RecordLineage`` on the signals
+lattice peer. It does not post to Atlas itself. Marquez-web reads
+Atlas. A Metaflow artifact on the local datastore is not an Atlas
+entity. The zcfg projection is the product a person uses at
+zcfg.zndx.org. This run does not publish that projection. It names
+the projection as the dataset the mapping feeds.
 """
 
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime, timezone
 
 PRODUCER = "https://signals.zndx.org/zcfg"
 SCHEMA = "https://openlineage.io/spec/2-0-2/OpenLineage.json#/definitions/RunEvent"
 NAMESPACE = "zcfg"
 PROJECTION = "zcfg.projection"
-DEFAULT_URL = "http://127.0.0.1:21010/api/v1/lineage"
 
 
 def run_event(lineage: dict, *, run_id: str, data_uri: str = "", event_time: str | None = None) -> dict:
@@ -64,27 +64,48 @@ def run_event(lineage: dict, *, run_id: str, data_uri: str = "", event_time: str
     }
 
 
-def post_run_event(event: dict, *, url: str | None = None, post=None) -> dict:
-    """POST the event to Atlas. A closed Atlas does not fail the flow."""
-    target = url or os.environ.get("SIGNALS_OL_URL", DEFAULT_URL)
-    if post is None:
-        import urllib.request
+def signals_target(peers: list[tuple[str, str]]) -> str:
+    """The lattice address of the Signals engine. Empty when it is not a peer."""
+    for project, target in peers:
+        if (project or "").strip().casefold() == "signals" and (target or "").strip():
+            return target.strip()
+    return ""
 
-        def post(endpoint: str, body: bytes) -> int:
-            request = urllib.request.Request(
-                endpoint,
-                data=body,
-                method="POST",
-                headers={"Content-Type": "application/json", "User-Agent": "signals-hardware"},
-            )
-            with urllib.request.urlopen(request, timeout=10) as response:
-                return int(response.status)
+
+def post_run_event(event: dict, *, call=None, peers: list[tuple[str, str]] | None = None) -> dict:
+    """Send the event through RecordLineage. A missing peer does not fail the flow."""
+    import grpc
+
+    from signals_engine.wire.zndx.engine.v1 import engine_pb2, engine_pb2_grpc
+
+    request = engine_pb2.LineageRequest(
+        event_json=json.dumps(event),
+        event_type=str(event.get("eventType") or ""),
+    )
+    target = ""
+    if call is None:
+        target = signals_target(peers if peers is not None else _lattice_peers())
+        if not target:
+            return {"status": "unavailable", "reason": "Signals is not a lattice peer."}
+
+        def call(payload):
+            with grpc.insecure_channel(target) as channel:
+                return engine_pb2_grpc.EngineStub(channel).RecordLineage(payload, timeout=15)
 
     try:
-        status = post(target, json.dumps(event).encode())
+        response = call(request)
     except Exception as exc:
-        return {"status": "unavailable", "reason": exc.__class__.__name__, "url": target}
-    return {"status": "ok", "http": status, "url": target, "runId": event["run"]["runId"]}
+        return {"status": "unavailable", "reason": exc.__class__.__name__}
+    if not getattr(response, "accepted", False):
+        return {"status": "refused", "reason": "Signals did not accept the event."}
+    return {"status": "ok", "runId": event["run"]["runId"], "target": target}
+
+
+def _lattice_peers() -> list[tuple[str, str]]:
+    from signals_engine.contract import configured_peers
+    from signals_engine.types import PeerIdentity
+
+    return configured_peers(PeerIdentity(project="signals-hardware"), None)
 
 
 def _dataset(name: str, facts: dict) -> dict:
