@@ -32,6 +32,26 @@ def test_hermit_reads_each_tenstorrent_category_and_rejects_a_card_that_is_a_ser
     assert category_probe() is False
 
 
+def test_a_partial_harvest_stays_partial_until_the_class_is_entailed() -> None:
+    from signals_hardware.catalog.socket_inference import classify_harvest
+
+    partial = classify_harvest("TenstorrentServer", {"rackUnits": 6}, {"hasArchitecture": "Blackhole"})
+    assert partial["consistent"] is True
+    assert "GalaxySystem" not in partial["classes"]
+    assert "supplyWatts" not in partial["entailed"]
+    full = classify_harvest(
+        "TenstorrentServer",
+        {"rackUnits": 6, "supplyWatts": 12000, "dramGibibytes": 1024, "sramTenths": 62},
+        {"hasArchitecture": "Blackhole"},
+    )
+    assert "GalaxySystem" in full["classes"]
+    filled = classify_harvest("GalaxySystem")
+    assert filled["entailed"]["rackUnits"] == 6
+    assert filled["entailed"]["supplyWatts"] == 12000
+    assert filled["entailed"]["dramGibibytes"] == 1024
+    assert filled["entailed"]["sramTenths"] == 62
+
+
 def test_hermit_rejects_a_deployment_that_is_both_hosted_and_onsite() -> None:
     from signals_hardware.catalog.socket_inference import deployment_probe
 

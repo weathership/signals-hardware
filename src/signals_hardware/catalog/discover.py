@@ -294,26 +294,21 @@ def data_element_for(url: str):
     """The Data Element for this text target. Another page is not this request."""
     from signals_hardware.catalog.extensions import GALAXY_URL
     from signals_hardware.catalog.hardware_class import (
-        GALAXY,
-        HOSTED,
-        LOUDBOX,
-        ONSITE,
-        RSL_HOME_ELEMENT,
+        DEPLOYMENT_ELEMENT,
         SERVER_ELEMENT,
+        TENSTORRENT,
     )
     from signals_hardware.catalog.vendor_gather import COLFAX_PRODUCTS, ICC_CPU_URLS, ICC_COLLECTION
 
     key = str(url or "").rstrip("/")
-    if key == GALAXY_URL.rstrip("/"):
-        return GALAXY
-    if key == "https://tenstorrent.com/hardware/tt-loudbox":
-        return LOUDBOX
-    if key == RSL_HOME.rstrip("/"):
-        return RSL_HOME_ELEMENT
-    if key == "https://www.rollingstock.net/products/rsru":
-        return HOSTED
-    if key == "https://www.rollingstock.net/products/onsite":
-        return ONSITE
+    if key in {GALAXY_URL.rstrip("/"), "https://tenstorrent.com/hardware/tt-loudbox"}:
+        return TENSTORRENT
+    if key in {
+        RSL_HOME.rstrip("/"),
+        "https://www.rollingstock.net/products/rsru",
+        "https://www.rollingstock.net/products/onsite",
+    }:
+        return DEPLOYMENT_ELEMENT
     server_urls = {item.rstrip("/") for item in (ICC_COLLECTION, *ICC_CPU_URLS)}
     server_urls.update(page.rstrip("/") for _sku, page in COLFAX_PRODUCTS)
     if key in server_urls:

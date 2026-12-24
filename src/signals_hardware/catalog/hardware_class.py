@@ -3,10 +3,12 @@
 The Manchester twin is components/sdg-corpora/ontology/extensions/hardware-socket.omn.
 A server chassis is not a Cerebras system, a Liqid accelerator, or a VAST store.
 
-A Data Element is one collection of ontology-grounded physical fields.
-Cloudflare's extraction model is asked for that collection only, and only
-for the text target the collection belongs to. A field from another
-element is not part of the request.
+A Data Element is the full group of slots for one physical or logical
+thing, the way a table holds every column. A crawled text may state
+only one or two of those slots. The extraction request names every
+slot, and the model returns a span only for a slot the text states.
+HermiT then classifies that partial harvest and fills a slot the
+class entails. It does not invent a number the class does not entail.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ class ElementField:
 
 @dataclass(frozen=True)
 class DataElement:
-    """The physical fields one text target can state. The request is this set."""
+    """Every slot of one physical or logical group. A text may fill a subset."""
 
     id: str
     owl: str
@@ -125,35 +127,20 @@ def element_fields(element: DataElement) -> dict:
     }
 
 
-# The Galaxy page states 6U, 12 kW, 1,024 GB GDDR6, and 6.2 GB SRAM.
-GALAXY = DataElement(
-    "galaxy",
-    HARDWARE + "GalaxySystem",
+# One accelerator group. Galaxy, LoudBox, and QuietBox are classes HermiT
+# applies to a harvest, not separate elements with a private column list.
+TENSTORRENT = DataElement(
+    "tenstorrent",
+    HARDWARE + "AcceleratorSystem",
     (
         _field("rack_units", "rackUnits", "rack height"),
         _field("supply", "supplyWatts", "supply"),
-        _field("memory", "dramGibibytes", "GDDR memory"),
-        _field("sram", "sramTenths", "SRAM"),
-    ),
-)
-# The LoudBox page states 4U, 4 kW, and 768 GB DDR5. It does not state Galaxy's SRAM.
-LOUDBOX = DataElement(
-    "loudbox",
-    HARDWARE + "LoudBoxSystem",
-    (
-        _field("rack_units", "rackUnits", "rack height"),
-        _field("supply", "supplyWatts", "supply"),
-        _field("memory", "ddr5Gibibytes", "DDR5 memory"),
-    ),
-)
-# QuietBox states SRAM, GDDR, and Tensix cores. It states no rack height and no system watt.
-QUIETBOX = DataElement(
-    "quietbox",
-    HARDWARE + "QuietBoxSystem",
-    (
-        _field("sram", "sramMegabytes", "SRAM"),
-        _field("memory", "dramGibibytes", "GDDR memory"),
+        _field("dram", "dramGibibytes", "GDDR memory"),
+        _field("sram_gb", "sramTenths", "SRAM in gigabytes"),
+        _field("sram_mb", "sramMegabytes", "SRAM in megabytes"),
+        _field("ddr5", "ddr5Gibibytes", "DDR5 memory"),
         _field("tensix_cores", "tensixCores", "Tensix core count"),
+        _field("architecture", "hasArchitecture", "accelerator architecture"),
     ),
 )
 SERVER_ELEMENT = DataElement(
@@ -167,21 +154,15 @@ SERVER_ELEMENT = DataElement(
         _field("processor", "hasProcessorClass", "processor class"),
     ),
 )
-HOSTED = DataElement(
-    "hosted",
-    HARDWARE + "HostedDeployment",
+DEPLOYMENT_ELEMENT = DataElement(
+    "deployment",
+    HARDWARE + "Deployment",
     (
         ElementField(
             "hosted",
             HARDWARE + "HostedDeployment",
             "Each span that states hosting by the Rack Unit, or that this deployment uses power Rolling Stock sources. Return nothing when the page does not state it.",
         ),
-    ),
-)
-ONSITE = DataElement(
-    "onsite",
-    HARDWARE + "OnsiteDeployment",
-    (
         ElementField(
             "onsite",
             HARDWARE + "OnsiteDeployment",
@@ -189,22 +170,16 @@ ONSITE = DataElement(
         ),
     ),
 )
-# The homepage states both arrangements. Each product page states one.
-RSL_HOME_ELEMENT = DataElement(
-    "rsl-home",
-    HARDWARE + "Deployment",
-    HOSTED.fields + ONSITE.fields,
-)
 
 
 def deployment_fields() -> dict:
-    """Clairic fields for the Rolling Stock homepage."""
-    return element_fields(RSL_HOME_ELEMENT)
+    """Every deployment slot. A page may state only one of them."""
+    return element_fields(DEPLOYMENT_ELEMENT)
 
 
 def accelerator_fields() -> dict:
-    """Clairic fields for the Galaxy page. A LoudBox page is a different element."""
-    return element_fields(GALAXY)
+    """Every accelerator slot. A page may state only some of them."""
+    return element_fields(TENSTORRENT)
 
 
 _BY_VENDOR = {

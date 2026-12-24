@@ -341,16 +341,23 @@ def test_a_text_target_is_asked_only_for_its_data_element() -> None:
     home = element_fields(data_element_for("https://www.rollingstock.net/"))
     hosted = element_fields(data_element_for("https://www.rollingstock.net/products/rsru/"))
     server = element_fields(data_element_for(COLFAX_PRODUCTS[0][1]))
-    assert set(galaxy) == {"rack_units", "supply", "memory", "sram"}
-    assert galaxy["sram"]["class"] == HARDWARE + "sramTenths"
-    assert "sram" not in loud
-    assert loud["memory"]["class"] == HARDWARE + "ddr5Gibibytes"
-    assert set(home) == {"hosted", "onsite"}
-    assert set(hosted) == {"hosted"}
+    assert galaxy == loud
+    assert set(galaxy) == {
+        "rack_units",
+        "supply",
+        "dram",
+        "sram_gb",
+        "sram_mb",
+        "ddr5",
+        "tensix_cores",
+        "architecture",
+    }
+    assert galaxy["sram_gb"]["class"] == HARDWARE + "sramTenths"
+    assert galaxy["ddr5"]["class"] == HARDWARE + "ddr5Gibibytes"
+    assert set(home) == set(hosted) == {"hosted", "onsite"}
     assert set(server) == {"supply", "rack_units", "bays", "drives_tb", "processor"}
     assert server["processor"]["class"] == HARDWARE + "hasProcessorClass"
     assert data_element_for("https://www.rollingstock.net/pricing/") is None
-    assert data_element_for("https://tenstorrent.com/hardware/tt-quietbox") is None
 
 
 def test_rolling_stock_keeps_hosted_and_onsite_only_as_page_spans() -> None:

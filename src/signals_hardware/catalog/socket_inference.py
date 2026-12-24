@@ -148,6 +148,71 @@ def galaxy_physical() -> dict:
     return _GALAXY
 
 
+def classify_harvest(
+    genus: str,
+    values: dict[str, int] | None = None,
+    objects: dict[str, str] | None = None,
+) -> dict:
+    """Assert the slots a text filled. HermiT applies classes and fills the rest.
+
+    A slot that was not in the harvest is returned only when the applied
+    class entails it. A partial harvest that entails no class stays partial.
+    """
+    from owlready2 import World
+
+    stated = dict(values or {})
+    linked = dict(objects or {})
+    world = World()
+    onto = world.get_ontology(MODULE.as_uri()).load()
+    with onto:
+        specimen = getattr(onto, genus)("harvest")
+        for prop, number in stated.items():
+            setattr(specimen, prop, number)
+        for prop, name in linked.items():
+            setattr(specimen, prop, getattr(onto, name))
+    consistent = _reason(world)
+    classes = []
+    for cls in list(specimen.is_a):
+        name = getattr(cls, "name", None)
+        if name and name != genus:
+            classes.append(name)
+    # Equivalence values land on the named individual of the class, not on
+    # a fresh specimen. Once the class applies, those are the unfilled slots.
+    witness = {
+        "GalaxySystem": "Galaxy",
+        "LoudBoxSystem": "LoudBox",
+        "QuietBoxSystem": "QuietBox",
+        "P100aCard": "p100a",
+        "P150aCard": "p150a",
+    }
+    applied = set(classes)
+    if genus in witness:
+        applied.add(genus)
+    entailed: dict[str, int] = {}
+    props = (
+        "rackUnits",
+        "supplyWatts",
+        "dramGibibytes",
+        "sramTenths",
+        "sramMegabytes",
+        "ddr5Gibibytes",
+        "tensixCores",
+    )
+    for cls_name in applied:
+        item = getattr(onto, witness.get(cls_name, ""), None)
+        if item is None:
+            continue
+        for prop in props:
+            if prop in stated or prop in entailed:
+                continue
+            raw = getattr(item, prop, None)
+            if isinstance(raw, list):
+                raw = raw[0] if raw else None
+            if isinstance(raw, int):
+                entailed[prop] = raw
+    return {"consistent": consistent, "classes": classes, "entailed": entailed}
+
+
 def tenstorrent_specs() -> dict:
     """Published Tenstorrent category specs HermiT reads off each product."""
     from owlready2 import World
