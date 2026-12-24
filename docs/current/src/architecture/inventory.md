@@ -38,7 +38,14 @@ immutable object, `s3://signals-dataproducts/zcfg/de-mapping/{tx_id}.json`.
 element ids, the ontology terms those elements asked for, the
 `hardware-socket.owl` hash, and the SDG corpora git revision. The page
 bytes sit at `de-text/{sha256}.md`. Metaflow keeps the same JSON as
-`self.lineage` on `HardwareDiscoveryFlow.candidates`. Signals owns the
+`self.lineage` on `HardwareDiscoveryFlow.candidates`. The scheduled
+Metaflow datastore is local, so Atlas does not see the artifact by
+itself. The candidates step posts one OpenLineage run to Atlas at
+`/api/v1/lineage`. Marquez-web reads that API. The run's inputs are the
+crawled page texts and `hardware-socket.owl`. Its output is
+`zcfg.extraction.de_mapping`. The zcfg projection a person uses at
+zcfg.zndx.org is the product that mapping feeds. This run does not
+publish the projection. Signals owns the
 warehouse tables. This peer does not copy them. There is no Iceberg
 table for this product yet. The object is the record.
 

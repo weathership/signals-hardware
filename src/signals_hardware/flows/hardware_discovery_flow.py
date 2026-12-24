@@ -5,7 +5,11 @@ prototype: one ACP session must name a Data Element candidate for every
 crawled URL before extraction. That assignment is not a finished fact.
 ``self.lineage`` is the Metaflow artifact for the mapping. The same JSON,
 and the crawled text addressed by its hash, is written under the zcfg
-RustFS prefix. The scheduled run's Metaflow datastore is local.
+RustFS prefix. The scheduled run's Metaflow datastore is local. Atlas
+does not read that datastore. The step posts one OpenLineage run to
+Atlas ``/api/v1/lineage``, which Marquez-web shows. The run's output is
+``zcfg.extraction.de_mapping``. The zcfg projection at zcfg.zndx.org is
+the product that mapping feeds. This step does not publish the projection.
 ACP also names an unexpected record, and estimates the chassis specs a
 page does not publish. Those estimates stay estimates. Discovered
 hardware is stored hidden and folded into the formal inventory.
@@ -44,6 +48,17 @@ class HardwareDiscoveryFlow(FlowSpec):
             )
         except Exception as exc:
             self.lineage_rustfs = {"status": "unavailable", "reason": exc.__class__.__name__}
+        self.lineage_ol = {"status": "empty"}
+        if isinstance(self.lineage, dict) and self.lineage_rustfs.get("tx_id"):
+            from signals_hardware.catalog.openlineage import post_run_event, run_event
+
+            event = run_event(
+                self.lineage,
+                run_id=self.lineage_rustfs["tx_id"],
+                data_uri=self.lineage_rustfs.get("data_uri") or "",
+            )
+            self.lineage_event = event
+            self.lineage_ol = post_run_event(event)
         store = open_store()
         self.stored = store_manifest(store, self.manifest)
         self.product = refresh(store=store, discovery=self.manifest.get("lines") or [])
