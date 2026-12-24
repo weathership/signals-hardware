@@ -47,7 +47,11 @@ not call Atlas. The run's inputs are the
 crawled page texts and `hardware-socket.owl`. Its output is
 `zcfg.extraction.de_mapping`. The zcfg projection a person uses at
 zcfg.zndx.org is the product that mapping feeds. This run does not
-publish the projection. Signals owns the
+publish the projection. The same step records the session's Data Element
+assignments and any Brave searches as Semantica decisions, through
+`zndx.semantica.v1.Decisions/Record` on the semantica lattice peer.
+Caller identity is gRPC metadata. This peer does not call Semantica
+HTTP. Signals owns the
 warehouse tables. This peer does not copy them. There is no Iceberg
 table for this product yet. The object is the record.
 

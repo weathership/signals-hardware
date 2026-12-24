@@ -338,6 +338,93 @@ def _ontology_identity() -> dict:
     }
 
 
+DECISION_PROCESS = "https://signals.zndx.org/sdg#DecisionMakingProcess"
+DECISION_ACTION = "https://signals.zndx.org/sdg#DecisionAction"
+
+
+def session_decisions(root: Path) -> list[dict]:
+    """Brave searches and Data Element assignments the session wrote down."""
+    try:
+        payload = json.loads((root / "outcome" / "candidates.json").read_text() or "{}")
+    except json.JSONDecodeError:
+        payload = {}
+    catalog_rows = []
+    catalog_path = root / "elements" / "catalog.json"
+    if catalog_path.is_file():
+        try:
+            catalog_rows = json.loads(catalog_path.read_text() or "[]")
+        except json.JSONDecodeError:
+            catalog_rows = []
+    by_id = {str(row.get("id") or ""): row for row in catalog_rows if isinstance(row, dict)}
+    decisions = [
+        {
+            "local_id": "session",
+            "category": DECISION_PROCESS,
+            "scenario": "Assign a Data Element candidate to every crawled URL.",
+            "reasoning": "The checker is the authority for a complete assignment.",
+            "outcome": "opened",
+            "confidence": 1.0,
+            "caused_by": "",
+            "relationship": "",
+            "entities": [],
+        }
+    ]
+    by_url: dict[str, str] = {}
+    for index, row in enumerate(payload.get("assignments") or []):
+        if not isinstance(row, dict):
+            continue
+        url = str(row.get("url") or "").rstrip("/")
+        elements = [str(item) for item in row.get("elements") or []]
+        iris = [str((by_id.get(element_id) or {}).get("owl") or "") for element_id in elements]
+        iris = [item for item in iris if item]
+        local = f"map-{index}"
+        if url:
+            by_url.setdefault(url, local)
+        decisions.append(
+            {
+                "local_id": local,
+                "category": DECISION_ACTION,
+                "scenario": url,
+                "reasoning": "The session assigned these Data Elements to the crawled text.",
+                "outcome": ",".join(elements),
+                "confidence": 1.0,
+                "caused_by": "session",
+                "relationship": "CAUSED",
+                "entities": iris,
+            }
+        )
+    notes = root / "notes"
+    if notes.is_dir():
+        for path in sorted(notes.glob("brave-*.json")):
+            try:
+                note = json.loads(path.read_text() or "{}")
+            except json.JSONDecodeError:
+                continue
+            url = str(note.get("url") or "").rstrip("/")
+            titles = [
+                str(item.get("title") or "")
+                for item in note.get("results") or []
+                if isinstance(item, dict)
+            ]
+            decisions.append(
+                {
+                    "local_id": f"brave-{path.stem}",
+                    "category": DECISION_ACTION,
+                    "scenario": str(note.get("query") or ""),
+                    "reasoning": (
+                        "The session searched Brave because the crawled page was not enough "
+                        "to choose a Data Element."
+                    ),
+                    "outcome": "; ".join(title for title in titles if title),
+                    "confidence": 1.0,
+                    "caused_by": by_url.get(url, "session"),
+                    "relationship": "CAUSED",
+                    "entities": [],
+                }
+            )
+    return decisions
+
+
 def assign_candidates(pages: list[dict], *, complete=None, root: Path | None = None) -> dict:
     """One session. The checker must accept a candidate for every URL."""
     import tempfile
@@ -366,6 +453,7 @@ def assign_candidates(pages: list[dict], *, complete=None, root: Path | None = N
         complete(prompt, workspace)
     report = check_workspace(workspace)
     report["workspace"] = str(workspace)
+    report["decisions"] = session_decisions(workspace)
     if not report["ok"]:
         raise DiscoveryError(
             "Prototype. Data Element candidates are incomplete: " + "; ".join(report["errors"])
@@ -439,8 +527,15 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, {str(src)!r})
 from signals_hardware.catalog.element_candidates import brave_search
 
-query = " ".join(sys.argv[1:]).strip()
+args = sys.argv[1:]
+page = ""
+if args[:1] == ["--url"] and len(args) >= 2:
+    page = args[1]
+    args = args[2:]
+query = " ".join(args).strip()
 report = brave_search(query)
+if page:
+    report["url"] = page
 notes = root / "notes"
 notes.mkdir(exist_ok=True)
 name = "".join(ch.lower() if ch.isalnum() else "-" for ch in query).strip("-")[:80] or "query"

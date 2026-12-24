@@ -61,6 +61,23 @@ class HardwareDiscoveryFlow(FlowSpec):
             )
             self.lineage_event = event
             self.lineage_ol = post_run_event(event)
+        from signals_hardware.catalog.semantica_decisions import record_decisions
+
+        try:
+            from metaflow import current
+
+            run_id = str(getattr(current, "run_id", "") or "")
+        except Exception:
+            run_id = ""
+        decisions = []
+        assignment = self.manifest.get("assignment") if isinstance(self.manifest, dict) else None
+        if isinstance(assignment, dict):
+            decisions = list(assignment.get("decisions") or [])
+        self.semantica_decisions = record_decisions(
+            decisions,
+            run_id=run_id,
+            tx_id=str((self.lineage_rustfs or {}).get("tx_id") or ""),
+        )
         store = open_store()
         self.stored = store_manifest(store, self.manifest)
         self.product = refresh(store=store, discovery=self.manifest.get("lines") or [])
