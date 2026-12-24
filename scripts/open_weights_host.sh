@@ -15,6 +15,7 @@ export HOME=/home/rch
 export PATH="${ROOT}/.devenv/profile/bin:${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
 export METAFLOW_DEFAULT_DATASTORE=local
 export METAFLOW_DEFAULT_METADATA=local
+export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
 # The user profile does not link secretspec. 0.8 cannot take a dotenv URI.
 SECRETSPEC="$(
@@ -36,10 +37,6 @@ if [ "$oldest" != "0.17.0" ]; then
   exit 1
 fi
 export PATH="$(dirname "$SECRETSPEC"):${PATH}"
-if ! command -v uv >/dev/null 2>&1; then
-  echo "uv is not on PATH." >&2
-  exit 1
-fi
 
 # A pod has no secretspec global config. The dotenv file is the provider.
 if [ -f "${ROOT}/.env" ]; then
@@ -52,6 +49,8 @@ else
 fi
 
 cd "$ROOT"
-exec secretspec run --provider "$PROVIDER" --profile default -- uv run --no-project --with metaflow==2.19.0 \
-  python src/signals_hardware/flows/open_weights_flow.py \
+# uv --no-project installs only metaflow and cannot import this package.
+exec secretspec run --provider "$PROVIDER" --profile default -- \
+  "${ROOT}/.devenv/state/venv/bin/python" \
+  src/signals_hardware/flows/open_weights_flow.py \
   --datastore local run
