@@ -12,7 +12,8 @@ if [ "$USERNAME" = "root" ]; then export USERNAME=rch; fi
 export LOGNAME="${LOGNAME:-$USER}"
 # Metaflow refuses the name root, and its config lives under this home.
 export HOME=/home/rch
-export PATH="/home/rch/.local/bin:/home/rch/.grok/bin:${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
+# The devenv profile has the JDK HermiT calls when the survey refreshes the inventory.
+export PATH="${ROOT}/.devenv/profile/bin:/home/rch/.local/bin:/home/rch/.grok/bin:${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
 # ACP reads unexpected crawl records. The binary is static and lives on this home mount.
 if [ -x /home/rch/.local/bin/grok ]; then
   export HARDWARE_GROK_BIN=/home/rch/.local/bin/grok
