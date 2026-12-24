@@ -150,11 +150,13 @@ def ground_snapshot(snapshot, complete=None) -> dict:
         lattice = check_snapshot(snapshot)
     except LatticeConformError as exc:
         raise GroundingError(str(exc)) from exc
-    call = complete or complete_with_harness
+    # One session names every system in the snapshot. The default 90s wait
+    # expires before a hundred-system reply comes back.
+    call = complete or (lambda prompt: complete_with_harness(prompt, prompt_timeout=600))
     try:
         decided = judgment(parse_object(call(instruction(subjects))))
     except (AcpError, OSError) as exc:
-        raise GroundingError("ACP harness is not running") from exc
+        raise GroundingError(str(exc) or "ACP harness is not running") from exc
     except (ValueError, json.JSONDecodeError) as exc:
         raise GroundingError("agent session returned no entities") from exc
     by_sku = {row["sku"]: row for row in decided["entities"]}

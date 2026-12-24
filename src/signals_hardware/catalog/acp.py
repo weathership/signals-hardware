@@ -215,7 +215,7 @@ class AcpSession:
             self._chunks.append(str(text))
 
 
-def complete_with_harness(prompt: str) -> str:
+def complete_with_harness(prompt: str, *, prompt_timeout: float = 90) -> str:
     """Run one prompt on the base-case harness and return its message."""
     agent = os.environ.get("HARDWARE_ACP_AGENT", "thinking").strip().lower() or "thinking"
     binary = _grok_bin()
@@ -235,7 +235,7 @@ def complete_with_harness(prompt: str) -> str:
     else:
         raise AcpError(f"unknown ACP agent {agent}")
     try:
-        return AcpSession(argv, env, os.getcwd()).complete(prompt)
+        return AcpSession(argv, env, os.getcwd()).complete(prompt, prompt_timeout=prompt_timeout)
     finally:
         if home is not None:
             shutil.rmtree(home, ignore_errors=True)

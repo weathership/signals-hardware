@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -110,8 +111,18 @@ def test_a_dead_harness_fails_the_step() -> None:
     def complete(_prompt: str) -> str:
         raise AcpError("ACP harness is not running")
 
-    with pytest.raises(GroundingError):
+    with pytest.raises(GroundingError, match="ACP harness is not running"):
         ground_snapshot(_shelf(), complete)
+
+
+def test_a_slow_harness_keeps_the_timeout_reason() -> None:
+    def complete(_prompt: str) -> str:
+        raise AcpError("ACP 3 timed out")
+
+    with pytest.raises(GroundingError, match="ACP 3 timed out"):
+        ground_snapshot(_shelf(), complete)
+    text = Path("src/signals_hardware/catalog/ground.py").read_text()
+    assert "prompt_timeout=600" in text
 
 
 def test_an_unknown_individual_never_binds() -> None:
