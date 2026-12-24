@@ -330,6 +330,29 @@ def test_survey_polls_until_completed_and_does_not_hide_an_offered_sku(monkeypat
     assert not any(key.endswith("cx22865g-x6") for key in store.inventory_stock())
 
 
+def test_a_text_target_is_asked_only_for_its_data_element() -> None:
+    from signals_hardware.catalog.discover import data_element_for
+    from signals_hardware.catalog.extensions import GALAXY_URL
+    from signals_hardware.catalog.hardware_class import HARDWARE, element_fields
+    from signals_hardware.catalog.vendor_gather import COLFAX_PRODUCTS
+
+    galaxy = element_fields(data_element_for(GALAXY_URL))
+    loud = element_fields(data_element_for("https://tenstorrent.com/hardware/tt-loudbox"))
+    home = element_fields(data_element_for("https://www.rollingstock.net/"))
+    hosted = element_fields(data_element_for("https://www.rollingstock.net/products/rsru/"))
+    server = element_fields(data_element_for(COLFAX_PRODUCTS[0][1]))
+    assert set(galaxy) == {"rack_units", "supply", "memory", "sram"}
+    assert galaxy["sram"]["class"] == HARDWARE + "sramTenths"
+    assert "sram" not in loud
+    assert loud["memory"]["class"] == HARDWARE + "ddr5Gibibytes"
+    assert set(home) == {"hosted", "onsite"}
+    assert set(hosted) == {"hosted"}
+    assert set(server) == {"supply", "rack_units", "bays", "drives_tb", "processor"}
+    assert server["processor"]["class"] == HARDWARE + "hasProcessorClass"
+    assert data_element_for("https://www.rollingstock.net/pricing/") is None
+    assert data_element_for("https://tenstorrent.com/hardware/tt-quietbox") is None
+
+
 def test_rolling_stock_keeps_hosted_and_onsite_only_as_page_spans() -> None:
     from signals_hardware.catalog.discover import RSL_HOME
     from signals_hardware.catalog.software_features import confirm_spans

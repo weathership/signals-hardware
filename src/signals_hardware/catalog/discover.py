@@ -242,10 +242,12 @@ def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
         return body.get("result") or body
 
     def extract(text: str, fields: dict | None = None) -> dict:
-        from signals_hardware.catalog.hardware_class import accelerator_fields
         from signals_hardware.catalog.software_features import clairic_extract
 
-        return clairic_extract(text, fields=fields or accelerator_fields())
+        # No Data Element for this text means there is nothing to ask.
+        if not fields:
+            return {"windows": 0, "confirmed": {}}
+        return clairic_extract(text, fields=fields)
 
     return survey(post, get, call, vendors=vendors, extract=extract)
 
@@ -288,13 +290,54 @@ def _stalled(exc: DiscoveryError) -> bool:
     return "timed out" in str(exc)
 
 
+def data_element_for(url: str):
+    """The Data Element for this text target. Another page is not this request."""
+    from signals_hardware.catalog.extensions import GALAXY_URL
+    from signals_hardware.catalog.hardware_class import (
+        GALAXY,
+        HOSTED,
+        LOUDBOX,
+        ONSITE,
+        RSL_HOME_ELEMENT,
+        SERVER_ELEMENT,
+    )
+    from signals_hardware.catalog.vendor_gather import COLFAX_PRODUCTS, ICC_CPU_URLS, ICC_COLLECTION
+
+    key = str(url or "").rstrip("/")
+    if key == GALAXY_URL.rstrip("/"):
+        return GALAXY
+    if key == "https://tenstorrent.com/hardware/tt-loudbox":
+        return LOUDBOX
+    if key == RSL_HOME.rstrip("/"):
+        return RSL_HOME_ELEMENT
+    if key == "https://www.rollingstock.net/products/rsru":
+        return HOSTED
+    if key == "https://www.rollingstock.net/products/onsite":
+        return ONSITE
+    server_urls = {item.rstrip("/") for item in (ICC_COLLECTION, *ICC_CPU_URLS)}
+    server_urls.update(page.rstrip("/") for _sku, page in COLFAX_PRODUCTS)
+    if key in server_urls:
+        return SERVER_ELEMENT
+    return None
+
+
+def _ask(extract, text: str, fields: dict) -> dict:
+    try:
+        return extract(text, fields)
+    except TypeError:
+        return extract(text)
+
+
 def _rsl_products(record: dict, extract) -> list[dict]:
-    """Hosted and Onsite. A quote that is not on the page is not a deployment."""
-    from signals_hardware.catalog.hardware_class import deployment_fields
+    """Hosted and Onsite. The request is the Data Element for this page."""
+    from signals_hardware.catalog.hardware_class import element_fields
 
     url = str((record.get("metadata") or {}).get("url") or record.get("url") or "").rstrip("/") + "/"
     allowed = {item.rstrip("/") + "/" for item in RSL_PAGES}
     if url not in allowed:
+        return []
+    element = data_element_for(url)
+    if element is None:
         return []
     if str(record.get("status") or "") in {"skipped", "disallowed"}:
         return []
@@ -306,10 +349,7 @@ def _rsl_products(record: dict, extract) -> list[dict]:
     ).strip()
     if not text or extract is None:
         return []
-    try:
-        result = extract(text, deployment_fields())
-    except TypeError:
-        result = extract(text)
+    result = _ask(extract, text, element_fields(element))
     quotes = result.get("confirmed") if isinstance(result, dict) else None
     if not isinstance(quotes, dict):
         return []
@@ -344,7 +384,12 @@ def _tenstorrent_product(record: dict, extract) -> dict | None:
     ).strip()
     if not text or extract is None:
         return None
-    result = extract(text)
+    from signals_hardware.catalog.hardware_class import element_fields
+
+    element = data_element_for(url)
+    if element is None:
+        return None
+    result = _ask(extract, text, element_fields(element))
     quotes = result.get("confirmed") if isinstance(result, dict) else None
     if not isinstance(quotes, dict):
         return None
