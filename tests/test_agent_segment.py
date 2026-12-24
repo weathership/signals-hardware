@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from signals_hardware.catalog.acp import AcpError, harness_argv, write_thinking_home
-from signals_hardware.catalog.agent_segment import accept, instruction, plan, run_segment
+from signals_hardware.catalog.agent_segment import accept, instruction, parse_object, plan, run_segment
 from signals_hardware.catalog.ontology import classes_from_turtle
 
 THERMAL = """
@@ -19,6 +19,33 @@ THERMAL = """
     skos:notation "10.5" ;
     skos:broader <https://signals.zndx.org/sdg#MFG> .
 """
+
+def test_the_answer_object_is_kept_when_the_schema_is_echoed() -> None:
+    text = "\n".join(
+        [
+            "Let me analyze this task.",
+            '{"sku":"","processor":"EPYC9005","socket":"SP5","description":""}',
+            "The reply continues.",
+            json.dumps(
+                {
+                    "assessment": "Each discovered server is a Lattice asset under MFG_STRUCTURE.",
+                    "entities": [
+                        {
+                            "sku": "S1206-01",
+                            "processor": "EPYC9005",
+                            "socket": "SP5",
+                            "description": "",
+                        }
+                    ],
+                }
+            ),
+            "trailing }",
+        ]
+    )
+    payload = parse_object(text)
+    assert payload["entities"][0]["sku"] == "S1206-01"
+    assert parse_object('{"ok": true}') == {"ok": True}
+
 
 def test_a_new_ontology_class_is_offered_to_the_agent() -> None:
     ontology = classes_from_turtle(THERMAL)

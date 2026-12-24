@@ -14,12 +14,9 @@ are a record for the next selection review.
 from __future__ import annotations
 
 import json
-import re
 
 from signals_hardware.catalog.acp import AcpError, complete_with_harness
 from signals_hardware.catalog.ontology import OntologyClass, classes
-
-_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
 
 
 def plan(report: dict) -> str:
@@ -66,13 +63,45 @@ def instruction(
 
 
 def parse_object(text: str) -> dict:
-    match = _OBJECT.search(text or "")
-    if match is None:
+    """Take the object that carries the answer.
+
+    The harness writes an analysis around the JSON, and it often echoes the
+    empty schema before the real object. A span from the first brace to the
+    last brace is not one value, so ``json.loads`` of that span fails.
+    """
+    found = _json_dicts(text or "")
+    if not found:
         raise ValueError("agent returned no JSON object")
-    payload = json.loads(match.group(0))
-    if not isinstance(payload, dict):
-        raise ValueError("agent JSON was not an object")
-    return payload
+    return max(found, key=_object_rank)
+
+
+def _json_dicts(text: str) -> list[dict]:
+    decoder = json.JSONDecoder()
+    found: list[dict] = []
+    index = 0
+    while True:
+        start = text.find("{", index)
+        if start < 0:
+            break
+        try:
+            value, end = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            index = start + 1
+            continue
+        if isinstance(value, dict):
+            found.append(value)
+        index = end if end > start else start + 1
+    return found
+
+
+def _object_rank(obj: dict) -> tuple[int, int, int, int, int]:
+    entities = obj.get("entities")
+    bindings = obj.get("bindings")
+    entity_count = len(entities) if isinstance(entities, list) else 0
+    binding_count = len(bindings) if isinstance(bindings, list) else 0
+    offer = 1 if "offer" in obj else 0
+    assessment = len(str(obj.get("assessment") or ""))
+    return (entity_count, binding_count, offer, assessment, len(obj))
 
 
 def accept(payload: dict, ontology: tuple[OntologyClass, ...]) -> dict:

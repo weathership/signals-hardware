@@ -180,7 +180,10 @@ def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = Non
         job = str(started.get("result") or "")
         if not job:
             raise DiscoveryError(f"{seed['vendor']} crawl did not return a job id")
-        result = _wait(get, job, sleep)
+        try:
+            result = _wait(get, job, sleep)
+        except DiscoveryError as exc:
+            raise DiscoveryError(f"{seed['vendor']}: {exc}") from exc
         records = list(result.get("records") or [])
         products, extra = products_from_records(seed["vendor"], records, complete, extract)
         for row in products:
@@ -239,6 +242,7 @@ def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
 
 def _wait(get, job: str, sleep) -> dict:
     """Poll a crawl. One stalled status read is not a failed survey."""
+    last_status = "unread"
     for _ in range(POLL_ATTEMPTS):
         try:
             result = get(f"/browser-run/crawl/{job}?limit=1")
@@ -248,12 +252,13 @@ def _wait(get, job: str, sleep) -> dict:
             sleep(POLL_SECONDS)
             continue
         status = str(result.get("status") or "")
+        last_status = status or last_status
         if status and status != "running":
             if status != "completed":
-                raise DiscoveryError(f"crawl finished as {status}")
+                raise DiscoveryError(f"crawl {job} finished as {status}")
             return _completed(get, job, sleep)
         sleep(POLL_SECONDS)
-    raise DiscoveryError("crawl did not finish")
+    raise DiscoveryError(f"crawl {job} did not finish (last status {last_status})")
 
 
 def _completed(get, job: str, sleep) -> dict:
@@ -469,17 +474,12 @@ def _sku(url: str) -> str:
 
 
 def _json_object(raw: str) -> dict:
-    start = raw.find("{")
-    end = raw.rfind("}")
-    if start < 0 or end <= start:
-        raise DiscoveryError("ACP reply was not JSON")
+    from signals_hardware.catalog.agent_segment import parse_object
+
     try:
-        parsed = json.loads(raw[start : end + 1])
-    except json.JSONDecodeError as exc:
+        return parse_object(raw)
+    except ValueError as exc:
         raise DiscoveryError("ACP reply was not JSON") from exc
-    if not isinstance(parsed, dict):
-        raise DiscoveryError("ACP reply was not a JSON object")
-    return parsed
 
 
 def _account(token: str) -> str:

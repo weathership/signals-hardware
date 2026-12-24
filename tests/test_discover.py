@@ -230,6 +230,15 @@ def test_a_stalled_status_poll_is_retried() -> None:
     assert calls["n"] == 3
 
 
+def test_an_unfinished_crawl_names_its_last_status() -> None:
+    def get(path):
+        assert "limit=1" in path
+        return {"status": "running"}
+
+    with pytest.raises(DiscoveryError, match="job-9 did not finish \\(last status running\\)"):
+        _wait(get, "job-9", lambda _seconds: None)
+
+
 def test_a_rejected_crawl_is_not_retried() -> None:
     def get(path):
         raise DiscoveryError("Cloudflare crawl GET returned 401")
