@@ -57,8 +57,8 @@ def test_the_prompt_builds_lattice_entities() -> None:
 
 def test_a_wrong_processor_is_not_the_entity_class_and_hermit_still_entails() -> None:
     def complete(prompt: str) -> str:
-        assert "S1206-01" in prompt
-        return _session(
+        if "S1206-01" in prompt:
+            return _session(
             [
                 {
                     "sku": "S1206-01",
@@ -74,15 +74,21 @@ def test_a_wrong_processor_is_not_the_entity_class_and_hermit_still_entails() ->
                     "socket": "SP5",
                     "description": "256 cores installed",
                 },
-                {
-                    "sku": "CX22865g-X6",
-                    "sdg_iri": MFG_STRUCTURE,
-                    "processor": "Xeon6",
-                    "socket": "LGA4710",
-                    "description": "2x Intel Xeon 6 per node",
-                },
             ]
         )
+        if "CX22865g-X6" in prompt:
+            return _session(
+                [
+                    {
+                        "sku": "CX22865g-X6",
+                        "sdg_iri": MFG_STRUCTURE,
+                        "processor": "Xeon6",
+                        "socket": "LGA4710",
+                        "description": "2x Intel Xeon 6 per node",
+                    }
+                ]
+            )
+        raise AssertionError(prompt)
 
     report = ground_snapshot(_shelf(), complete)
     assert report["status"] == "ok"
@@ -105,6 +111,26 @@ def test_a_wrong_processor_is_not_the_entity_class_and_hermit_still_entails() ->
     assert worker["agent_agreed"] is True
     assert worker["processor"] == "Xeon 6"
     assert worker["description"] == "2x Intel Xeon 6 per node"
+
+
+def test_one_unanswered_system_keeps_the_step_open() -> None:
+    def complete(prompt: str) -> str:
+        if "CX22865g-X6" in prompt:
+            return _session(
+                [
+                    {
+                        "sku": "CX22865g-X6",
+                        "sdg_iri": MFG_STRUCTURE,
+                        "processor": "Xeon6",
+                        "socket": "LGA4710",
+                        "description": "2x Intel Xeon 6 per node",
+                    }
+                ]
+            )
+        return "no json here"
+
+    with pytest.raises(GroundingError, match="S1206-01"):
+        ground_snapshot(_shelf(), complete)
 
 
 def test_a_dead_harness_fails_the_step() -> None:

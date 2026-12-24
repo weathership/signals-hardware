@@ -1,8 +1,9 @@
 """Identify gathered hardware as Lattice entities, then verify with HermiT.
 
-One Grok agent session proposes an Anduril entity for each discovered
-system: the stable entity id, the SDG manufacturing-structure concept, and
-the processor and socket individuals named on the page. HermiT entails the
+One Grok session per system proposes an Anduril entity: the stable entity
+id, the SDG manufacturing-structure concept, and the processor and socket
+individuals named on the page. One prompt for the whole snapshot does not
+return those entities. HermiT entails the
 core counts and DIMM kinds for that class. The same bytes are parsed with
 the official Lattice entity proto. A future configured system can ask the
 same questions of the same entity. The agent cannot invent a class or a
@@ -38,6 +39,41 @@ def individuals() -> tuple[dict, ...]:
     for name, label in SOCKETS.items():
         rows.append({"iri": HARDWARE + name, "label": label, "kind": "socket"})
     return tuple(rows)
+
+
+def system_prompt(subject: dict) -> str:
+    """One system. A prompt that holds the whole snapshot is not answered."""
+    sku = str(subject.get("sku") or "")
+    return "\n".join(
+        [
+            "Reply with one JSON object and no other text.",
+            "You are building one Anduril Lattice entity from this published system.",
+            "The entity uses the SDG concept MFG_STRUCTURE.",
+            "Identify its processor and socket only when the published text names an individual from the list.",
+            "HermiT will entail the core counts and DIMM kinds for that class, so the same entity stays verifiable in situ.",
+            "Do not invent a core count, a DIMM size, a wattage, or an individual that is not listed.",
+            "Null means the page does not say.",
+            "processor is EPYC9004, EPYC9005, Xeon6, or null.",
+            "socket is SP5, LGA4710, or null.",
+            "Use this sku.",
+            json.dumps(
+                {
+                    "assessment": "The published text names a processor class.",
+                    "entities": [
+                        {
+                            "sku": sku,
+                            "sdg_iri": MFG_STRUCTURE,
+                            "processor": "EPYC9005",
+                            "socket": "SP5",
+                            "description": "",
+                        }
+                    ],
+                }
+            ),
+            "System:",
+            json.dumps(subject),
+        ]
+    )
 
 
 def instruction(subjects: list[dict]) -> str:
@@ -144,20 +180,30 @@ def _agrees(proposed: dict, found: dict) -> bool:
 
 
 def ground_snapshot(snapshot, complete=None) -> dict:
-    """Official Lattice parse, one Grok agent session, then HermiT."""
+    """Official Lattice parse, one Grok session per system, then HermiT."""
     subjects = _subjects(snapshot)
     try:
         lattice = check_snapshot(snapshot)
     except LatticeConformError as exc:
         raise GroundingError(str(exc)) from exc
     call = complete or complete_with_harness
-    try:
-        decided = judgment(parse_object(call(instruction(subjects))))
-    except (AcpError, OSError) as exc:
-        raise GroundingError(str(exc) or "ACP harness is not running") from exc
-    except (ValueError, json.JSONDecodeError) as exc:
-        raise GroundingError("agent session returned no entities") from exc
-    by_sku = {row["sku"]: row for row in decided["entities"]}
+    proposals = []
+    assessments = []
+    unanswered = []
+    for subject in subjects:
+        try:
+            decided = judgment(parse_object(call(system_prompt(subject))))
+        except (AcpError, OSError) as exc:
+            raise GroundingError(str(exc) or "ACP harness is not running") from exc
+        except (ValueError, json.JSONDecodeError, GroundingError):
+            unanswered.append(str(subject.get("sku") or ""))
+            continue
+        assessments.append(decided["assessment"])
+        proposals.extend(decided["entities"])
+    if unanswered:
+        raise GroundingError("agent named no entities for " + ", ".join(unanswered))
+    by_sku = {row["sku"]: row for row in proposals}
+    decided = {"assessment": assessments[0] if assessments else ""}
     entities = []
     for subject in subjects:
         found = classify_listing(subject["text"])
