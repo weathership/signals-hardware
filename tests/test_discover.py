@@ -353,6 +353,12 @@ def test_a_text_target_is_asked_only_for_its_data_element() -> None:
         "architecture",
     }
     assert galaxy["sram_gb"]["class"] == HARDWARE + "sramTenths"
+    from signals_hardware.catalog.hardware_class import ACCELERATOR_MEMORY, DataElement
+
+    memory = next(field.element for field in data_element_for(GALAXY_URL).fields if field.element is not None)
+    assert isinstance(memory, DataElement)
+    assert memory is ACCELERATOR_MEMORY
+    assert {field.name for field in memory.fields} == {"dram", "sram_gb", "sram_mb", "ddr5"}
     assert galaxy["ddr5"]["class"] == HARDWARE + "ddr5Gibibytes"
     assert set(home) == set(hosted) == {"hosted", "onsite"}
     assert set(server) == {"supply", "rack_units", "bays", "drives_tb", "processor"}

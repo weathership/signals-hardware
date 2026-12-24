@@ -3,12 +3,13 @@
 The Manchester twin is components/sdg-corpora/ontology/extensions/hardware-socket.omn.
 A server chassis is not a Cerebras system, a Liqid accelerator, or a VAST store.
 
-A Data Element is the full group of slots for one physical or logical
-thing, the way a table holds every column. A crawled text may state
-only one or two of those slots. The extraction request names every
-slot, and the model returns a span only for a slot the text states.
-HermiT then classifies that partial harvest and fills a slot the
-class entails. It does not invent a number the class does not entail.
+A Data Element is a complete logical group of slots. A slot may itself
+be a Data Element. The group is not one database table: its slots may
+be stored across many third-normal-form tables. A crawled text may
+state only one or two leaf slots. The extraction request names every
+leaf, and the model returns a span only for a leaf the text states.
+HermiT classifies that partial harvest and fills a leaf the class
+entails. It does not invent a number the class does not entail.
 """
 
 from __future__ import annotations
@@ -26,16 +27,21 @@ class HardwareClass:
 
 @dataclass(frozen=True)
 class ElementField:
-    """One ontology term the extraction model may quote from one text."""
+    """One slot. It is either an ontology term or a Data Element."""
 
     name: str
-    term: str
-    instructions: str
+    term: str = ""
+    instructions: str = ""
+    element: DataElement | None = None
 
 
 @dataclass(frozen=True)
 class DataElement:
-    """Every slot of one physical or logical group. A text may fill a subset."""
+    """A complete logical group of slots. A slot may itself be a Data Element.
+
+    The group is not one table. Its slots may map into many 3NF tables.
+    A text may populate only some of the leaves.
+    """
 
     id: str
     owl: str
@@ -114,8 +120,19 @@ def _field(name: str, term: str, what: str) -> ElementField:
     )
 
 
+def leaves(element: DataElement) -> tuple[ElementField, ...]:
+    """The ontology terms under this group, walking slots that are themselves elements."""
+    found: list[ElementField] = []
+    for field in element.fields:
+        if field.element is not None:
+            found.extend(leaves(field.element))
+        else:
+            found.append(field)
+    return tuple(found)
+
+
 def element_fields(element: DataElement) -> dict:
-    """The Clairic request for one Data Element. The class is the ontology term."""
+    """The Clairic request for every leaf of one Data Element."""
     return {
         field.name: {
             "type": "list",
@@ -123,22 +140,31 @@ def element_fields(element: DataElement) -> dict:
             "instructions": field.instructions,
             "class": field.term,
         }
-        for field in element.fields
+        for field in leaves(element)
     }
 
 
 # One accelerator group. Galaxy, LoudBox, and QuietBox are classes HermiT
 # applies to a harvest, not separate elements with a private column list.
+# Memory measures are one logical group. They are not one column, and they
+# need not live in the same 3NF table as rack height or supply.
+ACCELERATOR_MEMORY = DataElement(
+    "accelerator-memory",
+    HARDWARE + "AcceleratorSystem",
+    (
+        _field("dram", "dramGibibytes", "GDDR memory"),
+        _field("sram_gb", "sramTenths", "SRAM in gigabytes"),
+        _field("sram_mb", "sramMegabytes", "SRAM in megabytes"),
+        _field("ddr5", "ddr5Gibibytes", "DDR5 memory"),
+    ),
+)
 TENSTORRENT = DataElement(
     "tenstorrent",
     HARDWARE + "AcceleratorSystem",
     (
         _field("rack_units", "rackUnits", "rack height"),
         _field("supply", "supplyWatts", "supply"),
-        _field("dram", "dramGibibytes", "GDDR memory"),
-        _field("sram_gb", "sramTenths", "SRAM in gigabytes"),
-        _field("sram_mb", "sramMegabytes", "SRAM in megabytes"),
-        _field("ddr5", "ddr5Gibibytes", "DDR5 memory"),
+        ElementField("memory", element=ACCELERATOR_MEMORY),
         _field("tensix_cores", "tensixCores", "Tensix core count"),
         _field("architecture", "hasArchitecture", "accelerator architecture"),
     ),
