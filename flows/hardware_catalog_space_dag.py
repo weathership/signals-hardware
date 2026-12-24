@@ -1,72 +1,68 @@
 """Airflow DAG. Signals Airflow runs CatalogSpaceFlow on a weekly schedule.
 
-Install this file on the Signals Airflow DAG path. The flow checks that the
-stocked shelf builds one, two, and three rack clusters, with and without
-inference. It does not call the acquisition agent.
+The task runs on RKE2 and mounts this tree. The flow checks that the stocked
+shelf builds one, two, and three rack clusters, with and without inference.
+It does not call the acquisition agent.
 """
 
 from __future__ import annotations
 
-import os
-import sys
 from datetime import datetime, timedelta
-from pathlib import Path
-
-_SRC = Path(__file__).resolve().parents[1] / "src"
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
 
 from airflow import DAG
-from airflow.operators.python import PythonOperator
+from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
+from kubernetes.client import models as k8s
 
-DEFAULT_ARGS = {
-    "owner": "signals-hardware",
-    "retries": 0,
-    "retry_delay": timedelta(minutes=1),
-}
+DAG_ID = "hardware_catalog_space"
+HOST_SCRIPT = "/home/rch/local/src/wxs/signals-hardware/scripts/catalog_space_host.sh"
 
 
-def run_catalog_space(**_context) -> str:
-    """Airflow schedules CatalogSpaceFlow."""
-    import subprocess
-
-    root = Path(__file__).resolve().parents[1]
-    script = root / "src" / "signals_hardware" / "flows" / "catalog_space_flow.py"
-    env = os.environ.copy()
-    env["METAFLOW_DEFAULT_DATASTORE"] = "local"
-    env["METAFLOW_DEFAULT_METADATA"] = "local"
-    env["PYTHONPATH"] = str(root / "src")
-    completed = subprocess.run(
-        [
-            "uv",
-            "run",
-            "--no-project",
-            "--with",
-            "metaflow==2.19.0",
-            "python",
-            str(script),
-            "--datastore",
-            "local",
-            "run",
-        ],
-        env=env,
-        check=False,
-        text=True,
-        capture_output=True,
+def _host_mount(name: str, path: str, *, ro: bool = False) -> tuple[k8s.V1Volume, k8s.V1VolumeMount]:
+    volume = k8s.V1Volume(
+        name=name,
+        host_path=k8s.V1HostPathVolumeSource(path=path, type="Directory"),
     )
-    if completed.returncode != 0:
-        raise RuntimeError((completed.stderr or completed.stdout)[-500:] or "CatalogSpaceFlow failed")
-    return "catalog/selection.textproto"
+    mount = k8s.V1VolumeMount(name=name, mount_path=path, read_only=ro)
+    return volume, mount
 
+
+_MOUNTS = [
+    _host_mount("nix", "/nix/store", ro=True),
+    _host_mount("home", "/home/rch"),
+]
 
 with DAG(
-    dag_id="hardware_catalog_space",
+    dag_id=DAG_ID,
     description="Weekly check that the shelf builds multi-rack clusters, with and without inference",
-    default_args=DEFAULT_ARGS,
     schedule="0 6 * * 1",
     start_date=datetime(2026, 1, 1),
     catchup=False,
-    tags=["signals-hardware", "metaflow", "catalog"],
     max_active_runs=1,
+    default_args={"owner": "signals-hardware", "retries": 0, "retry_delay": timedelta(minutes=1)},
+    tags=["signals-hardware", "metaflow", "catalog", "rke2"],
 ) as dag:
-    PythonOperator(task_id="catalog_space_flow", python_callable=run_catalog_space)
+    KubernetesPodOperator(
+        task_id="catalog_space_flow",
+        name="signals-hardware-catalog-space",
+        namespace="metaflow",
+        service_account_name="metaflow-task",
+        image="apache/airflow:3.1.7",
+        image_pull_policy="IfNotPresent",
+        cmds=["bash", "-lc", "bash " + HOST_SCRIPT],
+        hostnetwork=True,
+        dnspolicy="ClusterFirstWithHostNet",
+        get_logs=True,
+        log_events_on_failure=True,
+        in_cluster=True,
+        startup_timeout_seconds=600,
+        annotations={
+            "yunikorn.apache.org/app-id": "signals-hardware-catalog-space",
+            "yunikorn.apache.org/queue": "root.platform",
+            "zarf.dev/agent": "ignore",
+        },
+        labels={"app": "signals-hardware-catalog-space"},
+        security_context=k8s.V1PodSecurityContext(run_as_user=0),
+        volumes=[item[0] for item in _MOUNTS],
+        volume_mounts=[item[1] for item in _MOUNTS],
+        on_finish_action="delete_pod",
+    )

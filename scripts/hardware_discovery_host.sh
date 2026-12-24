@@ -18,6 +18,8 @@ if [ -x /home/rch/.local/bin/grok ]; then
   export HARDWARE_GROK_BIN=/home/rch/.local/bin/grok
 fi
 export HARDWARE_DATABASE_URL="${HARDWARE_DATABASE_URL:-postgresql://rch@127.0.0.1:5600/signals_hardware}"
+export METAFLOW_DEFAULT_DATASTORE=local
+export METAFLOW_DEFAULT_METADATA=local
 export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
 # `ls | head -1` can select secretspec 0.8, which cannot take a dotenv URI.

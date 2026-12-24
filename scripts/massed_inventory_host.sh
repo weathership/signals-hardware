@@ -6,7 +6,15 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-export PATH="${HOME:-}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
+export USER="${USER:-rch}"
+if [ "$USER" = "root" ]; then export USER=rch; fi
+export USERNAME="${USERNAME:-$USER}"
+if [ "$USERNAME" = "root" ]; then export USERNAME=rch; fi
+export LOGNAME="${LOGNAME:-$USER}"
+export HOME=/home/rch
+export PATH="${HOME}/.nix-profile/bin:/home/rch/.nix-profile/bin:/nix/var/nix/profiles/default/bin:${PATH:-}"
+export METAFLOW_DEFAULT_DATASTORE=local
+export METAFLOW_DEFAULT_METADATA=local
 
 if ! command -v secretspec >/dev/null 2>&1; then
   echo "secretspec is not on PATH. Run the flow under the Signals devenv." >&2
