@@ -12,13 +12,12 @@ dependencies = [
   "grpcio>=1.84.0",
   "grpcio-reflection>=1.84.0",
   "protobuf>=7.35.1,<8",
-  # v0.2.0 is the grpcio 1.84 / protobuf 7 release, one commit behind the
-  # protocol handover. This rev stamps signals-protocol 09e234a, the same
-  # trunk commit Signals pins. Stubs ship in the wheel. This project does
-  # not vendor signals-protocol.
+  # Stubs ship in the wheel. This rev stamps signals-protocol 971c35e,
+  # which includes Foundry JoinWorkspace. This project does not vendor
+  # signals-protocol.
   "boto3>=1.35",
   "psycopg[binary]>=3.2",
-  "signals-engine @ git+https://github.com/weathership/signals-engine.git@b5afebaddb6f7e0e1e6b4cc6ada42ac749d50860",
+  "signals-engine @ git+https://github.com/weathership/signals-engine.git@a2bfd93c4d356598213203d9f96d0123bca6954a",
   "ortools>=9.10.4067",
   "owlready2>=0.46",
   "rdflib>=7",

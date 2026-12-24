@@ -1272,7 +1272,7 @@ wheels = [
 [[package]]
 name = "signals-engine"
 version = "0.2.0"
-source = { git = "https://github.com/weathership/signals-engine.git?rev=b5afebaddb6f7e0e1e6b4cc6ada42ac749d50860#b5afebaddb6f7e0e1e6b4cc6ada42ac749d50860" }
+source = { git = "https://github.com/weathership/signals-engine.git?rev=a2bfd93c4d356598213203d9f96d0123bca6954a#a2bfd93c4d356598213203d9f96d0123bca6954a" }
 dependencies = [
     { name = "grpcio" },
     { name = "grpcio-reflection" },
@@ -1324,7 +1324,7 @@ requires-dist = [
     { name = "pyshacl", specifier = ">=0.40.2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "rdflib", specifier = ">=7" },
-    { name = "signals-engine", git = "https://github.com/weathership/signals-engine.git?rev=b5afebaddb6f7e0e1e6b4cc6ada42ac749d50860" },
+    { name = "signals-engine", git = "https://github.com/weathership/signals-engine.git?rev=a2bfd93c4d356598213203d9f96d0123bca6954a" },
 ]
 provides-extras = ["dev"]
 
