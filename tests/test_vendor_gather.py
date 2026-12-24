@@ -427,3 +427,14 @@ def test_the_vendor_gather_dag_follows_the_signals_rke2_pattern() -> None:
     assert "@schedule(daily=True)" in flow
     assert "secret_key_ref" not in text
     assert "Bearer " not in text
+    assert "self.record" not in flow
+    assert "read_snapshot" in flow
+
+
+def test_a_snapshot_round_trips_without_pickling_the_message(tmp_path) -> None:
+    from signals_hardware.catalog.vendor_gather import read_snapshot, write_snapshot
+
+    record = snap.VendorSnapshot(captured_at="2026-12-24T16:08:14Z", absent_url=["https://example.invalid"])
+    loaded = read_snapshot(write_snapshot(record, tmp_path / "vendor.pb"))
+    assert loaded.captured_at == "2026-12-24T16:08:14Z"
+    assert list(loaded.absent_url) == ["https://example.invalid"]

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from metaflow import FlowSpec, schedule, step
 
-from signals_hardware.catalog.vendor_gather import gather, write_snapshot
+from signals_hardware.catalog.vendor_gather import gather, read_snapshot, write_snapshot
 from signals_hardware.catalog.zettle import publish_snapshot, rustfs_store
 
 
@@ -26,8 +26,9 @@ class VendorGatherFlow(FlowSpec):
     def start(self):
         from signals_hardware.catalog.formal_inventory import refresh
 
-        self.record = gather()
-        self.path = str(write_snapshot(self.record))
+        # The protobuf class reports a module pickle cannot import. The file is the artifact.
+        record = gather()
+        self.path = str(write_snapshot(record))
         self.product = refresh()
         self.next(self.ground)
 
@@ -35,18 +36,20 @@ class VendorGatherFlow(FlowSpec):
     def ground(self):
         from signals_hardware.catalog.ground import ground_snapshot
 
-        self.grounding = ground_snapshot(self.record)
+        record = read_snapshot(self.path)
+        self.grounding = ground_snapshot(record)
         try:
-            self.zettle = publish_snapshot(self.record, rustfs_store())
+            self.zettle = publish_snapshot(record, rustfs_store())
         except Exception as exc:
             self.zettle = {"status": "unavailable", "reason": exc.__class__.__name__}
         self.next(self.end)
 
     @step
     def end(self):
+        record = read_snapshot(self.path)
         print(
-            f"VendorGatherFlow entities={len(self.record.assets)} "
-            f"absent={len(self.record.absent_url)} -> {self.path} "
+            f"VendorGatherFlow entities={len(record.assets)} "
+            f"absent={len(record.absent_url)} -> {self.path} "
             f"entities={len(self.grounding.get('entities') or [])} "
             f"lattice={((self.grounding.get('lattice') or {}).get('checked'))} "
             f"gaps={','.join((self.grounding.get('lattice') or {}).get('gaps') or [])} "

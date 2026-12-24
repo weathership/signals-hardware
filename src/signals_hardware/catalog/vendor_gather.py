@@ -823,3 +823,11 @@ def write_snapshot(record: snap.VendorSnapshot, path: Path | None = None) -> Pat
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(record.SerializeToString())
     return target
+
+
+def read_snapshot(path: Path | str | None = None) -> snap.VendorSnapshot:
+    """Load the bytes write_snapshot stored. Metaflow cannot pickle the message."""
+    target = Path(path) if path is not None else SNAPSHOT
+    record = snap.VendorSnapshot()
+    record.ParseFromString(target.read_bytes())
+    return record
