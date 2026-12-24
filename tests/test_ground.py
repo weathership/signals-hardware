@@ -47,6 +47,17 @@ def _session(entities: list[dict]) -> str:
     )
 
 
+def test_the_grounding_session_is_marked_as_a_prototype() -> None:
+    text = Path("src/signals_hardware/catalog/ground.py").read_text()
+    flow = Path("src/signals_hardware/flows/vendor_gather_flow.py").read_text()
+    roadmap = Path("docs/current/src/roadmap.md").read_text()
+    for document in (text, flow, roadmap):
+        assert "Prototype." in document or "still a prototype" in document
+    assert "has not been shown to name" in text
+    assert "Decisions" in roadmap
+    assert "hardware-socket.owl" in roadmap
+
+
 def test_the_prompt_builds_lattice_entities() -> None:
     text = instruction([{"sku": "S1206-01", "text": "2x AMD EPYC 9005"}])
     assert "Anduril Lattice entities" in text

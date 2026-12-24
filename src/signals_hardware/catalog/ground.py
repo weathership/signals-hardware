@@ -1,5 +1,8 @@
 """Identify gathered hardware as Lattice entities, then verify with HermiT.
 
+Prototype. This session has not been shown to name individuals reliably.
+Do not treat its outcome as a finished inventory fact.
+
 One Grok session per system proposes an Anduril entity: the stable entity
 id, the SDG manufacturing-structure concept, and the processor and socket
 individuals named on the page. One prompt for the whole snapshot does not

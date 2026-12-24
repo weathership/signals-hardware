@@ -116,6 +116,48 @@ Solr, HugeGraph, Helix, and Semantica are all reached through
 signals-protocol. This peer keeps the in-memory ring test until that
 package exists and a peer is announced.
 
+## Grounding decisions, still a prototype
+
+The vendor-gather ground step is a prototype. It has not been shown
+to name processor and socket individuals reliably. A later agent must
+not treat that outcome as a finished inventory fact. The catalog
+`refresh` in `start` does not read it.
+
+The study path is already on the wire, and this peer does not call it
+yet. `zndx.semantica.v1.Decisions` in signals-protocol maps onto
+Semantica's `/api/decisions`. `Record` writes one decision node.
+`Link` adds an edge. Caller project, agent, run id, and transaction
+id travel in gRPC metadata. This peer calls that RPC only when the
+lattice announces the Semantica peer. It does not dial Semantica's
+HTTP port. Until the peer is announced, the outcome file is the only
+record, and a missing peer is not a successful publish.
+
+One session produces a chain, not one blob. The opening record uses
+category `https://signals.zndx.org/sdg#DecisionMakingProcess`, the
+objective sentence as the scenario, and outcome `started`. Each
+subject line is a second record, category
+`https://signals.zndx.org/sdg#DecisionAction`, `caused_by` the
+opening id, relationship `CAUSED`. A rewrite is another record caused
+by the rejected line, so the rejected line stays visible. `Explain`
+and `Chain` are how a later session reads that trail.
+`SearchPrecedents` finds earlier lines with similar scenario text.
+
+The discrete terms are IRIs, not a private vocabulary. The category
+is one of the two SDG classes above. Those classes exist and are
+thin: they name the kind of act, and they do not yet axiomatize
+"named `hw:EPYC9005`" versus null. The outcome individuals are the
+`owl:NamedIndividual` resources in `hardware-socket.owl`
+(`hw:EPYC9004`, `hw:EPYC9005`, `hw:Xeon6`, `hw:SP5`, `hw:LGA4710`).
+`entities` on `Record` carries those IRIs and the subject entity id.
+`outcome` is that processor IRI, or `null`. `reasoning` is the HermiT
+result and the syntax result. `confidence` is required by `Record`.
+This prototype has no model probability, so `1.0` means both tools
+accepted the same individual, and the reasoning text says so.
+
+Loading `hardware-socket.owl` through `zndx.semantica.v1.Ontology`
+is how those IRIs become nodes a decision can point at. That load is
+a separate step. This prototype does not perform it.
+
 ## What an agent can see
 
 Gaius, Hermes, and Metabot answer over signals-protocol. The facts

@@ -3,8 +3,10 @@
 Colfax and ICC pages supply the bill, the specs, and any published price.
 MassedCompute is the same read-only gpu_inventory_list the hourly flow
 uses. The run refreshes the formal inventory after the snapshot is written.
-``ground`` opens one Grok agent ACP session that identifies each
-discovered system as a Lattice entity under the SDG manufacturing concept.
+Prototype. ``ground`` has not been shown to name individuals reliably,
+and its outcome is not a finished inventory fact. The step
+opens one Grok agent ACP session per discovered system and asks for a
+Lattice entity under the SDG manufacturing concept.
 HermiT entails the core counts and memory kinds so the same entity can be
 checked again in a later configuration. The same bytes are checked against
 the official Lattice entity proto. A dead harness, or bytes that are not
