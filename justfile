@@ -53,6 +53,11 @@ docs-serve:
 docs-clean:
     rm -rf docs/current/book docs/current/src/d2
 
+# Install every hardware DAG on Signals Airflow and unpause it.
+# The scheduler then runs the Metaflow flow on that DAG's schedule.
+apply-workflows:
+    python -m signals_hardware.workflows_apply
+
 # Local Metaflow run of the flow Airflow schedules.
 profile-ready PROFILE:
     METAFLOW_DEFAULT_DATASTORE=local METAFLOW_DEFAULT_METADATA=local uv run --no-project --with metaflow==2.19.0 python src/signals_hardware/flows/profile_ready_flow.py --datastore local run --profile-id {{PROFILE}} --packet-json '{"id":"{{PROFILE}}","flow":"ProfileReadyFlow","state":"ready_for_peer_review"}'
