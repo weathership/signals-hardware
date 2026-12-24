@@ -15,6 +15,8 @@ from signals_hardware.catalog.discover import DiscoveryError
 
 RULES = (
     "Work only inside this directory. Read and write its files. "
+    "Each crawled page is already under pages/. "
+    "Run python tools/brave_search.py only when that page is not enough to choose a Data Element. "
     "Run python tools/check_candidates.py and rewrite outcome/candidates.json until it prints ok. "
     "Do not invent a Data Element id that is not in elements/catalog.json."
 )
@@ -116,7 +118,19 @@ def prepare_workspace(pages: list[dict], root: Path) -> Path:
     tasks = [
         {
             "id": "read",
-            "objective": "Read pages/index.json and elements/catalog.json. A slot in a Data Element may itself be a Data Element.",
+            "objective": (
+                "Read pages/index.json and the markdown file for each URL. "
+                "You already have the crawled url, vendor, title, and page text. "
+                "A slot in a Data Element may itself be a Data Element."
+            ),
+        },
+        {
+            "id": "gather",
+            "objective": (
+                "When a page does not say enough to choose a Data Element, run "
+                "python tools/brave_search.py QUERY. Notes land in notes/. "
+                "Skip Brave when the crawled page is enough."
+            ),
         },
         {
             "id": "propose",
@@ -138,12 +152,15 @@ def prepare_workspace(pages: list[dict], root: Path) -> Path:
                 "The assignment is not a finished extraction.",
                 "Work the tasks in tasks.json together or in sequence.",
                 "The checker is the syntax tool. A chat reply is not the outcome.",
+                "Brave is optional. Use it for a URL whose crawled page does not identify the element.",
                 "",
             ]
         )
     )
     (root / "outcome" / "candidates.json").write_text('{"assignments": []}\n')
+    (root / "notes").mkdir(exist_ok=True)
     (root / "tools" / "check_candidates.py").write_text(_tool_source())
+    (root / "tools" / "brave_search.py").write_text(_brave_tool_source())
     return root
 
 
@@ -201,6 +218,80 @@ def assign_candidates(pages: list[dict], *, complete=None, root: Path | None = N
 def _filename(url: str) -> str:
     cleaned = "".join(ch.lower() if ch.isalnum() else "-" for ch in url).strip("-")
     return cleaned[:180] or "page"
+
+
+def brave_search(query: str, *, limit: int = 5, fetch=None) -> dict:
+    """Web results for one query. The token stays in the environment."""
+    import os
+    import urllib.parse
+    import urllib.request
+
+    text = " ".join(str(query or "").split())
+    if not text:
+        return {"ok": False, "error": "query is empty", "results": []}
+    key = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
+    if not key:
+        return {"ok": False, "error": "BRAVE_SEARCH_API_KEY is unset", "results": []}
+    count = max(1, min(int(limit), 10))
+    target = "https://api.search.brave.com/res/v1/web/search?" + urllib.parse.urlencode(
+        {"q": text, "count": count}
+    )
+    if fetch is None:
+        request = urllib.request.Request(
+            target,
+            headers={
+                "Accept": "application/json",
+                "X-Subscription-Token": key,
+                "User-Agent": "signals-hardware",
+            },
+        )
+
+        def fetch(url, headers):  # noqa: ARG001
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return json.loads(response.read().decode() or "{}")
+
+    try:
+        payload = fetch(target, {"X-Subscription-Token": key})
+    except Exception as exc:
+        return {"ok": False, "error": exc.__class__.__name__, "results": []}
+    rows = ((payload or {}).get("web") or {}).get("results") or []
+    results = []
+    for row in rows[:count]:
+        if not isinstance(row, dict):
+            continue
+        results.append(
+            {
+                "title": str(row.get("title") or ""),
+                "url": str(row.get("url") or ""),
+                "description": str(row.get("description") or ""),
+            }
+        )
+    return {"ok": True, "query": text, "results": results}
+
+
+def _brave_tool_source() -> str:
+    src = Path(__file__).resolve().parents[2]
+    return f"""import json
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, {str(src)!r})
+from signals_hardware.catalog.element_candidates import brave_search
+
+query = " ".join(sys.argv[1:]).strip()
+report = brave_search(query)
+notes = root / "notes"
+notes.mkdir(exist_ok=True)
+name = "".join(ch.lower() if ch.isalnum() else "-" for ch in query).strip("-")[:80] or "query"
+(notes / f"brave-{{name}}.json").write_text(json.dumps(report, indent=2) + "\\n")
+if not report.get("ok"):
+    print(report.get("error") or "brave search failed")
+    raise SystemExit(1)
+for row in report["results"]:
+    print(row["title"])
+    print(row["url"])
+"""
 
 
 def _tool_source() -> str:

@@ -57,6 +57,41 @@ def test_the_session_workspace_accepts_a_complete_assignment(tmp_path: Path) -> 
     assert ran.stdout.strip() == "ok"
 
 
+def test_the_workspace_shows_the_crawled_page_and_offers_brave(tmp_path: Path) -> None:
+    prepare_workspace(
+        [{"url": "https://example.test/onsite", "vendor": "rsl", "title": "Onsite", "markdown": "Onsite power"}],
+        tmp_path,
+    )
+    index = __import__("json").loads((tmp_path / "pages" / "index.json").read_text())
+    assert index[0]["url"] == "https://example.test/onsite"
+    assert index[0]["vendor"] == "rsl"
+    assert index[0]["title"] == "Onsite"
+    assert (tmp_path / index[0]["file"]).read_text() == "Onsite power"
+    assert (tmp_path / "tools" / "brave_search.py").is_file()
+    assert "BRAVE_SEARCH_API_KEY" in Path("secretspec.toml").read_text()
+
+
+def test_brave_search_returns_titles_without_the_token(monkeypatch) -> None:
+    from signals_hardware.catalog.element_candidates import brave_search
+
+    monkeypatch.delenv("BRAVE_SEARCH_API_KEY", raising=False)
+    missing = brave_search("onsite deployment")
+    assert missing["ok"] is False
+    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "secret-token")
+
+    def fetch(url, headers):
+        assert "onsite" in url
+        assert headers["X-Subscription-Token"] == "secret-token"
+        return {"web": {"results": [{"title": "Onsite", "url": "https://example.test/onsite", "description": "power"}]}}
+
+    found = brave_search("onsite deployment", fetch=fetch)
+    assert found["ok"] is True
+    assert found["results"] == [
+        {"title": "Onsite", "url": "https://example.test/onsite", "description": "power"}
+    ]
+    assert "secret-token" not in str(found)
+
+
 def test_an_incomplete_assignment_keeps_the_step_open(tmp_path: Path) -> None:
     pages = [{"url": "https://example.test/galaxy", "vendor": "tenstorrent", "title": "Galaxy", "markdown": "6U"}]
 
