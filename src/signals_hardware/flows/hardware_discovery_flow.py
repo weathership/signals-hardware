@@ -14,7 +14,7 @@ from metaflow import FlowSpec, step
 class HardwareDiscoveryFlow(FlowSpec):
     @step
     def start(self):
-        from signals_hardware.catalog.discover import live_survey, store_manifest
+        from signals_hardware.catalog.discover import DiscoveryError, live_survey, store_manifest
         from signals_hardware.store import open_store
 
         from signals_hardware.catalog.formal_inventory import refresh
@@ -23,6 +23,9 @@ class HardwareDiscoveryFlow(FlowSpec):
         self.manifest = live_survey()
         self.stored = store_manifest(store, self.manifest)
         self.product = refresh(store=store, discovery=self.manifest.get("lines") or [])
+        stopped = str(self.manifest.get("stopped") or "")
+        if stopped:
+            raise DiscoveryError(stopped)
         self.next(self.end)
 
     @step

@@ -247,6 +247,42 @@ def test_a_rejected_crawl_is_not_retried() -> None:
         _wait(get, "job-1", lambda _seconds: None)
 
 
+def test_a_rate_limit_keeps_the_vendors_already_crawled() -> None:
+    calls = {"n": 0}
+
+    def post(path, payload):
+        del path, payload
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise DiscoveryError("Cloudflare crawl POST returned 429")
+        return {"result": "job-1"}
+
+    def get(path):
+        if "limit=1" in path:
+            return {"status": "completed"}
+        url = "https://www.colfax-intl.com/Servers/CX22865g-X6.aspx"
+        return {
+            "status": "completed",
+            "records": [
+                {
+                    "url": url,
+                    "status": "completed",
+                    "outcome": "success",
+                    "markdown": "CX22865g-X6",
+                    "metadata": {"title": "CX22865g-X6", "url": url},
+                }
+            ],
+        }
+
+    manifest = survey(post, get, lambda _prompt: "{}", sleep=lambda _seconds: None)
+    assert calls["n"] == 2
+    assert manifest["stopped"].startswith("icc:")
+    assert [row["vendor"] for row in manifest["jobs"]] == ["colfax"]
+    assert manifest["lines"]
+    flow = Path("src/signals_hardware/flows/hardware_discovery_flow.py").read_text()
+    assert 'manifest.get("stopped")' in flow
+
+
 def test_survey_polls_until_completed_and_does_not_hide_an_offered_sku(monkeypatch) -> None:
     jobs = {}
 

@@ -172,18 +172,28 @@ def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = Non
     lines = []
     notes = []
     jobs = []
+    stopped = ""
     for seed in SEEDS:
         if vendors is not None and seed["vendor"] not in vendors:
             continue
         body = crawl_request(seed)
-        started = post("/browser-run/crawl", body)
+        try:
+            started = post("/browser-run/crawl", body)
+        except DiscoveryError as exc:
+            if "429" not in str(exc):
+                raise DiscoveryError(f"{seed['vendor']}: {exc}") from exc
+            stopped = f"{seed['vendor']}: {exc}"
+            break
         job = str(started.get("result") or "")
         if not job:
             raise DiscoveryError(f"{seed['vendor']} crawl did not return a job id")
         try:
             result = _wait(get, job, sleep)
         except DiscoveryError as exc:
-            raise DiscoveryError(f"{seed['vendor']}: {exc}") from exc
+            if "429" not in str(exc):
+                raise DiscoveryError(f"{seed['vendor']}: {exc}") from exc
+            stopped = f"{seed['vendor']}: {exc}"
+            break
         records = list(result.get("records") or [])
         products, extra = products_from_records(seed["vendor"], records, complete, extract)
         for row in products:
@@ -192,7 +202,7 @@ def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = Non
         lines.extend(products)
         notes.extend(extra)
         jobs.append({"vendor": seed["vendor"], "job": job, "status": result.get("status"), "records": len(records)})
-    return {"lines": lines, "notes": notes, "jobs": jobs}
+    return {"lines": lines, "notes": notes, "jobs": jobs, "stopped": stopped}
 
 
 def store_manifest(store, manifest: dict) -> int:
