@@ -41,7 +41,17 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 1
 fi
 
+# A pod has no secretspec global config. The dotenv file is the provider.
+if [ -f "${ROOT}/.env" ]; then
+  PROVIDER="dotenv://${ROOT}/.env"
+elif [ -f /home/rch/local/.env ]; then
+  PROVIDER="dotenv:///home/rch/local/.env"
+else
+  echo "No dotenv file holds HF_READ_TOKEN." >&2
+  exit 1
+fi
+
 cd "$ROOT"
-exec secretspec run -- uv run --no-project --with metaflow==2.19.0 \
+exec secretspec run --provider "$PROVIDER" --profile default -- uv run --no-project --with metaflow==2.19.0 \
   python src/signals_hardware/flows/open_weights_flow.py \
   --datastore local run
