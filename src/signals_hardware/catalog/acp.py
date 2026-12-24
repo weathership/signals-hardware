@@ -98,7 +98,15 @@ class AcpSession:
         self._next_id = 0
         self._chunks: list[str] = []
 
-    def complete(self, prompt: str, *, init_timeout: float = 120, prompt_timeout: float = 1800) -> str:
+    def complete(
+        self,
+        prompt: str,
+        *,
+        init_timeout: float = 120,
+        prompt_timeout: float = 1800,
+        filesystem: bool = False,
+        rules: str | None = None,
+    ) -> str:
         self._proc = subprocess.Popen(
             self._argv,
             stdin=subprocess.PIPE,
@@ -114,7 +122,9 @@ class AcpSession:
                 "initialize",
                 {
                     "protocolVersion": 1,
-                    "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}},
+                    "clientCapabilities": {
+                        "fs": {"readTextFile": filesystem, "writeTextFile": filesystem}
+                    },
                     "clientInfo": {"name": "signals-hardware", "version": "0.1.0"},
                 },
                 init_timeout,
@@ -127,7 +137,8 @@ class AcpSession:
                     "mcpServers": [],
                     "_meta": {
                         "yoloMode": True,
-                        "rules": (
+                        "rules": rules
+                        or (
                             "Do not use tools. The pages are in the prompt. "
                             "Reply with one JSON object and no other text."
                         ),
@@ -217,7 +228,14 @@ class AcpSession:
             self._chunks.append(str(text))
 
 
-def complete_with_harness(prompt: str, *, prompt_timeout: float = 1800) -> str:
+def complete_with_harness(
+    prompt: str,
+    *,
+    prompt_timeout: float = 1800,
+    cwd: str | None = None,
+    filesystem: bool = False,
+    rules: str | None = None,
+) -> str:
     """Run one prompt on the base-case harness and return its message."""
     agent = os.environ.get("HARDWARE_ACP_AGENT", "thinking").strip().lower() or "thinking"
     binary = _grok_bin()
@@ -237,7 +255,12 @@ def complete_with_harness(prompt: str, *, prompt_timeout: float = 1800) -> str:
     else:
         raise AcpError(f"unknown ACP agent {agent}")
     try:
-        return AcpSession(argv, env, os.getcwd()).complete(prompt, prompt_timeout=prompt_timeout)
+        return AcpSession(argv, env, cwd or os.getcwd()).complete(
+            prompt,
+            prompt_timeout=prompt_timeout,
+            filesystem=filesystem,
+            rules=rules,
+        )
     finally:
         if home is not None:
             shutil.rmtree(home, ignore_errors=True)

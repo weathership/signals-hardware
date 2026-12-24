@@ -131,7 +131,9 @@ def unexpected(record: dict) -> bool:
     return not title and not markdown
 
 
-def products_from_records(vendor: str, records: list[dict], complete, extract=None) -> tuple[list[dict], list[dict]]:
+def products_from_records(
+    vendor: str, records: list[dict], complete, extract=None, assignment=None
+) -> tuple[list[dict], list[dict]]:
     """Hidden products. complete names an unexpected record, then estimates gaps.
 
     Tenstorrent is not read by a pattern. extract returns spans the model
@@ -146,12 +148,12 @@ def products_from_records(vendor: str, records: list[dict], complete, extract=No
                 found.append(product)
             continue
         if vendor == "tenstorrent":
-            product = _tenstorrent_product(record, extract)
+            product = _tenstorrent_product(record, extract, assignment)
             if product:
                 found.append(product)
             continue
         if vendor == "rsl":
-            found.extend(_rsl_products(record, extract))
+            found.extend(_rsl_products(record, extract, assignment))
             continue
         if str(record.get("status") or "") == "skipped":
             continue
@@ -167,12 +169,26 @@ def products_from_records(vendor: str, records: list[dict], complete, extract=No
     return found, notes
 
 
-def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = None, extract=None) -> dict:
-    """Crawl each seed and return a hidden manifest. post and get hide the token."""
+def survey(
+    post,
+    get,
+    complete,
+    sleep=time.sleep,
+    vendors: set[str] | None = None,
+    extract=None,
+    mediate=None,
+) -> dict:
+    """Crawl each seed and return a hidden manifest. post and get hide the token.
+
+    When mediate is set, it runs after every crawl and before extraction.
+    It must return an assignment whose candidates the checker already accepted.
+    """
     lines = []
     notes = []
     jobs = []
     stopped = ""
+    collected = []
+    page_map: dict[str, dict] = {}
     for seed in SEEDS:
         if vendors is not None and seed["vendor"] not in vendors:
             continue
@@ -195,14 +211,52 @@ def survey(post, get, complete, sleep=time.sleep, vendors: set[str] | None = Non
             stopped = f"{seed['vendor']}: {exc}"
             break
         records = list(result.get("records") or [])
-        products, extra = products_from_records(seed["vendor"], records, complete, extract)
+        _remember_pages(seed["vendor"], records, page_map)
+        collected.append((seed["vendor"], records))
+        jobs.append(
+            {"vendor": seed["vendor"], "job": job, "status": result.get("status"), "records": len(records)}
+        )
+    pages = list(page_map.values())
+    assignment = mediate(pages) if mediate is not None else None
+    for vendor, records in collected:
+        products, extra = products_from_records(
+            vendor, records, complete, extract, assignment=assignment
+        )
         for row in products:
             row["hidden"] = True
             row["assigned"] = False
         lines.extend(products)
         notes.extend(extra)
-        jobs.append({"vendor": seed["vendor"], "job": job, "status": result.get("status"), "records": len(records)})
-    return {"lines": lines, "notes": notes, "jobs": jobs, "stopped": stopped}
+    return {
+        "lines": lines,
+        "notes": notes,
+        "jobs": jobs,
+        "stopped": stopped,
+        "pages": [_public_page(page) for page in pages],
+        "assignment": assignment,
+    }
+
+
+def _remember_pages(vendor: str, records: list[dict], pages: dict[str, dict]) -> None:
+    for record in records:
+        url = str((record.get("metadata") or {}).get("url") or record.get("url") or "").strip()
+        if not url:
+            continue
+        key = url.rstrip("/")
+        markdown = str(record.get("markdown") or "")
+        current = pages.get(key)
+        if current is not None and len(markdown) <= len(current["markdown"]):
+            continue
+        pages[key] = {
+            "vendor": vendor,
+            "url": url,
+            "title": str((record.get("metadata") or {}).get("title") or ""),
+            "markdown": markdown,
+        }
+
+
+def _public_page(page: dict) -> dict:
+    return {"vendor": page.get("vendor") or "", "url": page.get("url") or "", "title": page.get("title") or ""}
 
 
 def store_manifest(store, manifest: dict) -> int:
@@ -221,7 +275,7 @@ def store_manifest(store, manifest: dict) -> int:
     return stored
 
 
-def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
+def live_survey(complete=None, vendors: set[str] | None = None, mediate=None) -> dict:
     """Crawl with CLOUDFLARE_BROWSER_USE. ACP names unexpected records and estimates gaps."""
     from signals_hardware.catalog.acp import complete_with_harness
 
@@ -249,7 +303,7 @@ def live_survey(complete=None, vendors: set[str] | None = None) -> dict:
             return {"windows": 0, "confirmed": {}}
         return clairic_extract(text, fields=fields)
 
-    return survey(post, get, call, vendors=vendors, extract=extract)
+    return survey(post, get, call, vendors=vendors, extract=extract, mediate=mediate)
 
 
 def _wait(get, job: str, sleep) -> dict:
@@ -323,16 +377,51 @@ def _ask(extract, text: str, fields: dict) -> dict:
         return extract(text)
 
 
-def _rsl_products(record: dict, extract) -> list[dict]:
-    """Hosted and Onsite. The request is the Data Element for this page."""
+def _confirmed_for(url: str, text: str, extract, assignment) -> dict:
+    """Ask each candidate element in order. With no assignment, use the URL table."""
     from signals_hardware.catalog.hardware_class import element_fields
 
+    groups = []
+    rows = []
+    if isinstance(assignment, dict):
+        rows = assignment.get("assignments") or []
+    chosen = []
+    for row in rows:
+        if str(row.get("url") or "").rstrip("/") == url.rstrip("/"):
+            chosen = [str(item) for item in row.get("elements") or []]
+            break
+    if chosen:
+        from signals_hardware.catalog.element_candidates import _walk, catalog
+
+        by_id = {}
+        for group in catalog():
+            for element in _walk(group):
+                by_id[element.id] = element
+        for element_id in chosen:
+            element = by_id.get(element_id)
+            if element is not None:
+                groups.append(element_fields(element))
+    else:
+        element = data_element_for(url)
+        if element is not None:
+            groups.append(element_fields(element))
+    merged: dict[str, list] = {}
+    for fields in groups:
+        result = _ask(extract, text, fields)
+        confirmed = result.get("confirmed") if isinstance(result, dict) else {}
+        for name, spans in (confirmed or {}).items():
+            bucket = merged.setdefault(name, [])
+            for span in spans or []:
+                if span and span not in bucket:
+                    bucket.append(span)
+    return merged
+
+
+def _rsl_products(record: dict, extract, assignment=None) -> list[dict]:
+    """Hosted and Onsite. The request is the Data Element for this page."""
     url = str((record.get("metadata") or {}).get("url") or record.get("url") or "").rstrip("/") + "/"
     allowed = {item.rstrip("/") + "/" for item in RSL_PAGES}
     if url not in allowed:
-        return []
-    element = data_element_for(url)
-    if element is None:
         return []
     if str(record.get("status") or "") in {"skipped", "disallowed"}:
         return []
@@ -344,9 +433,8 @@ def _rsl_products(record: dict, extract) -> list[dict]:
     ).strip()
     if not text or extract is None:
         return []
-    result = _ask(extract, text, element_fields(element))
-    quotes = result.get("confirmed") if isinstance(result, dict) else None
-    if not isinstance(quotes, dict):
+    quotes = _confirmed_for(url, text, extract, assignment)
+    if not quotes:
         return []
     pages = {
         "hosted": ("hosted", "Hosted"),
@@ -364,7 +452,7 @@ def _rsl_products(record: dict, extract) -> list[dict]:
     return found
 
 
-def _tenstorrent_product(record: dict, extract) -> dict | None:
+def _tenstorrent_product(record: dict, extract, assignment=None) -> dict | None:
     """One Galaxy page. A quote that is not on the page is not a fact."""
     url = str((record.get("metadata") or {}).get("url") or record.get("url") or "")
     if url.rstrip("/") != GALAXY_URL.rstrip("/"):
@@ -379,14 +467,8 @@ def _tenstorrent_product(record: dict, extract) -> dict | None:
     ).strip()
     if not text or extract is None:
         return None
-    from signals_hardware.catalog.hardware_class import element_fields
-
-    element = data_element_for(url)
-    if element is None:
-        return None
-    result = _ask(extract, text, element_fields(element))
-    quotes = result.get("confirmed") if isinstance(result, dict) else None
-    if not isinstance(quotes, dict):
+    quotes = _confirmed_for(url, text, extract, assignment)
+    if not quotes:
         return None
     kept = {name: [item for item in values if item] for name, values in quotes.items() if values}
     if not kept:
