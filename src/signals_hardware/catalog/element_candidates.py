@@ -178,6 +178,64 @@ def check_workspace(root: Path) -> dict:
     return {"ok": not errors, "errors": errors, "assignments": rows if isinstance(rows, list) else []}
 
 
+# Peer-owned product. Signals keeps the warehouse; this peer keeps the bytes.
+PRODUCT_ID = "zcfg.extraction.de_mapping"
+PEER = "zcfg"
+CE_TYPE = "dev.signals.dataproduct.updated"
+
+
+def uuid7() -> str:
+    """RFC 9562 UUID version 7. The warehouse refuses any other version."""
+    import os
+    import time
+
+    unix_ms = int(time.time() * 1000) & 0xFFFFFFFFFFFF
+    rand_a = int.from_bytes(os.urandom(2), "big") & 0x0FFF
+    rand_b = int.from_bytes(os.urandom(8), "big") & 0x3FFFFFFFFFFFFFFF
+    value = (unix_ms << 80) | (0x7 << 76) | (rand_a << 64) | (0b10 << 62) | rand_b
+    hexed = f"{value:032x}"
+    return f"{hexed[:8]}-{hexed[8:12]}-{hexed[12:16]}-{hexed[16:20]}-{hexed[20:]}"
+
+
+def as_data_product(document: dict, tx_id: str | None = None, prev_key: str = "") -> dict:
+    """One immutable version of the Data Element to URL mapping."""
+    tx = tx_id or uuid7()
+    data_uri = f"s3://signals-dataproducts/zcfg/de-mapping/{tx}.json"
+    body = {key: value for key, value in document.items() if key != "texts"}
+    body.update(
+        {
+            "product_id": PRODUCT_ID,
+            "peer": PEER,
+            "tx_id": tx,
+            "ce_type": CE_TYPE,
+            "data_uri": data_uri,
+            "flow": "HardwareDiscoveryFlow",
+            "step": "candidates",
+            "kind": "lineage",
+            "title": "Data Element to URL mapping",
+            "history": "immutable object per tx_id; Metaflow artifact self.lineage",
+            "prev_key": prev_key,
+            "hint": {
+                "product_id": PRODUCT_ID,
+                "peer": PEER,
+                "title": "Data Element to URL mapping",
+                "kind": "lineage",
+                "table_identifier": "",
+                "data_uri": data_uri,
+                "flow": "HardwareDiscoveryFlow",
+                "step": "candidates",
+                "agent_focus": (
+                    "Which Data Elements were asked of which crawled text, "
+                    "and which hardware-socket.owl hash that request used."
+                ),
+                "history": "immutable object per tx_id on RustFS",
+            },
+        }
+    )
+    body["texts"] = document.get("texts") or {}
+    return body
+
+
 def mapping_lineage(pages: list[dict], assignment: dict | None, jobs: list[dict] | None = None) -> dict:
     """Which text, which elements, which ontology. A later run can compare this."""
     import hashlib
@@ -237,17 +295,24 @@ def mapping_lineage(pages: list[dict], assignment: dict | None, jobs: list[dict]
     }
 
 
-def publish_lineage(document: dict, store, when=None) -> dict:
-    """Write the mapping and the crawled texts under the zcfg RustFS prefix."""
-    from datetime import datetime
-
-    when = when or datetime.now().astimezone()
-    body = {key: value for key, value in document.items() if key != "texts"}
-    rel = f"scratch/{when:%Y-%m-%d}/{when:%H%M%S}_de_mapping.json"
+def publish_lineage(document: dict, store, when=None, tx_id: str | None = None) -> dict:
+    """Write one version of zcfg.extraction.de_mapping and the crawled texts."""
+    del when
+    prior = [key for key in store.list("de-mapping/") if key.endswith(".json")]
+    product = as_data_product(document, tx_id=tx_id, prev_key=prior[-1] if prior else "")
+    body = {key: value for key, value in product.items() if key != "texts"}
+    rel = f"de-mapping/{product['tx_id']}.json"
     store.put(rel, (json.dumps(body, indent=2) + "\n").encode(), "application/json")
-    for digest, text in (document.get("texts") or {}).items():
+    for digest, text in (product.get("texts") or {}).items():
         store.put(f"de-text/{digest}.md", str(text).encode(), "text/markdown; charset=utf-8")
-    return {"status": "ok", "key": rel, "texts": len(document.get("texts") or {})}
+    return {
+        "status": "ok",
+        "product_id": PRODUCT_ID,
+        "tx_id": product["tx_id"],
+        "key": rel,
+        "data_uri": product["data_uri"],
+        "texts": len(product.get("texts") or {}),
+    }
 
 
 def _ontology_identity() -> dict:

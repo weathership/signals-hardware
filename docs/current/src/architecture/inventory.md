@@ -29,6 +29,19 @@ a UNION view through `impala_fdw`. The admin reads that product
 through its own engine. It does not open the warehouse itself, and it
 does not rebuild the UNION as a Postgres view of two foreign tables.
 
+## Data Element mapping
+
+`zcfg.extraction.de_mapping` is the evolving map from a crawled URL to
+the Data Elements asked of that text. Each discovery run appends one
+immutable object, `s3://signals-dataproducts/zcfg/de-mapping/{tx_id}.json`.
+`tx_id` is a UUID version 7. The object records the page-text hash, the
+element ids, the ontology terms those elements asked for, the
+`hardware-socket.owl` hash, and the SDG corpora git revision. The page
+bytes sit at `de-text/{sha256}.md`. Metaflow keeps the same JSON as
+`self.lineage` on `HardwareDiscoveryFlow.candidates`. Signals owns the
+warehouse tables. This peer does not copy them. There is no Iceberg
+table for this product yet. The object is the record.
+
 The inventory page opens on Colfax. ICC inventory is the server SKUs.
 Cables, optics, PDUs, switches, and racks are not in that list.
 Cerebras inventory is the CS-3: one WSE-3, 44 GB of SRAM, no DRAM,

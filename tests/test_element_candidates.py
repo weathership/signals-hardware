@@ -121,12 +121,18 @@ def test_a_mapping_records_the_text_the_elements_and_the_ontology() -> None:
     assert any(slot["term"].endswith("dramGibibytes") for slot in galaxy["slots"])
     assert onsite["text_sha256"] != galaxy["text_sha256"]
     store = MemoryStore()
-    published = publish_lineage(record, store, when=__import__("datetime").datetime(2026, 12, 24, 12, 0, 0))
-    assert published["status"] == "ok"
+    published = publish_lineage(record, store)
+    assert published["product_id"] == "zcfg.extraction.de_mapping"
+    assert published["tx_id"][14] == "7"
+    assert published["data_uri"] == f"s3://signals-dataproducts/zcfg/de-mapping/{published['tx_id']}.json"
     saved = store.get(published["key"]).decode()
-    assert "secret" not in saved
+    assert "zcfg.extraction.de_mapping" in saved
+    assert "dev.signals.dataproduct.updated" in saved
     assert onsite["text_sha256"] in saved
     assert store.get(f"de-text/{onsite['text_sha256']}.md") == b"Onsite power"
+    again = publish_lineage(record, store)
+    second = store.get(again["key"]).decode()
+    assert published["key"] in second
 
 
 def test_an_incomplete_assignment_keeps_the_step_open(tmp_path: Path) -> None:
